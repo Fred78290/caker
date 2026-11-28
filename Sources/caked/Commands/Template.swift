@@ -48,6 +48,9 @@ struct Template: ParsableCommand {
 		@OptionGroup(title: String(localized: "Create template options"))
 		var template: TemplateCreateOptions
 
+		@OptionGroup
+		var replyPipe: ReplyPipeOptions
+
 		func validate() throws {
 			Logger.setLevel(self.common.logLevel)
 		}
@@ -60,6 +63,13 @@ struct Template: ParsableCommand {
 			let reply = await Root.runCancellingOnInterrupt {
 				await CakedLib.TemplateHandler.createTemplate(sourceName: sourceName, templateName: templateName, startMode: startMode, runMode: runMode)
 			}
+
+			// Run by the service: the reply goes to its client
+			self.replyPipe.writer()?.send(Caked_Reply.with {
+				$0.templates = Caked_TemplateReply.with {
+					$0.create = reply.caked
+				}
+			})
 
 			Logger.appendNewLine(self.common.format.render(reply))
 

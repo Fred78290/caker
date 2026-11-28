@@ -21,8 +21,16 @@ struct Duplicate: AsyncParsableCommand {
 	@OptionGroup(title: String(localized: "Duplicate options"))
 	var duplicate: DuplicateOptions
 
+	@OptionGroup
+	var replyPipe: ReplyPipeOptions
+
 	func validate() throws {
 		Logger.setLevel(self.common.logLevel)
+
+		// Run by the service: the duplicate makes the same checks, and its reply carries a failure to the client
+		guard self.replyPipe.replyFD == nil else {
+			return
+		}
 
 		let storageLocation = StorageLocation(runMode: self.common.runMode)
 		let fromLocation = try storageLocation.find(self.duplicate.from)
@@ -44,6 +52,13 @@ struct Duplicate: AsyncParsableCommand {
 		let reply = await Root.runCancellingOnInterrupt {
 			await CakedLib.DuplicateHandler.duplicate(from: from, to: to, resetMacAddress: resetMacAddress, runMode: runMode)
 		}
+
+		// Run by the service: the reply goes to its client
+		self.replyPipe.writer()?.send(Caked_Reply.with {
+			$0.vms = Caked_VirtualMachineReply.with {
+				$0.duplicated = reply.caked
+			}
+		})
 
 		Logger.appendNewLine(self.common.format.render(reply))
 

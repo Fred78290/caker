@@ -878,15 +878,8 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 			title: String(format: String(localized: "provision %@"), request.name),
 			id: taskID,
 		) {
+			// The handler reports it: `caked provision`, run in a child process, sends its own "Cancelled" reply
 			self.logger.info("Provision cancelled")
-			try? await responseStream.send(
-				.with {
-					$0.provisioned = .with {
-						$0.name = request.name
-						$0.provisioned = false
-						$0.reason = String(localized: "Cancelled")
-					}
-				})
 		}
 	}
 }
