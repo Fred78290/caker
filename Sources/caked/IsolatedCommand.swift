@@ -135,6 +135,11 @@ enum IsolatedCommand {
 		}
 	}
 
+	/// How long a child has to cancel and clean up after its SIGINT before it is killed: a child that hangs must not
+	/// keep the RPC (and its client) waiting for ever. A provisioned VM runs inside the child and dies with it; a
+	/// temporary VM of a duplicate or a template creation may then be left behind.
+	static let interruptGracePeriod: TimeInterval = 120
+
 	/// Whether a child process can be used. The service always can, sandboxed (App Store build) or not: a sandboxed
 	/// process may spawn a child, pass it a descriptor and send it SIGINT, a child being the only other process it may
 	/// signal (checked with a sandboxed test program). Only code running inside the Caker app can't: it launches `caked`
@@ -146,16 +151,18 @@ enum IsolatedCommand {
 	/// Runs `caked <arguments>` (the command and its own arguments) with its replies going to a pipe, calls `onReply`
 	/// for each of them in order, and returns once the child has exited. Cancelling the calling task sends the child
 	/// SIGINT, its Ctrl-C: the command cancels, cleans up and sends its own "Cancelled" reply. If `onReply` throws
-	/// (the client went away), the child is interrupted the same way. `executable` is for tests: the service runs its
-	/// own `caked`.
+	/// (the client went away), the child is interrupted the same way. `executable` and `gracePeriod` are for tests: the
+	/// service runs its own `caked` and waits `interruptGracePeriod`.
 	static func run<Reply: SwiftProtobuf.Message>(
-		_ arguments: [String], runMode: Utils.RunMode, executable: URL? = nil, onReply: (Reply) async throws -> Void
+		_ arguments: [String], runMode: Utils.RunMode, executable: URL? = nil, gracePeriod: TimeInterval = interruptGracePeriod,
+		onReply: (Reply) async throws -> Void
 	) async throws -> Exit {
 		let replies = Pipe()
 		let errors = Pipe()
 		let errorOutput = ErrorOutput()
 		let exit = ProcessExit()
 		let process = try Bundle.createProcessWithSharedFileHandle()
+		let interruption = Interruption(process: process, gracePeriod: gracePeriod)
 		let writer = replies.fileHandleForWriting
 		var commandLine = arguments
 
@@ -174,6 +181,7 @@ enum IsolatedCommand {
 		process.standardError = errors
 		process.sharedFileHandles = [writer]
 		process.terminationHandler = { process in
+			interruption.markExited()
 			exit.finish(process.terminationStatus)
 		}
 
@@ -194,12 +202,6 @@ enum IsolatedCommand {
 		// The child has its own copy: closing this one is what lets the reader see end of file once the child exits
 		try? writer.close()
 
-		func interrupt() {
-			if process.isRunning {
-				process.interrupt()
-			}
-		}
-
 		var failure: Error? = nil
 
 		do {
@@ -208,17 +210,17 @@ enum IsolatedCommand {
 					try await onReply(try Reply(serializedBytes: payload))
 				}
 			} onCancel: {
-				interrupt()
+				interruption.interrupt()
 			}
 		} catch {
 			// Nothing reads the replies any more: stop the command rather than let it run unobserved
-			interrupt()
+			interruption.interrupt()
 			failure = error
 		}
 
 		let status = await exit.wait()
 
-		errors.fileHandleForReading.readabilityHandler = nil
+		Self.drain(errors.fileHandleForReading, into: errorOutput)
 		try? replies.fileHandleForReading.close()
 
 		if let failure {
@@ -226,6 +228,75 @@ enum IsolatedCommand {
 		}
 
 		return Exit(status: status, lastError: errorOutput.lastError)
+	}
+}
+
+extension IsolatedCommand {
+	/// Stops watching the child's stderr and keeps what it wrote just before exiting, which the handler may not have read
+	/// yet. Non-blocking: a process the child started (a network service) can still hold this stderr open.
+	fileprivate static func drain(_ handle: FileHandle, into errorOutput: ErrorOutput) {
+		handle.readabilityHandler = nil
+
+		let fd = handle.fileDescriptor
+		var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+
+		_ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+
+		while case let count = read(fd, &buffer, buffer.count), count > 0 {
+			let data = Data(buffer[0..<count])
+
+			FileHandle.standardError.write(data)
+			errorOutput.append(data)
+		}
+	}
+}
+
+/// The child's SIGINT, sent once: the command takes a second one as "quit now" and would skip its cleanup. If the child
+/// is still there after the grace period, it is killed.
+private final class Interruption: @unchecked Sendable {
+	private let lock = NSLock()
+	private let process: ProcessWithSharedFileHandle
+	private let gracePeriod: TimeInterval
+	private var sent = false
+	private var exited = false
+
+	init(process: ProcessWithSharedFileHandle, gracePeriod: TimeInterval) {
+		self.process = process
+		self.gracePeriod = gracePeriod
+	}
+
+	func interrupt() {
+		let send = self.lock.withLock {
+			guard self.sent == false, self.exited == false else {
+				return false
+			}
+
+			self.sent = true
+
+			return true
+		}
+
+		guard send else {
+			return
+		}
+
+		self.process.interrupt()
+
+		DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + self.gracePeriod) {
+			// Checked under the lock: once the child has exited, its pid may belong to another process
+			let kill = self.lock.withLock { self.exited == false }
+
+			if kill {
+				Logger(self).warn("The isolated command \(self.process.processIdentifier) did not stop \(Int(self.gracePeriod)) s after its interrupt, killing it")
+				Darwin.kill(self.process.processIdentifier, SIGKILL)
+			}
+		}
+	}
+
+	func markExited() {
+		self.lock.withLock {
+			self.exited = true
+		}
 	}
 }
 

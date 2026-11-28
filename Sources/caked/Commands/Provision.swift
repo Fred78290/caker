@@ -24,6 +24,20 @@ struct Provision: AsyncParsableCommand {
 	@OptionGroup
 	var replyPipe: ReplyPipeOptions
 
+	/// Set by the service: the request's variables (a JSON array of `key=value`), in a private file rather than on the
+	/// command line, which is logged and visible to every local user.
+	@Option(name: .customLong("vars-file"), help: ArgumentHelp(visibility: .private))
+	var varsFile: String? = nil
+
+	/// `--var` and the variables of `--vars-file`.
+	func variables() throws -> [String] {
+		guard let varsFile = self.varsFile else {
+			return self.provision.vars
+		}
+
+		return self.provision.vars + (try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: varsFile))))
+	}
+
 	var locations: (StorageLocation, VMLocation) {
 		let path = self.provision.name
 
@@ -137,7 +151,7 @@ struct Provision: AsyncParsableCommand {
 		// Load earlier to avoid starting the VM if the template is invalid
 		let template = try CakedLib.ProvisionHandler.loadTemplate(
 			location, template: templatePath?.path(percentEncoded: false),
-			macosVersion: self.provision.macosVersion, variables: self.provision.vars, runMode: self.common.runMode)
+			macosVersion: self.provision.macosVersion, variables: try self.variables(), runMode: self.common.runMode)
 
 		let promise = Utilities.group.next().makePromise(of: Void.self)
 		let semaphore = AsyncSemaphore(value: 0)

@@ -125,34 +125,44 @@ struct ProvisionHandler: CakedCommandAsync {
 	/// Runs `caked provision --reply-fd` and relays the replies it sends. Cancelling sends it its Ctrl-C: it stops the
 	/// VM and reports the cancellation itself.
 	private func runIsolated(runMode: Utils.RunMode) async -> Caked_Reply {
-		var templateURL: URL? = nil
+		var privateFiles: [URL] = []
 
 		defer {
-			if let templateURL {
-				try? FileManager.default.removeItem(at: templateURL)
+			privateFiles.forEach {
+				try? FileManager.default.removeItem(at: $0)
 			}
+		}
+
+		/// A file only this user can read, for what must not appear on the child's command line, which is logged and
+		/// visible to every local user (`ps`): the template and the variables can hold credentials.
+		func privateFile(_ name: String, contents: Data) throws -> URL {
+			let url = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("provision-\(UUID().uuidString)-\(name)")
+
+			guard FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: contents, attributes: [.posixPermissions: 0o600]) else {
+				throw ServiceError(String(localized: "Unable to write a provisioning file"))
+			}
+
+			privateFiles.append(url)
+
+			return url
 		}
 
 		do {
 			var arguments = ["provision", request.name]
 
 			if request.hasProvisionTemplate {
-				// Private: a template can hold credentials
-				let url = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("provision-\(UUID().uuidString).yaml")
+				arguments.append("--template=\(try privateFile("template.yaml", contents: request.provisionTemplate).path(percentEncoded: false))")
+			}
 
-				guard FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: request.provisionTemplate, attributes: [.posixPermissions: 0o600]) else {
-					throw ServiceError(String(localized: "Unable to write the provisioning template"))
-				}
+			if request.provisionVars.vars.isEmpty == false {
+				let variables = try JSONEncoder().encode(request.provisionVars.vars.map { "\($0.key)=\($0.value)" })
 
-				templateURL = url
-				arguments.append("--template=\(url.path(percentEncoded: false))")
+				arguments.append("--vars-file=\(try privateFile("vars.json", contents: variables).path(percentEncoded: false))")
 			}
 
 			if let macosVersion = try MacOSVersion(request.macosVersion) {
 				arguments.append("--macos-version=\(macosVersion.rawValue)")
 			}
-
-			arguments.append(contentsOf: request.provisionVars.vars.map { "--var=\($0.key)=\($0.value)" })
 
 			if request.foreground {
 				arguments.append("--foreground")

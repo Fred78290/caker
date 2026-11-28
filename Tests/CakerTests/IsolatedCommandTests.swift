@@ -92,6 +92,40 @@ final class IsolatedCommandTests: XCTestCase {
 		XCTAssertEqual(replies.first?.vms.duplicated.reason, String(localized: "Source vm not found"))
 	}
 
+	/// A child that ignores its SIGINT is killed after the grace period, and the cancelled run reports a cancellation.
+	func testAChildThatIgnoresItsInterruptIsKilledAfterTheGracePeriod() async throws {
+		let shell = URL(fileURLWithPath: "/bin/sh")
+		let start = Date()
+		let task = Task {
+			// `run` appends its options: `sh -c` takes them as the script's positional parameters and ignores them
+			try await IsolatedCommand.run(["-c", "trap '' INT; sleep 60"], runMode: .user, executable: shell, gracePeriod: 1) { (_: Caked_Reply) in }
+		}
+
+		try await Task.sleep(for: .milliseconds(500))
+		task.cancel()
+
+		let exit = try await task.value
+
+		XCTAssertLessThan(Date().timeIntervalSince(start), 10, "the child must be killed after the grace period, not waited for")
+		XCTAssertEqual(exit.status, SIGKILL)
+		XCTAssertEqual(exit.failureReason(cancelled: true), TemporaryVMCancellation.cancelledReason)
+	}
+
+	/// The service passes provisioning variables in a private file, never on the command line.
+	func testProvisionReadsItsVariablesFile() throws {
+		let file = FileManager.default.temporaryDirectory.appendingPathComponent("vars-\(UUID().uuidString).json")
+
+		try JSONEncoder().encode(["token=secret", "user=admin"]).write(to: file)
+		addTeardownBlock {
+			try? FileManager.default.removeItem(at: file)
+		}
+
+		// As the service runs it: with `--reply-fd`, which also skips the checks a hand run makes on the VM
+		let command = try Provision.parse(["vm", "--var", "hostname=box", "--vars-file", file.path(percentEncoded: false), "--reply-fd", "99"])
+
+		XCTAssertEqual(try command.variables(), ["hostname=box", "token=secret", "user=admin"])
+	}
+
 	/// A child that fails before replying (here, its arguments) is reported with the last line it wrote on stderr.
 	func testAChildWithoutReplyReportsItsLastError() async throws {
 		let caked = try builtCaked()

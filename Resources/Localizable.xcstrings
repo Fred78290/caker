@@ -21440,6 +21440,17 @@
         }
       }
     },
+    "Unable to write a provisioning file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire un fichier de provisionnement"
+          }
+        }
+      }
+    },
     "Unable to write the agent install script" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21447,17 +21458,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d'écrire le script d'installation de l'agent"
-          }
-        }
-      }
-    },
-    "Unable to write the provisioning template" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’écrire le modèle de provisionnement"
           }
         }
       }
