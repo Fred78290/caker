@@ -181,6 +181,56 @@ final class TemporaryVMCancellationTests: XCTestCase {
 		XCTAssertFalse(FileManager.default.fileExists(atPath: location.pidFile.path(percentEncoded: false)))
 	}
 
+	/// vmrun removes its PID file before it has exited: the recorded process is still killed then.
+	func testTheRecordedProcessIsKilledAfterItsPIDFileIsGone() throws {
+		let location = VMLocation(rootURL: self.sourceDirectory)
+		let process = try startStubbornProcess(publishingIn: location)
+
+		try FileManager.default.removeItem(at: location.pidFile)
+		location.temporaryProcessID = process.processIdentifier
+
+		XCTAssertNotNil(location.temporaryVirtualMachineProcess)
+		XCTAssertTrue(location.killTemporaryVirtualMachine(runMode: .user, timeout: 1))
+
+		process.waitUntilExit()
+
+		XCTAssertEqual(process.terminationStatus, SIGKILL)
+		XCTAssertNil(location.temporaryVirtualMachineProcess)
+	}
+
+	/// The wait follows the process, not its PID file: a vmrun that removed its file but still runs is waited for.
+	func testTheWaitFollowsTheProcessNotThePIDFile() throws {
+		let location = VMLocation(rootURL: self.sourceDirectory)
+		let process = Process()
+
+		process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+		process.arguments = ["1"]
+		try process.run()
+
+		// No PID file at all, as after vmrun removed it
+		location.temporaryProcessID = process.processIdentifier
+
+		let start = Date()
+
+		try location.waitTemporaryVirtualMachineExit(runMode: .user, cancellation: nil, timeout: 10)
+
+		XCTAssertGreaterThan(Date().timeIntervalSince(start), 0.5, "the wait must last until the process exits")
+		XCTAssertFalse(process.isRunning)
+		XCTAssertEqual(process.terminationStatus, 0, "a process that exits by itself is not killed")
+	}
+
+	/// A recorded process ID that isn't a child of this process (exited, its ID reused) is never signaled.
+	func testARecordedProcessThatIsNotAChildIsNeverSignaled() {
+		let location = VMLocation(rootURL: self.sourceDirectory)
+		let parent = getppid()
+
+		location.temporaryProcessID = parent
+
+		XCTAssertNil(location.temporaryVirtualMachineProcess)
+		XCTAssertTrue(location.killTemporaryVirtualMachine(runMode: .user, timeout: 1))
+		XCTAssertEqual(kill(parent, 0), 0, "the unrelated process must still be there")
+	}
+
 	/// The temporary VM can publish its PID after the cancellation: it must still be killed then, not left to boot.
 	func testCancelKillsATemporaryVMThatStartsAfterward() throws {
 		let temporary = try VMLocation.tempDirectory(runMode: .user)
