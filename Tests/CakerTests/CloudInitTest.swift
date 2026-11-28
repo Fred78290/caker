@@ -277,7 +277,61 @@ final class CloudInitTests: XCTestCase {
 		}
 	}
 
+	/// A VM needs this home's default network, and a home's default network can't start while another home's (the
+	/// host's own `~/.cake`, on a runner that shares the Mac) uses the same subnet: its gateway address is then already
+	/// on a host interface. The tests that boot a VM are skipped in that case rather than reported as failures.
+	private func skipIfAnotherHomeRunsTheDefaultNetwork() throws {
+		let ownHome = try Home(runMode: .user).cakeHomeDirectory.resolvingSymlinksInPath().path(percentEncoded: false)
+
+		guard let otherHome = try Self.otherHomeRunningDefaultNetwork(ownHome: ownHome) else {
+			return
+		}
+
+		throw XCTSkip("The default network (\(BridgeAttachement.defaultNetworkGateway)) is already run by the cake home \(otherHome) on this host: this home's default network can't start")
+	}
+
+	/// The cake home of a `caked networks start|run default` process of another home, if one runs on this host. vmnet refuses a
+	/// second network with the default network's fixed UUID and subnet, and the bridge carrying the gateway address only exists
+	/// while a guest is attached, so the process list is the reliable sign.
+	private static func otherHomeRunningDefaultNetwork(ownHome: String) throws -> String? {
+		let process = Process()
+		let output = Pipe()
+
+		process.executableURL = URL(fileURLWithPath: "/bin/ps")
+		process.arguments = ["-axww", "-o", "command="]
+		process.standardOutput = output
+		process.standardError = FileHandle.nullDevice
+
+		try process.run()
+
+		let data = output.fileHandleForReading.readDataToEndOfFile()
+
+		process.waitUntilExit()
+
+		let defaultHome = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cake").path(percentEncoded: false)
+
+		for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+			let words = line.split(separator: " ").map(String.init)
+
+			guard let command = words.firstIndex(where: { $0.hasSuffix("/caked") }), words.count > command + 2, words[command + 1] == "networks",
+				["start", "run"].contains(words[command + 2]), words.contains(BridgeAttachement.defaultNetworkName)
+			else {
+				continue
+			}
+
+			let home = words.first(where: { $0.hasPrefix("--home=") }).map { String($0.dropFirst("--home=".count)) } ?? defaultHome
+			let resolved = URL(fileURLWithPath: home).resolvingSymlinksInPath().path(percentEncoded: false)
+
+			if resolved.trimmingCharacters(in: CharacterSet(charactersIn: "/")) != ownHome.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
+				return home
+			}
+		}
+
+		return nil
+	}
+
 	func testLaunchVMWithCloudImage() async throws {
+		try skipIfAnotherHomeRunsTheDefaultNetwork()
 		try await buildVM(name: noble_cloud_image, image: ubuntuCloudImage, imageSource: .qcow2)
 		let location: VMLocation = try StorageLocation(runMode: .user).find(noble_cloud_image)
 		let eventLoop = self.group.any()
@@ -327,6 +381,7 @@ final class CloudInitTests: XCTestCase {
 	}
 
 	func testCurrentStatusUpdate() async throws {
+		try skipIfAnotherHomeRunsTheDefaultNetwork()
 		try await buildVM(name: noble_cloud_image, image: ubuntuCloudImage, imageSource: .qcow2)
 		let location: VMLocation = try StorageLocation(runMode: .user).find(noble_cloud_image)
 		let eventLoop = self.group.any()
