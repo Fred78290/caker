@@ -37,7 +37,7 @@ struct NetworkAttachementNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($networks, currentItem: $newItem, editItem: editItem) {
-			Section("New network attachment") {
+			Section(self.editItem == nil ? LocalizedStringKey("New network attachment") : LocalizedStringKey("Edit network attachment")) {
 				NetworkAttachementDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in

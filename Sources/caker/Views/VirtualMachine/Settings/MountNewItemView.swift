@@ -31,7 +31,7 @@ struct MountNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($mounts, currentItem: $newItem, editItem: editItem) {
-			Section("New mount point") {
+			Section(self.editItem == nil ? LocalizedStringKey("New mount point") : LocalizedStringKey("Edit mount point")) {
 				MountDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in
