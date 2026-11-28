@@ -400,7 +400,8 @@ struct VirtualMachineSettingsView: View {
 			self.defaultMacAddressView()
 
 			Section("Network attachements") {
-				NetworkAttachementView(networks: $config.networks, disabled: .constant(false)).frame(height: 380)
+				// Shorter than the other tabs' lists (380): the default interface section above takes the rest.
+				NetworkAttachementView(networks: $config.networks, disabled: .constant(false)).frame(height: 236)
 			}
 		}.formStyle(.grouped).frame(maxHeight: .infinity)
 	}
