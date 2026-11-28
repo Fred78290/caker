@@ -117,6 +117,16 @@
         }
       }
     },
+    "--mac-address and --random-mac can't be used together" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--mac-address et --random-mac ne peuvent pas être utilisés ensemble"
+          }
+        }
+      }
+    },
     "--poll-interval must be greater than 0" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -135,6 +145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "Default network interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface réseau par défaut"
           }
         }
       }
@@ -3033,6 +3053,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier la police du terminal"
+          }
+        }
+      }
+    },
+    "Changing the MAC address applies at the next start: the VM gets a new DHCP lease, so its IP address will likely change." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le changement d'adresse MAC prend effet au prochain démarrage : la VM obtient un nouveau bail DHCP, son adresse IP changera donc probablement."
           }
         }
       }
@@ -7374,6 +7404,16 @@
         }
       }
     },
+    "Generate a new random MAC address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer une nouvelle adresse MAC aléatoire"
+          }
+        }
+      }
+    },
     "Generate certificates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8805,6 +8845,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Taille de mémoire invalide pour l'instance %@."
+          }
+        }
+      }
+    },
+    "Invalid MAC address: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse MAC invalide : %@"
           }
         }
       }
@@ -16860,6 +16910,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Définir la durée du bail DHCP."
+          }
+        }
+      }
+    },
+    "Set the MAC address of the VM's default network interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir l'adresse MAC de l'interface réseau par défaut de la VM"
           }
         }
       }

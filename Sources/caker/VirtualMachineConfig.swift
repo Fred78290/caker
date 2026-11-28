@@ -722,7 +722,8 @@ struct VirtualMachineConfig: VirtualMachineConfiguration, Hashable {
 			mounts: self.mountsIfChanged,
 			networks: self.networksIfChanged,
 			sockets: self.socketsIfChanged,
-			consoleURL: .init(self.consoleIfChanged)
+			consoleURL: .init(self.consoleIfChanged),
+			macAddress: self.macAddressIfChanged
 		)
 	}
 
