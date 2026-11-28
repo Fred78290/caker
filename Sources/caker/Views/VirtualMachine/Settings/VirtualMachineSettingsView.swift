@@ -42,6 +42,7 @@ struct VirtualMachineSettingsView: View {
 	@State var noRootDisk: Bool
 	@State var mountPoints: MountPoints
 	@State var diskSizeInGiB: Int
+	@State var macAddressText: String
 
 	private let initialDiskSize: Int
 
@@ -58,6 +59,7 @@ struct VirtualMachineSettingsView: View {
 		self.mountPoints = config.mounts.map {
 			MountPoint($0)
 		}
+		self.macAddressText = config.macAddress?.uppercased() ?? String.empty
 	}
 
 	init(document: VirtualMachineDocument) {
@@ -72,6 +74,7 @@ struct VirtualMachineSettingsView: View {
 		self.mountPoints = config.mounts.map {
 			MountPoint($0)
 		}
+		self.macAddressText = config.macAddress?.uppercased() ?? String.empty
 	}
 
 	var body: some View {
@@ -120,7 +123,7 @@ struct VirtualMachineSettingsView: View {
 						.frame(width: 80)
 				}
 				.withButtonStyle(.borderedProminent)
-				.disabled(self.configChanged == false)
+				.disabled(self.configChanged == false || self.macAddressIsValid == false)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -353,10 +356,52 @@ struct VirtualMachineSettingsView: View {
 		}.formStyle(.grouped).frame(maxHeight: .infinity)
 	}
 
+	var macAddressIsValid: Bool {
+		if self.macAddressText.isEmpty && self.config.macAddress == nil {
+			return true
+		}
+
+		return VZMACAddress(string: self.macAddressText) != nil
+	}
+
+	func defaultMacAddressView() -> some View {
+		Section("Default network interface") {
+			LabeledContent("Mac address") {
+				HStack {
+					Button {
+						self.macAddressText = VZMACAddress.randomLocallyAdministered().string.uppercased()
+					} label: {
+						Image(systemName: "arrow.trianglehead.clockwise")
+					}
+					.withButtonStyle(.borderless)
+					.help("Generate a new random MAC address")
+
+					TextField(String.empty, text: $macAddressText)
+						.rounded(.center)
+						.font(.system(.body, design: .monospaced))
+						.foregroundColor(self.macAddressIsValid ? .primary : .red)
+						.disableAutocorrection(true)
+						.onChange(of: self.macAddressText) { _, newValue in
+							if let address = VZMACAddress(string: newValue), address.string.caseInsensitiveCompare(config.macAddress ?? String.empty) != .orderedSame {
+								config.macAddress = address.string
+							}
+						}
+				}.frame(width: 200)
+			}
+
+			Text("Changing the MAC address applies at the next start: the VM gets a new DHCP lease, so its IP address will likely change.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+		}
+	}
+
 	func networksView() -> some View {
 		Form {
+			self.defaultMacAddressView()
+
 			Section("Network attachements") {
-				NetworkAttachementView(networks: $config.networks, disabled: .constant(false)).frame(height: 380)
+				// Shorter than the other tabs' lists (380): the default interface section above takes the rest.
+				NetworkAttachementView(networks: $config.networks, disabled: .constant(false)).frame(height: 236)
 			}
 		}.formStyle(.grouped).frame(maxHeight: .infinity)
 	}

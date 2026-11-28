@@ -34,7 +34,7 @@ struct DiskAttachementNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($attachedDisks, currentItem: $newItem, editItem: editItem) {
-			Section("New disk attachement") {
+			Section(self.editItem == nil ? LocalizedStringKey("New disk attachement") : LocalizedStringKey("Edit disk attachement")) {
 				DiskAttachementDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in

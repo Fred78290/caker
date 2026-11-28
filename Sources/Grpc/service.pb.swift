@@ -2463,6 +2463,15 @@ public nonisolated struct Caked_Caked: Sendable {
       /// Clears the value of `seamless`. Subsequent reads from it will return its default value.
       public mutating func clearSeamless() {_uniqueStorage()._seamless = nil}
 
+      public var macAddress: String {
+        get {_storage._macAddress ?? String()}
+        set {_uniqueStorage()._macAddress = newValue}
+      }
+      /// Returns true if `macAddress` has been explicitly set.
+      public var hasMacAddress: Bool {_storage._macAddress != nil}
+      /// Clears the value of `macAddress`. Subsequent reads from it will return its default value.
+      public mutating func clearMacAddress() {_uniqueStorage()._macAddress = nil}
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public init() {}
@@ -9958,7 +9967,7 @@ nonisolated extension Caked_Caked.VMRequest.LaunchRequest: SwiftProtobuf.Message
 
 nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.VMRequest.protoMessageName + ".ConfigureRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cpu\0\u{1}memory\0\u{1}diskSize\0\u{1}displayRefit\0\u{1}autostart\0\u{1}nested\0\u{1}mounts\0\u{1}networks\0\u{1}sockets\0\u{1}console\0\u{1}randomMAC\0\u{1}forwardedPort\0\u{1}attachedDisks\0\u{1}dynamicPortForwarding\0\u{1}suspendable\0\u{1}screenSize\0\u{1}user\0\u{1}password\0\u{1}seamless\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cpu\0\u{1}memory\0\u{1}diskSize\0\u{1}displayRefit\0\u{1}autostart\0\u{1}nested\0\u{1}mounts\0\u{1}networks\0\u{1}sockets\0\u{1}console\0\u{1}randomMAC\0\u{1}forwardedPort\0\u{1}attachedDisks\0\u{1}dynamicPortForwarding\0\u{1}suspendable\0\u{1}screenSize\0\u{1}user\0\u{1}password\0\u{1}seamless\0\u{1}macAddress\0")
 
   fileprivate class _StorageClass {
     var _name: String = String()
@@ -9981,6 +9990,7 @@ nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Mess
     var _user: String? = nil
     var _password: String? = nil
     var _seamless: Bool? = nil
+    var _macAddress: String? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -10011,6 +10021,7 @@ nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Mess
       _user = source._user
       _password = source._password
       _seamless = source._seamless
+      _macAddress = source._macAddress
     }
   }
 
@@ -10049,6 +10060,7 @@ nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Mess
         case 18: try { try decoder.decodeSingularStringField(value: &_storage._user) }()
         case 19: try { try decoder.decodeSingularStringField(value: &_storage._password) }()
         case 20: try { try decoder.decodeSingularBoolField(value: &_storage._seamless) }()
+        case 21: try { try decoder.decodeSingularStringField(value: &_storage._macAddress) }()
         default: break
         }
       }
@@ -10121,6 +10133,9 @@ nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Mess
       try { if let v = _storage._seamless {
         try visitor.visitSingularBoolField(value: v, fieldNumber: 20)
       } }()
+      try { if let v = _storage._macAddress {
+        try visitor.visitSingularStringField(value: v, fieldNumber: 21)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -10150,6 +10165,7 @@ nonisolated extension Caked_Caked.VMRequest.ConfigureRequest: SwiftProtobuf.Mess
         if _storage._user != rhs_storage._user {return false}
         if _storage._password != rhs_storage._password {return false}
         if _storage._seamless != rhs_storage._seamless {return false}
+        if _storage._macAddress != rhs_storage._macAddress {return false}
         return true
       }
       if !storagesAreEqual {return false}

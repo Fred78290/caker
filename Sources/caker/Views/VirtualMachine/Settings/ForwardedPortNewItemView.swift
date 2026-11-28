@@ -34,7 +34,7 @@ struct ForwardedPortNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($forwardPorts, currentItem: $newItem, editItem: editItem) {
-			Section("New port forwarding") {
+			Section(self.editItem == nil ? LocalizedStringKey("New port forwarding") : LocalizedStringKey("Edit port forwarding")) {
 				ForwardedPortDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in

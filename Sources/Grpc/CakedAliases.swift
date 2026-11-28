@@ -765,7 +765,7 @@ extension Caked_ConfigureRequest {
 		}
 
 		if let sockets = options.sockets {
-			self.networks = sockets.map { $0.description }.joined(separator: String.grpcSeparator)
+			self.sockets = sockets.map { $0.description }.joined(separator: String.grpcSeparator)
 		}
 
 		if let consoleURL = options.consoleURL {
@@ -788,6 +788,10 @@ extension Caked_ConfigureRequest {
 		}
 
 		self.randomMac = options.randomMAC
+
+		if let macAddress = options.macAddress {
+			self.macAddress = macAddress
+		}
 	}
 }
 

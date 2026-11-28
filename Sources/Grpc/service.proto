@@ -644,6 +644,7 @@ message Caked {
       optional string     user                  = 18;
       optional string     password              = 19;
       optional bool       seamless              = 20;
+      optional string     macAddress            = 21;
     }
 
     message WaitIPRequest {

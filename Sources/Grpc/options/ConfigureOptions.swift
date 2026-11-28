@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import NIOPortForwarding
+import Virtualization
 import CakeAgentLib
 
 public struct ConfigureOptions: ParsableArguments, Sendable {
@@ -54,6 +55,9 @@ public struct ConfigureOptions: ParsableArguments, Sendable {
 	@Flag(help: ArgumentHelp("Generate a new random MAC address for the VM."))
 	public var randomMAC: Bool = false
 
+	@Option(name: [.customLong("mac-address")], help: ArgumentHelp(String(localized: "Set the MAC address of the VM's default network interface"), valueName: "mac"))
+	public var macAddress: String? = nil
+
 	@Option(name: [.customLong("display")], help: ArgumentHelp(String(localized: "Set the VM screen size.")))
 	public var screenSize: ViewSize? = nil
 
@@ -88,6 +92,7 @@ public struct ConfigureOptions: ParsableArguments, Sendable {
 		networks: [BridgeAttachement]? = nil,
 		sockets: [SocketDevice]? = nil,
 		consoleURL: ConsoleAttachment? = nil,
+		macAddress: String? = nil,
 	) {
 		self.name = name
 		self.user = user
@@ -109,6 +114,7 @@ public struct ConfigureOptions: ParsableArguments, Sendable {
 		self.console = consoleURL?.description
 		self.screenSize = screenSize
 		self.randomMAC = false
+		self.macAddress = macAddress
 	}
 
 	public init(request: Caked_ConfigureRequest) {
@@ -227,6 +233,12 @@ public struct ConfigureOptions: ParsableArguments, Sendable {
 		} else {
 			self.randomMAC = false
 		}
+
+		if request.hasMacAddress {
+			self.macAddress = request.macAddress
+		} else {
+			self.macAddress = nil
+		}
 	}
 
 	public var consoleURL: ConsoleAttachment? {
@@ -303,6 +315,16 @@ public struct ConfigureOptions: ParsableArguments, Sendable {
 	}
 
 	public func validate() throws {
+		if let macAddress = self.macAddress {
+			if self.randomMAC {
+				throw ValidationError(String(localized: "--mac-address and --random-mac can't be used together"))
+			}
+
+			guard VZMACAddress(string: macAddress) != nil else {
+				throw ValidationError(String(format: String(localized: "Invalid MAC address: %@"), macAddress))
+			}
+		}
+
 		if let forwardedPorts = self.forwardedPort {
 			try forwardedPorts.forEach { port in
 				if case .none = port.oneOf {

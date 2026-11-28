@@ -20,7 +20,7 @@ struct ProvisionVariableNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($variables, currentItem: $newItem, editItem: editItem) {
-			Section("New provisioning variable") {
+			Section(self.editItem == nil ? LocalizedStringKey("New provisioning variable") : LocalizedStringKey("Edit provisioning variable")) {
 				ProvisionVariableDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in

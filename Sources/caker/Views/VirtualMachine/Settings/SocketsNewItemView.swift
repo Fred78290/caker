@@ -32,7 +32,7 @@ struct SocketsNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($sockets, currentItem: $newItem, editItem: editItem) {
-			Section("New socket endpoint") {
+			Section(self.editItem == nil ? LocalizedStringKey("New socket endpoint") : LocalizedStringKey("Edit socket endpoint")) {
 				SocketsDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in

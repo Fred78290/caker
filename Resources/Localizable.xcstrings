@@ -117,6 +117,17 @@
         }
       }
     },
+    "--mac-address and --random-mac can't be used together" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--mac-address et --random-mac ne peuvent pas être utilisés ensemble"
+          }
+        }
+      }
+    },
     "--poll-interval must be greater than 0" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -135,6 +146,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "Edit disk attachement" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le disque"
+          }
+        }
+      }
+    },
+    "Edit mount point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le point de montage"
+          }
+        }
+      }
+    },
+    "Edit network attachment" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le réseau"
+          }
+        }
+      }
+    },
+    "Edit port forwarding" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le port à transférer"
+          }
+        }
+      }
+    },
+    "Edit provisioning variable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la variable d'approvisionnement"
+          }
+        }
+      }
+    },
+    "Edit socket endpoint" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le socket à transférer"
           }
         }
       }
@@ -3037,6 +3108,16 @@
         }
       }
     },
+    "Changing the MAC address applies at the next start: the VM gets a new DHCP lease, so its IP address will likely change." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le changement d'adresse MAC prend effet au prochain démarrage : la VM obtient un nouveau bail DHCP, son adresse IP changera donc probablement."
+          }
+        }
+      }
+    },
     "Channel closed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4712,6 +4793,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réseau par défaut pour les machines virtuelles, s'appliquera lors du prochain redémarrage. Interface réseau hôte utilisée lorsqu'une machine virtuelle est attachée à un réseau ponté."
+          }
+        }
+      }
+    },
+    "Default network interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface réseau par défaut"
           }
         }
       }
@@ -7374,6 +7465,16 @@
         }
       }
     },
+    "Generate a new random MAC address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer une nouvelle adresse MAC aléatoire"
+          }
+        }
+      }
+    },
     "Generate certificates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8777,6 +8878,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé invalide"
+          }
+        }
+      }
+    },
+    "Invalid MAC address: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse MAC invalide : %@"
           }
         }
       }
@@ -16860,6 +16972,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Définir la durée du bail DHCP."
+          }
+        }
+      }
+    },
+    "Set the MAC address of the VM's default network interface" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir l'adresse MAC de l'interface réseau par défaut de la VM"
           }
         }
       }

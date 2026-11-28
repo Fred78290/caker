@@ -28,6 +28,12 @@ public struct ConfigureHandler {
 
 			if options.randomMAC {
 				config.macAddress = VZMACAddress.randomLocallyAdministered().string
+			} else if let macAddress = options.macAddress {
+				guard let address = VZMACAddress(string: macAddress) else {
+					throw ServiceError(String(format: String(localized: "Invalid MAC address: %@"), macAddress))
+				}
+
+				config.macAddress = address.string
 			}
 
 			if let displayRefit = options.displayRefit {

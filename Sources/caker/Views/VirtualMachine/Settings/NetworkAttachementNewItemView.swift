@@ -37,11 +37,12 @@ struct NetworkAttachementNewItemView: View {
 
 	var body: some View {
 		EditableListNewItem($networks, currentItem: $newItem, editItem: editItem) {
-			Section("New network attachment") {
+			Section(self.editItem == nil ? LocalizedStringKey("New network attachment") : LocalizedStringKey("Edit network attachment")) {
 				NetworkAttachementDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in
-			if self.networks.contains(where: { $0.network == item.network }) {
+			// The attachment being edited is in the list too: only another one is a duplicate.
+			if self.networks.contains(where: { $0.network == item.network && $0.id != self.editItem }) {
 				return (false, String(localized: "Network already exists"))
 			}
 
