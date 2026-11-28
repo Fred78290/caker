@@ -123,6 +123,21 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 	private var cachedConfig: CakeConfig?
 
+	private let temporaryProcessLock = NSLock()
+	private var _temporaryProcessID: pid_t? = nil
+
+	/// The `caked vmrun` this process started for a temporary copy (duplicate, template create, push). Its PID file is
+	/// not enough to know it is gone: vmrun removes that file before it has exited. Read by a cancellation from another
+	/// thread, hence the lock.
+	var temporaryProcessID: pid_t? {
+		get {
+			self.temporaryProcessLock.withLock { self._temporaryProcessID }
+		}
+		set {
+			self.temporaryProcessLock.withLock { self._temporaryProcessID = newValue }
+		}
+	}
+
 	public static func newVMLocation(vmURL: URL, runMode: Utils.RunMode) throws -> VMLocation {
 		if vmURL.isFileURL {
 			let location = VMLocation(rootURL: vmURL, template: false)
@@ -1641,26 +1656,67 @@ extension TemporaryVMCancellation {
 }
 
 extension VMLocation {
+	/// Whether `pid` is a live process (not one that has exited and waits to be reaped).
+	static func isRunning(_ pid: pid_t) -> Bool {
+		Self.processInfo(pid).map { $0.kp_proc.p_stat != SZOMB } ?? false
+	}
+
+	/// Whether `pid` is a live child of this process: a recorded process ID is only acted on while this holds, so an ID
+	/// reused by another process after the child exited is never signaled.
+	static func isRunningChild(_ pid: pid_t) -> Bool {
+		guard let info = Self.processInfo(pid) else {
+			return false
+		}
+
+		return info.kp_proc.p_stat != SZOMB && info.kp_eproc.e_ppid == getpid()
+	}
+
+	private static func processInfo(_ pid: pid_t) -> kinfo_proc? {
+		var info = kinfo_proc()
+		var size = MemoryLayout<kinfo_proc>.stride
+		var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+
+		guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0, size > 0, info.kp_proc.p_pid == pid else {
+			return nil
+		}
+
+		return info
+	}
+
+	/// The temporary VM's `vmrun`, while it runs: from its PID file, else the process recorded when it was started
+	/// (`temporaryProcessID`), which may still run after it removed that file.
+	var temporaryVirtualMachineProcess: pid_t? {
+		let pid = self.pidFile.isPIDRunning()
+
+		if pid.running, let processID = pid.pid {
+			return processID
+		}
+
+		if let processID = self.temporaryProcessID, Self.isRunningChild(processID) {
+			return processID
+		}
+
+		return nil
+	}
+
 	/// Stops a temporary VM started by `caked vmrun` and waits for its process to exit, killing it if
 	/// it doesn't within `timeout` seconds. Best effort: it is about to be deleted anyway. The stop is only
 	/// asked (not `stopVirtualMachine`, which waits for the VM without a deadline): the wait is this one.
 	/// Returns false, keeping the PID file, when the process is still there even after SIGKILL.
 	@discardableResult
 	func killTemporaryVirtualMachine(runMode: Utils.RunMode, timeout: TimeInterval = 15) -> Bool {
-		let pid = self.pidFile.isPIDRunning()
-
-		guard pid.running, let processID = pid.pid else {
+		guard let processID = self.temporaryVirtualMachineProcess else {
 			return true
 		}
 
 		func waitExit(_ seconds: TimeInterval) -> Bool {
 			let deadline = Date().addingTimeInterval(seconds)
 
-			while kill(processID, 0) == 0 && Date() < deadline {
+			while Self.isRunning(processID) && Date() < deadline {
 				Thread.sleep(forTimeInterval: 0.2)
 			}
 
-			return kill(processID, 0) != 0
+			return Self.isRunning(processID) == false
 		}
 
 		if Bundle.isApplicationSandboxed {
@@ -1690,16 +1746,17 @@ extension VMLocation {
 		return true
 	}
 
-	/// Waits for a temporary VM that was asked to shut down to actually exit before its files are moved.
+	/// Waits for a temporary VM that was asked to shut down to actually exit (its process, not only its PID file) before
+	/// its files are read or moved, and kills it when it doesn't within `timeout` seconds.
 	func waitTemporaryVirtualMachineExit(runMode: Utils.RunMode, cancellation: TemporaryVMCancellation?, timeout: TimeInterval = 60) throws {
 		let deadline = Date().addingTimeInterval(timeout)
 
-		while self.pidFile.isPIDRunning().running && Date() < deadline {
+		while self.temporaryVirtualMachineProcess != nil && Date() < deadline {
 			try cancellation?.checkCancellation()
 			Thread.sleep(forTimeInterval: 0.2)
 		}
 
-		if self.pidFile.isPIDRunning().running, self.killTemporaryVirtualMachine(runMode: runMode, timeout: 5) == false {
+		if self.temporaryVirtualMachineProcess != nil, self.killTemporaryVirtualMachine(runMode: runMode, timeout: 5) == false {
 			throw ServiceError(String(format: String(localized: "Temporary VM %@ could not be stopped"), self.name))
 		}
 	}
