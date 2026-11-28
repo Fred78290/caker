@@ -41,7 +41,8 @@ struct NetworkAttachementNewItemView: View {
 				NetworkAttachementDetailView(currentItem: $newItem, readOnly: false)
 			}
 		} validateItem: { item in
-			if self.networks.contains(where: { $0.network == item.network }) {
+			// The attachment being edited is in the list too: only another one is a duplicate.
+			if self.networks.contains(where: { $0.network == item.network && $0.id != self.editItem }) {
 				return (false, String(localized: "Network already exists"))
 			}
 

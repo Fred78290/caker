@@ -111,7 +111,8 @@ struct NetworkAttachementDetailView: View {
 			LabeledContent("Mac address") {
 				HStack {
 					Button(action: {
-						model.macAddress = .init(value: VZMACAddress.randomLocallyAdministered().string, type: .macAddress, maxLength: 18, allowNegative: false, formatter: OptionalMacAddressParseableFormatStyle())
+						// Goes through the field's own validation, which updates the value and the error state.
+						model.macAddress.text = VZMACAddress.randomLocallyAdministered().string.uppercased()
 					}) {
 						Image(systemName: "arrow.trianglehead.clockwise")
 					}.withButtonStyle(.borderless)
@@ -119,7 +120,8 @@ struct NetworkAttachementDetailView: View {
 					TextField(String.empty, text: $model.macAddress.text)
 						.rounded(.center)
 						.formatAndValidate($model.macAddress) {
-							$0?.isValidMAcAddress() ?? false
+							// The closure reports an error, so it is true when the address is not valid.
+							$0?.isValidMAcAddress() != true
 						}
 						.onChange(of: model.macAddress.value) { _, newValue in
 							if let newValue, newValue.isValidMAcAddress() {

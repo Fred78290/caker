@@ -118,6 +118,7 @@
       }
     },
     "--mac-address and --random-mac can't be used together" : {
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -145,16 +146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
-          }
-        }
-      }
-    },
-    "Default network interface" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interface réseau par défaut"
           }
         }
       }
@@ -4746,6 +4737,16 @@
         }
       }
     },
+    "Default network interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface réseau par défaut"
+          }
+        }
+      }
+    },
     "Default shared network" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8821,6 +8822,17 @@
         }
       }
     },
+    "Invalid MAC address: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse MAC invalide : %@"
+          }
+        }
+      }
+    },
     "Invalid memory size %@ MiB in %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8845,16 +8857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Taille de mémoire invalide pour l'instance %@."
-          }
-        }
-      }
-    },
-    "Invalid MAC address: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adresse MAC invalide : %@"
           }
         }
       }
@@ -16915,6 +16917,7 @@
       }
     },
     "Set the MAC address of the VM's default network interface" : {
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
