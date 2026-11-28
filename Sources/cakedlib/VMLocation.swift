@@ -1215,7 +1215,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath {
 			try ssh.authenticate(
 				username: config.configuredUser, privateKey: URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false), passphrase: config.sshPrivateKeyPassphrase)
-		} else if let exists = try? home.sshPrivateKey.exists(), exists && (config.clearPassword == false || config.configuredPassword == nil) {
+		} else if let exists = try? home.sshPrivateKey.exists(), exists {
 			// This key is only tried opportunistically (the VM never selected it): when the guest rejects it, fall back to the password
 			do {
 				try ssh.authenticate(username: config.configuredUser, privateKey: home.sshPrivateKey.path(percentEncoded: false), publicKey: home.sshPublicKey.path(percentEncoded: false))
