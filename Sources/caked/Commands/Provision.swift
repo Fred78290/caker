@@ -21,6 +21,23 @@ struct Provision: AsyncParsableCommand {
 	@OptionGroup(title: String(localized: "Provisioning options"))
 	var provision: ProvisionOptions
 
+	@OptionGroup
+	var replyPipe: ReplyPipeOptions
+
+	/// Set by the service: the request's variables (a JSON array of `key=value`), in a private file rather than on the
+	/// command line, which is logged and visible to every local user.
+	@Option(name: .customLong("vars-file"), help: ArgumentHelp(visibility: .private))
+	var varsFile: String? = nil
+
+	/// `--var` and the variables of `--vars-file`.
+	func variables() throws -> [String] {
+		guard let varsFile = self.varsFile else {
+			return self.provision.vars
+		}
+
+		return self.provision.vars + (try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: varsFile))))
+	}
+
 	var locations: (StorageLocation, VMLocation) {
 		let path = self.provision.name
 
@@ -42,6 +59,11 @@ struct Provision: AsyncParsableCommand {
 
 	mutating func validate() throws {
 		Logger.setLevel(self.common.logLevel)
+
+		// Run by the service: its request has the variables, and `run` makes these checks and reports a failure to its client
+		guard self.replyPipe.replyFD == nil else {
+			return
+		}
 
 		let (_, location) = self.locations
 
@@ -74,10 +96,41 @@ struct Provision: AsyncParsableCommand {
 
 	@MainActor
 	func run() async throws {
-		let (storageLocation, location) = self.locations
+		let writer = self.replyPipe.writer()
+		let pending = PendingCancellation()
+
+		// Ctrl-C (the service's SIGINT when it runs this command) cancels the provisioning, which then stops the VM.
+		// Installed before the VM starts: a cancel that arrives meanwhile is applied as soon as it can be.
+		Root.cancelOnInterrupt {
+			pending.cancel()
+		}
+
+		do {
+			try await self.startProvisioning(writer: writer, pending: pending)
+		} catch {
+			let cancelled = error is CancellationError
+
+			// Run by the service: the failure goes to its client, as the provisioning's own final reply would
+			writer?.send(ProvisionStreamEncoder.failure(name: self.provision.name, reason: cancelled ? TemporaryVMCancellation.cancelledReason : error.reason))
+
+			if cancelled {
+				throw ArgumentParser.ExitCode(130)
+			}
+
+			throw error
+		}
+	}
+
+	@MainActor
+	private func startProvisioning(writer: ReplyPipeWriter?, pending: PendingCancellation) async throws {
+		// Run by the service, the argument is a VM name, as in its request: looking it up reports a missing VM plainly
+		let (storageLocation, location) = try writer == nil ? self.locations : (StorageLocation(runMode: self.common.runMode), StorageLocation(runMode: self.common.runMode).find(self.provision.name))
 		let logger = Logger(self)
 		let config = try location.config()
 		var templatePath: URL? = nil
+		// Run by the service, the VM gets the RPC's display (a VNC server only with --foreground) and never a window
+		let showWindow = self.provision.foreground && writer == nil
+		let display: VMRunHandler.DisplayMode = writer == nil ? (self.provision.foreground ? .all : .vnc) : (self.provision.foreground ? .vnc : .none)
 
 		if location.status.isRunning {
 			throw ServiceError(String(localized: "The VM is already running"))
@@ -98,13 +151,18 @@ struct Provision: AsyncParsableCommand {
 		// Load earlier to avoid starting the VM if the template is invalid
 		let template = try CakedLib.ProvisionHandler.loadTemplate(
 			location, template: templatePath?.path(percentEncoded: false),
-			macosVersion: self.provision.macosVersion, variables: self.provision.vars, runMode: self.common.runMode)
+			macosVersion: self.provision.macosVersion, variables: try self.variables(), runMode: self.common.runMode)
 
 		let promise = Utilities.group.next().makePromise(of: Void.self)
 		let semaphore = AsyncSemaphore(value: 0)
+		let encoder = ProvisionStreamEncoder()
 
 		defer {
 			location.removePID()
+		}
+
+		if pending.isCancelled {
+			throw CancellationError()
 		}
 
 		do {
@@ -113,31 +171,31 @@ struct Provision: AsyncParsableCommand {
 			let (handler, vm, cancellation) = try await CakedLib.ProvisionHandler.provision(
 				location: location,
 				storageLocation: storageLocation,
-				display: self.provision.foreground ? .all : .vnc,
+				display: display,
 				template: template,
 				runMode: self.common.runMode,
 				queue: ProvisionHandler.provisionQueue,
 				promise: promise
-			) {
-				let progress = $0.progressValue
+			) { progress in
+				if let writer {
+					if let reply = encoder.reply(for: progress) {
+						writer.send(reply)
+					}
 
-				switch progress {
+					return
+				}
+
+				switch progress.progressValue {
 				case .progress:
 					// Silent
 					break
 				default:
-					ProgressObserver.progressHandler($0.progressValue)
+					ProgressObserver.progressHandler(progress.progressValue)
 				}
 			}
 
-			// caked's default top-level SIGINT handler (Root.sigintSrc) just force-exits the process —
-			// fine for most commands, but here Ctrl-C is the documented way to stop-and-save, so it
-			// needs to run our own teardown first. Same cancel-then-install-our-own pattern Exec/Sh
-			// already use for their own interactive needs (see Sources/caked/Commands/Exec.swift).
-			// Ctrl-C cancels the provisioning, which then stops the VM
-			Root.cancelOnInterrupt {
-				cancellation.cancel()
-			}
+			// A Ctrl-C that arrived while the VM was starting is applied now
+			pending.set(cancellation)
 
 			promise.futureResult.whenComplete { result in
 				if case .failure(let error) = result, error as? CancellationError == nil {
@@ -147,7 +205,7 @@ struct Provision: AsyncParsableCommand {
 				location.removePID()
 
 				DispatchQueue.main.async {
-					if self.provision.foreground {
+					if showWindow {
 						NSApplication.shared.terminate(self)
 					} else {
 						semaphore.signal()
@@ -155,7 +213,7 @@ struct Provision: AsyncParsableCommand {
 				}
 			}
 
-			if self.provision.foreground {
+			if showWindow {
 				MainApp.runUI(vm, params: handler, cancellation: cancellation)
 			} else {
 				await semaphore.wait()
@@ -163,6 +221,39 @@ struct Provision: AsyncParsableCommand {
 		} catch {
 			promise.fail(error)
 			throw error
+		}
+	}
+}
+
+/// The provisioning's cancellation, known once it has started: a cancel requested before that is kept and applied then.
+private final class PendingCancellation: @unchecked Sendable {
+	private let lock = NSLock()
+	private var cancelled = false
+	private var target: Cancellable? = nil
+
+	var isCancelled: Bool {
+		self.lock.withLock { self.cancelled }
+	}
+
+	func cancel() {
+		let target: Cancellable? = self.lock.withLock {
+			self.cancelled = true
+
+			return self.target
+		}
+
+		target?.cancel()
+	}
+
+	func set(_ target: Cancellable) {
+		let cancelNow = self.lock.withLock {
+			self.target = target
+
+			return self.cancelled
+		}
+
+		if cancelNow {
+			target.cancel()
 		}
 	}
 }

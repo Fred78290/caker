@@ -9043,6 +9043,17 @@
         }
       }
     },
+    "Invalid reply from the isolated command: %d bytes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse invalide de la commande isolée : %d octets"
+          }
+        }
+      }
+    },
     "Invalid response encoding from privileged script" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19704,6 +19715,17 @@
         }
       }
     },
+    "The isolated command exited with status %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande isolée s’est terminée avec le code %d"
+          }
+        }
+      }
+    },
     "The latest release is Caker %1$@. This build has no version (%2$@), so it can't be compared." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19997,6 +20019,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le chemin fourni n'est pas un répertoire. Veuillez fournir un répertoire de machines virtuelles valide."
+          }
+        }
+      }
+    },
+    "The reply of the isolated command is truncated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La réponse de la commande isolée est tronquée"
           }
         }
       }
@@ -21526,6 +21559,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de démarrer le client VNC, URL VNC invalide reçue du serveur : %@"
+          }
+        }
+      }
+    },
+    "Unable to write a provisioning file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire un fichier de provisionnement"
           }
         }
       }
