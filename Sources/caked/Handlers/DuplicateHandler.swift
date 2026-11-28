@@ -19,7 +19,7 @@ struct DuplicateHandler: CakedCommandAsync {
 
 	func run(on: EventLoop, runMode: Utils.RunMode) async -> Caked_Reply {
 		// The duplicate runs in a child `caked duplicate`, so a crash or hang of the temporary VM can't take the service
-		// down; the sandboxed build can't run it that way and duplicates in its own process.
+		// down (`IsolatedCommand.isAvailable` is a safeguard: otherwise it duplicates in this process).
 		guard IsolatedCommand.isAvailable else {
 			let reply = await CakedLib.DuplicateHandler.duplicate(from: self.request.from, to: self.request.to, resetMacAddress: self.request.resetMacAddress, runMode: runMode)
 

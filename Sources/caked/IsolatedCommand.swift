@@ -135,7 +135,10 @@ enum IsolatedCommand {
 		}
 	}
 
-	/// The sandboxed build can't hand a descriptor to a child process: there the service runs these operations itself.
+	/// Whether a child process can be used. The service always can, sandboxed (App Store build) or not: a sandboxed
+	/// process may spawn a child, pass it a descriptor and send it SIGINT, a child being the only other process it may
+	/// signal (checked with a sandboxed test program). Only code running inside the Caker app can't: it launches `caked`
+	/// through NSUserUnixTask, whose processes aren't its children. The service never runs there, so this is a safeguard.
 	static var isAvailable: Bool {
 		Bundle.mustUseUnixTask == false
 	}

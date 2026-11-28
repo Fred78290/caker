@@ -64,7 +64,7 @@ struct TemplateHandler: CakedCommandAsync {
 	}
 
 	/// Creates the template in a child `caked template create`, so a crash or hang of the temporary VM can't take the service
-	/// down; the sandboxed build can't run it that way and creates it in its own process. Cancelling the calling task kills
+	/// down (`IsolatedCommand.isAvailable` is a safeguard: otherwise it creates it in this process). Cancelling the calling task kills
 	/// and deletes the temporary VM (the child gets its Ctrl-C and replies "Cancelled" itself).
 	private func createTemplate(runMode: Utils.RunMode) async -> Caked_Reply {
 		let sourceName = self.request.createRequest.sourceName

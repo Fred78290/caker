@@ -183,7 +183,7 @@ struct ProvisionHandler: CakedCommandAsync {
 		}
 	}
 
-	/// Provisions in the service's own process: the sandboxed build can't run a child with an inherited descriptor.
+	/// Provisions in this process, when a child can't be used (`IsolatedCommand.isAvailable`).
 	private func runInProcess(on: any EventLoop, runMode: Utils.RunMode) async -> Caked_Reply {
 		let (stream, continuation) = AsyncStream.makeStream(of: CakedLib.ProvisionHandler.ProgressValue.self)
 		let promise = on.makePromise(of: Void.self)
