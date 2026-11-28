@@ -118,7 +118,8 @@ class DHCPLeaseParser: DHCPLeaseProvider {
 
 	/// The address of the newest unexpired lease the guest asked for under `hostname` (the `name=` field).
 	/// A DHCP client that identifies itself with a DUID (dhcpcd on Alpine and Gentoo) has a lease whose
-	/// key is that DUID, not the VM's MAC address, so the MAC lookup never finds it.
+	/// key is that DUID, not the VM's MAC address. The MAC lookup still finds it when the DUID ends with the MAC
+	/// (DUID-LLT, DUID-LL), but not when it doesn't (DUID-UUID, DUID-EN): this lookup covers those.
 	///
 	/// `network` (`a.b.c.d/nn`) restricts the match to leases inside that subnet: the lease file is shared by
 	/// every vmnet network, so without it an unexpired lease of the same name on another network (IMDS) could win.
