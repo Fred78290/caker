@@ -976,7 +976,9 @@ extension URL: Purgeable {
 		}
 
 		let main = Bundle.main
-		var pathd: [String?] = []
+		// CAKER_BINARY_PATH (colon-separated directories) wins over the installed copy named by
+		// /etc/paths.d, so a test run can use the binaries it just built (CI sets it).
+		var pathd: [String?] = [ProcessInfo.processInfo.environment["CAKER_BINARY_PATH"]]
 
 		if let content = try? String(contentsOfFile: "/etc/paths.d/com.aldunelabs.caker", encoding: .utf8) {
 			pathd.append(contentsOf: content.split(whereSeparator: \.isNewline).map(String.init))
