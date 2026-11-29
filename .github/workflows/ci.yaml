@@ -84,7 +84,9 @@ jobs:
           )' Package.resolved > Package.resolved.tmp && mv Package.resolved.tmp Package.resolved
 
           # Own default network, beside the host's and the release workflows' (192.168.30/31.0/24).
-          export CAKED_DEFAULT_NETWORK_CIDR="192.168.29.0/24"
+          # Not 192.168.29.0/24: Internet Sharing has refused it ("netrbCreateNetwork: unable to fulfill
+          # network") since a network process using it crashed (presumably until Internet Sharing restarts).
+          export CAKED_DEFAULT_NETWORK_CIDR="192.168.28.0/24"
           export CAKED_USER_DEFAULT_SUITE_NAME="group.com.aldunelabs.caker.tests"
           export CAKED_DEFAULT_NETWORK_UUID=$(uuidgen)
           swift test -Xswiftc -D -Xswiftc SPARKLE -Xswiftc -D -Xswiftc USE_VIRTUAL_INSTALL_BACKEND 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving|CoreData'
