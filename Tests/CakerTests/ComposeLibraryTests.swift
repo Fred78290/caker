@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import XCTest
 import Yams
 
@@ -622,5 +623,179 @@ final class ComposeLibraryTests: XCTestCase {
 		try Data("{ broken".utf8).write(to: destination.appendingPathComponent("doomed.yml"))
 
 		XCTAssertNotNil(ComposeLibrary.reloadIfChanged(overrideURL: destination).template(id: "postgres"))
+	}
+
+	// MARK: Custom libraries
+
+	func testFileTextRoundTripsThroughParse() throws {
+		let template = self.template()
+		let parsed = try ComposeLibraryTemplate.parse(template.fileText, id: template.id)
+
+		XCTAssertEqual(parsed, template)
+	}
+
+	func testFileTextKeepsALeadingLibraryCommentInTheComposeText() throws {
+		let compose = "# library-id: other\nname: demo\nservices:\n  web:\n    image: ubuntu:24.04\n"
+		let template = self.template(compose: compose)
+		let parsed = try ComposeLibraryTemplate.parse(template.fileText, id: "demo")
+
+		XCTAssertEqual(parsed.id, "demo")
+		XCTAssertEqual(parsed.compose, compose)
+	}
+
+	func testFileTextKeepsMetadataOnOneLine() throws {
+		let template = self.template().with(name: "Two\nlines", summary: "")
+		let parsed = try ComposeLibraryTemplate.parse(template.fileText, id: "demo")
+
+		XCTAssertEqual(parsed.name, "Two lines")
+		XCTAssertEqual(parsed.summary, "")
+		XCTAssertFalse(template.fileText.contains(": \n"), "no trailing space after an empty value")
+	}
+
+	func testFromComposeTextUsesTheProjectNameOrTheMetadata() throws {
+		let plain = try ComposeLibraryTemplate.fromComposeText(Self.demoCompose)
+
+		XCTAssertEqual(plain.id, "demo")
+		XCTAssertEqual(plain.name, "demo")
+		XCTAssertEqual(plain.category, ComposeUserLibrary.defaultCategory)
+
+		let withMetadata = try ComposeLibraryTemplate.fromComposeText(self.file(id: "mine", name: "Mine"))
+
+		XCTAssertEqual(withMetadata.id, "mine")
+		XCTAssertEqual(withMetadata.name, "Mine")
+		XCTAssertThrowsError(try ComposeLibraryTemplate.fromComposeText("services: [oops"))
+	}
+
+	func testCreateListAndDeleteLibraries() throws {
+		let root = self.temporaryDirectory!
+
+		XCTAssertTrue(ComposeUserLibrary.all(root: root).isEmpty)
+
+		try ComposeUserLibrary.create(named: "Team", root: root)
+		try ComposeUserLibrary.create(named: "alpha", root: root)
+		// A folder that isn't a valid library name is not a library.
+		try FileManager.default.createDirectory(at: root.appendingPathComponent("Not valid"), withIntermediateDirectories: true)
+
+		XCTAssertEqual(ComposeUserLibrary.all(root: root).map(\.name), ["alpha", "team"])
+		XCTAssertThrowsError(try ComposeUserLibrary.create(named: "team", root: root))
+		XCTAssertThrowsError(try ComposeUserLibrary.create(named: "../escape", root: root))
+		XCTAssertThrowsError(try ComposeUserLibrary.named("missing", root: root))
+
+		let team = try ComposeUserLibrary.named("TEAM", root: root)
+
+		try team.save(self.template())
+		XCTAssertThrowsError(try ComposeUserLibrary.delete(named: "team", root: root), "a library with templates needs force")
+		try ComposeUserLibrary.delete(named: "team", force: true, root: root)
+		try ComposeUserLibrary.delete(named: "alpha", root: root)
+
+		XCTAssertTrue(ComposeUserLibrary.all(root: root).isEmpty)
+	}
+
+	func testAddEditAndRemoveTemplates() throws {
+		let library = try ComposeUserLibrary.create(named: "mine", root: self.temporaryDirectory)
+		let template = self.template()
+
+		try library.save(template)
+		XCTAssertEqual(library.library.templates, [template])
+		XCTAssertThrowsError(try library.save(template), "an id already in use needs overwrite")
+		try library.save(template.with(summary: "Replaced"), overwrite: true)
+		XCTAssertEqual(try library.template(id: "demo").summary, "Replaced")
+
+		// Editing in place, then renaming: the old file goes away.
+		try library.save(template.with(name: "Edited"), replacing: "demo")
+		XCTAssertEqual(try library.template(id: "demo").name, "Edited")
+		try library.save(template.with(id: "renamed"), replacing: "demo")
+		XCTAssertEqual(library.library.templates.map(\.id), ["renamed"])
+
+		// Renaming onto another template is refused.
+		try library.save(template.with(id: "other"))
+		XCTAssertThrowsError(try library.save(template.with(id: "other"), replacing: "renamed"))
+		XCTAssertThrowsError(try library.save(template.with(id: "x"), replacing: "gone"))
+
+		// An invalid template is never written.
+		XCTAssertThrowsError(try library.save(template.with(id: "bad", compose: "name: bad\nservices: {}\n")))
+		XCTAssertFalse(FileManager.default.fileExists(atPath: library.directory.appendingPathComponent("bad.yml").path))
+
+		try library.remove(id: "renamed")
+		XCTAssertEqual(library.library.templates.map(\.id), ["other"])
+		XCTAssertThrowsError(try library.remove(id: "renamed"))
+		XCTAssertThrowsError(try library.remove(id: "../other"))
+	}
+
+	func testAHandEditedFileThatBreaksIsReportedAndSkipped() throws {
+		let library = try ComposeUserLibrary.create(named: "mine", root: self.temporaryDirectory)
+
+		try library.save(self.template())
+		try "not a template".write(to: library.directory.appendingPathComponent("broken.yml"), atomically: true, encoding: .utf8)
+
+		let loaded = library.load()
+
+		XCTAssertEqual(loaded.library.templates.map(\.id), ["demo"])
+		XCTAssertEqual(Array(loaded.errors.keys), ["broken.yml"])
+	}
+
+	func testTemplateLookupAcrossLibraries() throws {
+		let root = self.temporaryDirectory!
+		let first = try ComposeUserLibrary.create(named: "first", root: root)
+		let second = try ComposeUserLibrary.create(named: "second", root: root)
+
+		try first.save(self.template(id: "only-first"))
+		try first.save(self.template(id: "shared"))
+		try second.save(self.template(id: "shared"))
+
+		XCTAssertEqual(try ComposeLibraryCommand.template("only-first", root: root).id, "only-first")
+		XCTAssertEqual(try ComposeLibraryCommand.template("shared", library: "second", root: root).id, "shared")
+		XCTAssertThrowsError(try ComposeLibraryCommand.template("shared", root: root), "ambiguous without --library")
+		// The bundled library is searched first.
+		XCTAssertNotNil(try? ComposeLibraryCommand.template("redis", root: root))
+		XCTAssertThrowsError(try ComposeLibraryCommand.template("nowhere", root: root))
+	}
+
+	func testAnOrdinaryLeadingLibraryCommentStaysInAPlainComposeFile() throws {
+		let text = "# library-note: retained\n" + Self.demoCompose
+		let template = try ComposeLibraryTemplate.fromComposeText(text)
+
+		XCTAssertEqual(template.id, "demo")
+		XCTAssertEqual(template.compose, text)
+		// The comment survives a save and a read back.
+		XCTAssertEqual(try ComposeLibraryTemplate.parse(template.fileText, id: "demo").compose, text)
+	}
+
+	func testMetadataIsNormalizedBeforeValidation() {
+		let blank = ComposeLibraryTemplate(id: "demo", name: "\n", category: "Web", summary: "", compose: Self.demoCompose)
+
+		XCTAssertEqual(blank.name, "")
+		XCTAssertThrowsError(try blank.validate(), "a name made of line breaks is empty")
+
+		let multiline = ComposeLibraryTemplate(id: "demo", name: " Two\nlines ", category: "Web\r\n", summary: "a\n\nb", tags: ["x\ny", " ", ""], compose: Self.demoCompose)
+
+		XCTAssertEqual(multiline.name, "Two lines")
+		XCTAssertEqual(multiline.category, "Web")
+		XCTAssertEqual(multiline.summary, "a b")
+		XCTAssertEqual(multiline.tags, ["x y"])
+		XCTAssertNoThrow(try multiline.validate())
+	}
+
+	func testConcurrentAddsOfTheSameIdKeepTheFirstOne() throws {
+		let library = try ComposeUserLibrary.create(named: "mine", root: self.temporaryDirectory)
+		let saved = Mutex<[String]>([])
+
+		DispatchQueue.concurrentPerform(iterations: 16) { index in
+			let summary = "writer \(index)"
+
+			if (try? library.save(self.template().with(summary: summary))) != nil {
+				saved.withLock { $0.append(summary) }
+			}
+		}
+
+		let winners = saved.withLock { $0 }
+
+		XCTAssertEqual(winners.count, 1)
+		XCTAssertEqual(try library.template(id: "demo").summary, winners.first)
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: library.directory.path).sorted(), ["demo.yml"], "no temporary file left")
+
+		// An explicit overwrite still replaces it.
+		try library.save(self.template().with(summary: "replaced"), overwrite: true)
+		XCTAssertEqual(try library.template(id: "demo").summary, "replaced")
 	}
 }

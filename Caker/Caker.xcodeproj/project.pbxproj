@@ -992,6 +992,7 @@
 		9BFE86A72F7E59DC005CC9B2 /* caked in Caked */ = {isa = PBXBuildFile; fileRef = 9BEBC68E2DF43FEE0092B196 /* caked */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		9BFE87182F7E6202005CC9B2 /* caked.app in Bundle */ = {isa = PBXBuildFile; fileRef = 9BFE869D2F7E592B005CC9B2 /* caked.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9DB351EF1F52485D3D4A0230 /* ComposeLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A2C708269BF975C1AF4532 /* ComposeLibraryView.swift */; };
+		E6F204213B696A4F18F1A68C /* ComposeLibraryTemplateEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */; };
 		A199C421AA7B30AB6695C4A5 /* VirtualMachineDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F51FFCEBD6BF972E6B15F0 /* VirtualMachineDetailView.swift */; };
 		A424451134385526A101CD0D /* CakedKeyConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671D5302DFC9A3D2FBD581D8 /* CakedKeyConfigTests.swift */; };
 		A5E12F827B170858D0360B1C /* ssh-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = A5E145017E842ED52C4E307F /* ssh-install-cakeagent.sh */; };
@@ -2214,6 +2215,7 @@
 		CEBCF840FC996468321E4B7D /* BootCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCommand.swift; sourceTree = "<group>"; };
 		D411EA904E78F67E46F197EC /* GuestApplicationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestApplicationsView.swift; sourceTree = "<group>"; };
 		D5A2C708269BF975C1AF4532 /* ComposeLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibraryView.swift; sourceTree = "<group>"; };
+		ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibraryTemplateEditorView.swift; sourceTree = "<group>"; };
 		DEC1FB40C59C7217DBFF2029 /* ComposeEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeEditorView.swift; sourceTree = "<group>"; };
 		DF2B0651E51F47D5AEF8715F /* fedora-server.packerlite.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "fedora-server.packerlite.yaml"; sourceTree = "<group>"; };
 		DFBFAD2D529C4FA49915B306 /* VMImageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMImageCatalog.swift; sourceTree = "<group>"; };
@@ -3247,6 +3249,7 @@
 				110D63CD67F33A745D32FB65 /* ComposeDetailView.swift */,
 				DEC1FB40C59C7217DBFF2029 /* ComposeEditorView.swift */,
 				D5A2C708269BF975C1AF4532 /* ComposeLibraryView.swift */,
+				ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */,
 				070CEA8AC4D83C5669773CE7 /* ComposeView.swift */,
 				9B9C4E5E2E23BCA300C13D23 /* HomeView.swift */,
 				2BE2A25301C0D205B1B8B714 /* ImageCacheView.swift */,
@@ -4785,6 +4788,7 @@
 				AD69BD3097A52D119CD8ED44 /* ComposeView.swift in Sources */,
 				7A30A72253748BEB5504A52B /* ComposeDetailView.swift in Sources */,
 				9DB351EF1F52485D3D4A0230 /* ComposeLibraryView.swift in Sources */,
+				E6F204213B696A4F18F1A68C /* ComposeLibraryTemplateEditorView.swift in Sources */,
 				9B44388E2EBDE95E008BB2BB /* NetworkWizard.swift in Sources */,
 				9B9C4E5F2E23BCA300C13D23 /* HomeView.swift in Sources */,
 				9B9C4E5C2E23BC8B00C13D23 /* SideBarView.swift in Sources */,
