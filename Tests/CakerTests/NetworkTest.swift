@@ -95,8 +95,18 @@ final class NetworkConfigTests: XCTestCase {
 
 	func testReconfiguringANetworkIgnoresItsOwnAddress() throws {
 		// x.y.z.1 and x.y.z.254 must both belong to the interface's block, so it needs a prefix of 24 bits or fewer.
-		guard let first = interfaces.first(where: { (8...24).contains($0.value.bits) }) else {
-			throw XCTSkip("No network interface with a prefix between 8 and 24 bits")
+		// Only that interface is excluded below, so no other interface may share its subnet (Ethernet and Wi-Fi
+		// on the same LAN would still make the gateway "in use").
+		guard
+			let first = interfaces.first(where: { candidate in
+				(8...24).contains(candidate.value.bits)
+					&& interfaces.allSatisfy { other in
+						other.key == candidate.key
+							|| (other.value.network.contains(candidate.value.base) == false && candidate.value.network.contains(other.value.base) == false)
+					}
+			})
+		else {
+			throw XCTSkip("No network interface with a prefix between 8 and 24 bits whose subnet no other interface shares")
 		}
 
 		let gateway: String = withUnsafeBytes(of: first.value.base.storage) {
