@@ -287,7 +287,49 @@ final class CloudInitTests: XCTestCase {
 			return
 		}
 
+		// The CI overrides the default network (CAKED_DEFAULT_NETWORK_UUID/CIDR) so it can run beside the host's: only then,
+		// and only when neither the UUID nor the subnet is the one the other home uses, can this home's network start.
+		if Self.defaultNetworkConflictsWithOtherHome() == false {
+			return
+		}
+
 		throw XCTSkip("The default network (\(BridgeAttachement.defaultNetworkGateway)) is already run by the cake home \(otherHome) on this host: this home's default network can't start")
+	}
+
+	/// Whether this process's effective default network (UUID and CIDR, after any environment override) would collide with
+	/// the one another home runs. The other home is assumed to use the built-in UUID and the CIDR stored in the app group's
+	/// own defaults (else the built-in one), as a `caked` started without test overrides does.
+	private static func defaultNetworkConflictsWithOtherHome() -> Bool {
+		if BridgeAttachement.defaultNetworkUUID.caseInsensitiveCompare(BridgeAttachement.builtinDefaultNetworkUUID) == .orderedSame {
+			return true
+		}
+
+		let ownCIDR = CakedKeyConfig.defaultNetwork.string() ?? CakedKeyConfig.defaultNatNetwork
+		let otherCIDR = UserDefaults(suiteName: "group.\(Utils.cakerSignature)")?.string(forKey: CakedKeyConfig.defaultNetwork.rawValue) ?? CakedKeyConfig.builtinDefaultNatNetwork
+
+		return cidrsOverlap(ownCIDR, otherCIDR)
+	}
+
+	/// Two IPv4 CIDR blocks overlap when they agree on the bits of the shorter prefix. An unparsable block counts as overlapping.
+	private static func cidrsOverlap(_ lhs: String, _ rhs: String) -> Bool {
+		func parse(_ cidr: String) -> (base: UInt32, bits: UInt32)? {
+			let parts = cidr.split(separator: "/")
+
+			guard parts.count == 2, let base = VZSharedNetwork.ipv4Value(String(parts[0])), let bits = UInt32(parts[1]), bits <= 32 else {
+				return nil
+			}
+
+			return (base, bits)
+		}
+
+		guard let lhs = parse(lhs), let rhs = parse(rhs) else {
+			return true
+		}
+
+		let bits = min(lhs.bits, rhs.bits)
+		let mask: UInt32 = bits == 0 ? 0 : UInt32.max << (32 - bits)
+
+		return lhs.base & mask == rhs.base & mask
 	}
 
 	/// The cake home of a `caked networks start|run default` process of another home, if one runs on this host. vmnet refuses a

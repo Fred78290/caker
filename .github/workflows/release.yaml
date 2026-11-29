@@ -202,6 +202,9 @@ jobs:
             .state.revision = "d554955e8c280aa4c4a05a039a968f0205656e77"
           )' Package.resolved > Package.resolved.tmp && mv Package.resolved.tmp Package.resolved
 
+          export CAKED_DEFAULT_NETWORK_CIDR="192.168.31.0/24"
+          export CAKED_USER_DEFAULT_SUITE_NAME="group.com.aldunelabs.caker.tests"
+          export CAKED_DEFAULT_NETWORK_UUID=$(uuidgen)
           swift test -Xswiftc -D -Xswiftc SPARKLE -Xswiftc -D -Xswiftc USE_VIRTUAL_INSTALL_BACKEND 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving|CoreData'
 
       - name: 🧪 Run integration tests
