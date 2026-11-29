@@ -286,6 +286,97 @@ final class ComposeDNSTests: XCTestCase {
 		XCTAssertLessThan(Date().timeIntervalSince(start), 2.0)
 	}
 
+	// MARK: - Server (ports)
+
+	/// A UDP port nothing is bound to right now on 127.0.0.1.
+	private func freeUDPPort() throws -> Int {
+		let fd = socket(AF_INET, SOCK_DGRAM, 0)
+
+		guard fd >= 0 else { throw POSIXError(.EBADF) }
+		defer { close(fd) }
+
+		var address = sockaddr_in()
+		address.sin_family = sa_family_t(AF_INET)
+		address.sin_addr.s_addr = inet_addr("127.0.0.1")
+		address.sin_port = 0
+
+		var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+		let bound = withUnsafeMutablePointer(to: &address) {
+			$0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+				Darwin.bind(fd, $0, length) == 0 && getsockname(fd, $0, &length) == 0
+			}
+		}
+
+		guard bound else { throw POSIXError(.EADDRINUSE) }
+
+		return Int(Swift.UInt16(bigEndian: address.sin_port))
+	}
+
+	/// Sends `query` to 127.0.0.1:`port` and returns the answer, or nil after a second.
+	private func ask(_ query: [UInt8], port: Int) -> [UInt8]? {
+		let fd = socket(AF_INET, SOCK_DGRAM, 0)
+
+		guard fd >= 0 else { return nil }
+		defer { close(fd) }
+
+		var timeout = timeval(tv_sec: 1, tv_usec: 0)
+		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+
+		var address = sockaddr_in()
+		address.sin_family = sa_family_t(AF_INET)
+		address.sin_addr.s_addr = inet_addr("127.0.0.1")
+		address.sin_port = Swift.UInt16(port).bigEndian
+
+		let sent = withUnsafePointer(to: &address) {
+			$0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+				sendto(fd, query, query.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+			}
+		}
+
+		guard sent == query.count else { return nil }
+
+		var buffer = [UInt8](repeating: 0, count: 512)
+		let received = recv(fd, &buffer, buffer.count, 0)
+
+		return received > 0 ? Array(buffer[0..<received]) : nil
+	}
+
+	/// A guest wired by the App Store build (no caked DHCP server) sends compose names to the gateway on
+	/// `ComposeDNS.internalBindPort`. Once the VM runs under the full build, the network's DHCP server advertises
+	/// port 53, but the guest keeps its old wiring: the resolver must still answer on the internal port.
+	func testServerAnswersOnBothTheInternalAndTheStandardPort() async throws {
+		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+
+		defer {
+			XCTAssertNoThrow(try group.syncShutdownGracefully())
+		}
+
+		let registry = ComposeDNSRegistry()
+		registry.replaceAll(services: [], vms: [(name: "web", ip: "192.168.64.5")])
+
+		let internalPort = try self.freeUDPPort()
+		var standardPort = try self.freeUDPPort()
+
+		while standardPort == internalPort {
+			standardPort = try self.freeUDPPort()
+		}
+
+		let server = ComposeDNSServer(group: group, registry: registry, bindAddress: "127.0.0.1", internalPort: internalPort, standardPort: standardPort)
+
+		try await server.startWithRetry(maxAttempts: 3, retryDelayNanoseconds: 100_000_000)
+
+		for (port, id) in [(internalPort, Swift.UInt16(0x0101)), (standardPort, Swift.UInt16(0x0202))] {
+			let answer = try XCTUnwrap(self.ask(self.encodeQuery(id: id, name: "web." + ComposeDNS.domainSuffix), port: port), "no answer on port \(port)")
+
+			XCTAssertEqual(Int(answer[0]) << 8 | Int(answer[1]), Int(id), "port \(port)")
+			XCTAssertEqual(answer[3] & 0x0F, 0, "port \(port) did not answer NOERROR")
+			XCTAssertEqual(Int(answer[6]) << 8 | Int(answer[7]), 1, "port \(port) did not return one address")
+			XCTAssertEqual(Array(answer.suffix(4)), [192, 168, 64, 5], "port \(port)")
+		}
+
+		await server.shutdown()
+	}
+
 	// MARK: - Registry
 
 	func testRegistryReturnsRegisteredAddress() {
