@@ -353,6 +353,12 @@ cakectl compose library [list] [-c catégorie] [mots…] [--format text|json]
 cakectl compose library show <id> [--format text|json]
 cakectl compose library clone <id> [-n nom] [-o chemin] [-f]
 cakectl compose library sync [--format text|json]
+cakectl compose library libraries [--format text|json]
+cakectl compose library create <bibliothèque>
+cakectl compose library delete <bibliothèque> [-f]
+cakectl compose library add <bibliothèque> [fichier] [--from <id> [--from-library <bibliothèque>]] [--id …] [--name …] [-c …] [--summary …] [--tags …] [-f]
+cakectl compose library edit <bibliothèque> <id> [--file chemin] [--id …] [--name …] [-c …] [--summary …] [--tags …]
+cakectl compose library remove <bibliothèque> <id>
 caked   compose library …                       # mêmes sous-commandes
 ```
 
@@ -362,6 +368,16 @@ caked   compose library …                       # mêmes sous-commandes
 | `show <id>` | Affiche le `compose.yml` d'un modèle, pour le lire avant de le cloner |
 | `clone <id>` | Écrit le modèle en `compose.yml` dans le répertoire courant (`-o` : fichier ou répertoire ; `-f` : écraser). `-n` renomme le projet, y compris les noms DNS compose que les services utilisent pour se trouver (`db.lamp.compose.internal`) |
 | `sync` (alias `update`) | Met à jour la bibliothèque depuis GitHub. Une bibliothèque téléchargée n'est installée que si chaque modèle est valide |
+| `libraries` | Liste vos bibliothèques personnelles et le nombre de modèles de chacune |
+| `create <bibliothèque>` | Crée une bibliothèque personnelle vide (lettres minuscules, chiffres et tirets) |
+| `delete <bibliothèque>` | Supprime une bibliothèque personnelle ; si elle contient encore des modèles, `-f` est nécessaire et les supprime avec elle |
+| `add <bibliothèque> [fichier]` | Ajoute un fichier compose (par défaut le `compose.yml` du répertoire courant) à une bibliothèque, ou copie un modèle d'une autre bibliothèque avec `--from`. L'id vaut par défaut le nom du projet, la catégorie `Custom` ; `--id`, `--name`, `-c`, `--summary` et `--tags` (séparées par des virgules) les fixent. `-f` remplace un modèle de même id |
+| `edit <bibliothèque> <id>` | Sans option, ouvre le fichier du modèle (ses lignes `# library-*` et son texte compose) dans `$VISUAL`/`$EDITOR` et l'enregistre s'il a changé. `--file` remplace le texte compose, les options de métadonnées changent les métadonnées (changer `--id` renomme le fichier) |
+| `remove <bibliothèque> <id>` (alias `rm`) | Supprime un modèle d'une bibliothèque personnelle |
+
+`list`, `show` et `clone` prennent `-l, --library <bibliothèque>` pour lire une bibliothèque personnelle, et `list --all` liste la bibliothèque fournie et toutes les vôtres (avec une colonne `LIBRARY`). Sans `--library`, `show` et `clone` cherchent d'abord dans la bibliothèque fournie, puis dans la seule bibliothèque personnelle qui contient cet id (plusieurs : `--library` est demandé).
+
+Une bibliothèque personnelle est un dossier `<CAKE_HOME>/compose-libraries/<bibliothèque>/` de fichiers `<id>.yml` au même format que la bibliothèque fournie (lignes `# library-id`, `name`, `category`, `summary`, `tags`, une ligne vide, puis le texte compose) ; `sync` n'y touche jamais. Un fichier modifié à la main est lu aussi ; s'il n'est plus valide, il est ignoré et signalé.
 
 Modèles fournis :
 
@@ -407,7 +423,7 @@ Au-delà de la CLI, l'app `caker` offre une gestion complète de Compose dans so
 
 - **Catégorie « Compose » de la barre latérale** — liste tous les projets enregistrés (mise à jour toutes les 3 secondes, il n'y a pas de mécanisme de notification push pour Compose). Chaque ligne affiche un résumé (« n/m en cours »), un indicateur d'état, et propose Éditer / Démarrer-ou-Arrêter / Supprimer une fois sélectionnée. Un panneau de détail affiche le statut de chaque service individuellement.
 - **Éditeur Compose** — un éditeur YAML brut plutôt qu'un formulaire structuré complet (la richesse polymorphe du format — formes courtes/longues pour `depends_on`/`environment`/`ports`/`volumes` — rendrait un formulaire complet disproportionné pour une première version). Pré-rempli avec le modèle par défaut pour un nouveau projet, ou la définition enregistrée du projet existant pour une édition (le `compose.yml` d'origine et ses commentaires ne sont pas conservés ; avec un `caked` ancien, seuls le nom et l'image de chaque service sont restaurés). Un indicateur « Analyse OK » / « Erreur d'analyse : … » se met à jour en direct pendant la frappe ; « Enregistrer et démarrer » relance simplement `compose up` avec la définition éditée : les nouveaux services sont construits, ceux dont la VM existe déjà sont seulement démarrés (voir `compose up`). Un petit formulaire « Ajouter un service » insère un bloc YAML préformaté sans avoir à éditer le YAML brut pour un ajout simple.
-- **Bibliothèque de modèles** — le bouton « Bibliothèque » de la barre d'outils (et « Parcourir la bibliothèque de modèles » quand la liste est vide) ouvre la bibliothèque : recherche, filtre par catégorie, aperçu du YAML, « Utiliser le modèle » (ouvre l'éditeur Compose pré-rempli) ou « Enregistrer sous… », et « Synchroniser » pour la mettre à jour depuis GitHub.
+- **Bibliothèque de modèles** — le bouton « Bibliothèque » de la barre d'outils (et « Parcourir la bibliothèque de modèles » quand la liste est vide) ouvre la bibliothèque : recherche, filtre par catégorie, aperçu du YAML, « Utiliser le modèle » (ouvre l'éditeur Compose pré-rempli) ou « Enregistrer sous… », et « Synchroniser » pour la mettre à jour depuis GitHub. Le menu à droite du sélecteur de bibliothèque crée une bibliothèque personnelle, y ajoute un modèle, l'affiche dans le Finder ou la supprime ; dans une bibliothèque personnelle, le menu « Actions » (et le menu contextuel d'un modèle) permet de modifier un modèle (id, nom, catégorie, résumé, étiquettes et texte compose, vérifiés en direct) ou de le supprimer, et « Copier dans la bibliothèque » copie n'importe quel modèle dans une de vos bibliothèques.
 - **Extras de la barre de menus** — un sous-menu « Compose » liste les projets enregistrés avec des actions Ouvrir/Démarrer/Arrêter par projet, plus un élément « Nouveau projet compose… » qui ouvre directement l'éditeur.
 
 ## Résolution DNS entre services
@@ -842,6 +858,12 @@ cakectl compose library [list] [-c category] [words…] [--format text|json]
 cakectl compose library show <id> [--format text|json]
 cakectl compose library clone <id> [-n name] [-o path] [-f]
 cakectl compose library sync [--format text|json]
+cakectl compose library libraries [--format text|json]
+cakectl compose library create <library>
+cakectl compose library delete <library> [-f]
+cakectl compose library add <library> [file] [--from <id> [--from-library <library>]] [--id …] [--name …] [-c …] [--summary …] [--tags …] [-f]
+cakectl compose library edit <library> <id> [--file path] [--id …] [--name …] [-c …] [--summary …] [--tags …]
+cakectl compose library remove <library> <id>
 caked   compose library …                       # same subcommands
 ```
 
@@ -851,6 +873,16 @@ caked   compose library …                       # same subcommands
 | `show <id>` | Print a template's `compose.yml`, to read it before cloning it |
 | `clone <id>` | Write the template as `compose.yml` in the current directory (`-o`: file or directory; `-f`: overwrite). `-n` renames the project, including the compose DNS names services use to find each other (`db.lamp.compose.internal`) |
 | `sync` (alias `update`) | Update the library from GitHub. A downloaded library is only installed when every template is valid |
+| `libraries` | List your custom libraries and how many templates each one holds |
+| `create <library>` | Create an empty custom library (lowercase letters, digits and hyphens) |
+| `delete <library>` | Delete a custom library; when it still holds templates, `-f` is needed and deletes them with it |
+| `add <library> [file]` | Add a compose file (the `compose.yml` of the current directory by default) to a library, or copy a template of another library with `--from`. The id defaults to the project name and the category to `Custom`; `--id`, `--name`, `-c`, `--summary` and `--tags` (comma-separated) set them. `-f` replaces a template with the same id |
+| `edit <library> <id>` | Without options, open the template file (its `# library-*` lines and its compose text) in `$VISUAL`/`$EDITOR` and save it when it changed. `--file` replaces the compose text, the metadata options change the metadata (a new `--id` renames the file) |
+| `remove <library> <id>` (alias `rm`) | Remove a template from a custom library |
+
+`list`, `show` and `clone` take `-l, --library <library>` to read a custom library, and `list --all` lists the bundled library and all of yours (with a `LIBRARY` column). Without `--library`, `show` and `clone` look in the bundled library first, then in the one custom library that has the id (several: `--library` is required).
+
+A custom library is a `<CAKE_HOME>/compose-libraries/<library>/` folder of `<id>.yml` files in the bundled library's format (`# library-id`, `name`, `category`, `summary`, `tags` lines, a blank line, then the compose text); `sync` never touches it. A file edited by hand is read too; one that no longer validates is skipped and reported.
 
 Bundled templates:
 
@@ -896,7 +928,7 @@ Beyond the CLI, the `caker` app offers full Compose management in its own interf
 
 - **"Compose" sidebar category** — lists every registered project (polled every 3 seconds; there's no push-notification mechanism for Compose state). Each row shows a summary ("n/m running"), a status indicator, and offers Edit / Start-or-Stop / Delete once selected. A detail pane shows each service's individual status.
 - **Compose Editor** — a raw-YAML editor rather than a fully structured form (the format's polymorphic richness — short/long forms for `depends_on`/`environment`/`ports`/`volumes` — would make a complete structured form out of proportion for a first pass). Seeded from the default template for a new project, or the registered definition of an existing one for editing (the original `compose.yml` and its comments are not kept; against an older `caked` only each service's name and image are restored). A live "Parses OK" / "Parse error: …" indicator updates as you type; "Save & Start" simply re-runs `compose up` with the edited definition: new services are built, services whose VM already exists are only started (see `compose up`). A small "Add service" form inserts a formatted YAML block for a quick addition without hand-editing the raw YAML.
-- **Template library** — the toolbar's "Library" button (and "Browse the template library" when the list is empty) opens the library: search, category filter, YAML preview, "Use template" (opens the Compose Editor pre-filled) or "Save as…", and "Sync" to update it from GitHub.
+- **Template library** — the toolbar's "Library" button (and "Browse the template library" when the list is empty) opens the library: search, category filter, YAML preview, "Use template" (opens the Compose Editor pre-filled) or "Save as…", and "Sync" to update it from GitHub. The menu next to the library picker creates a custom library, adds a template to it, shows it in the Finder or deletes it; in a custom library, the "Actions" menu (and a template's context menu) edits a template (id, name, category, summary, tags and compose text, checked as you type) or deletes it, and "Copy to Library" copies any template into one of your libraries.
 - **Menu bar extras** — a "Compose" submenu lists registered projects with per-project Open/Start/Stop actions, plus a "New compose project…" item that opens the editor directly.
 
 ## DNS resolution between services

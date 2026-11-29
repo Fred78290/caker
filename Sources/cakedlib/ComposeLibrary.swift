@@ -607,3 +607,255 @@ public struct ComposeLibrary: Sendable {
 		return destination
 	}
 }
+
+// MARK: - Custom libraries
+
+extension ComposeLibraryTemplate {
+	/// The file text of the template: the `# library-*` metadata lines, a blank line, then the compose
+	/// text. The blank line ends the metadata, so a compose text that itself starts with
+	/// `# library-` comments keeps them instead of having them read back as the metadata.
+	public var fileText: String {
+		func line(_ value: String) -> String {
+			// A metadata value is one line: a newline would start a line of the compose text.
+			value.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+		}
+
+		func meta(_ key: String, _ value: String) -> String {
+			value.isEmpty ? "# library-\(key):" : "# library-\(key): \(value)"
+		}
+
+		return [
+			meta("id", line(self.id)),
+			meta("name", line(self.name)),
+			meta("category", line(self.category)),
+			meta("summary", line(self.summary)),
+			meta("tags", self.tags.map(line).joined(separator: ", ")),
+			"",
+			self.compose.trimmingCharacters(in: .newlines),
+			"",
+		].joined(separator: "\n")
+	}
+
+	/// A copy with other metadata (and compose text), the id and tags normalized.
+	public func with(id: String? = nil, name: String? = nil, category: String? = nil, summary: String? = nil, tags: [String]? = nil, compose: String? = nil) -> ComposeLibraryTemplate {
+		ComposeLibraryTemplate(
+			id: (id ?? self.id).trimmingCharacters(in: .whitespaces).lowercased(),
+			name: (name ?? self.name).trimmingCharacters(in: .whitespaces),
+			category: (category ?? self.category).trimmingCharacters(in: .whitespaces),
+			summary: (summary ?? self.summary).trimmingCharacters(in: .whitespaces),
+			tags: (tags ?? self.tags).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false },
+			compose: compose ?? self.compose
+		)
+	}
+
+	/// A template made from a `compose.yml` the user wrote. When the text starts with `# library-*`
+	/// lines (a template file), they are its metadata; otherwise the id is the project name, the name
+	/// the id and the category `defaultCategory`.
+	public static func fromComposeText(_ text: String, defaultCategory: String = ComposeUserLibrary.defaultCategory) throws -> ComposeLibraryTemplate {
+		if text.hasPrefix("# library-") {
+			return try parse(text)
+		}
+
+		let compose: ComposeFile
+
+		do {
+			compose = try YAMLDecoder().decode(ComposeFile.self, from: text)
+		} catch {
+			throw ServiceError(String(format: String(localized: "Not a valid compose file: %@"), error.reason))
+		}
+
+		return ComposeLibraryTemplate(id: compose.name, name: compose.name, category: defaultCategory, summary: "", tags: [], compose: text.trimmingCharacters(in: .newlines) + "\n")
+	}
+}
+
+/// A library the user made: a folder of template files (`<id>.yml`, the format of the bundled
+/// library) under `<CAKE_HOME>/compose-libraries/<name>/`. There is no `index.json`: a local folder
+/// can be listed. Templates are added, edited and removed with `save` and `remove`, from
+/// `compose library add|edit|remove` or the library window of Caker.app; a file edited by hand is
+/// read too.
+public struct ComposeUserLibrary: Sendable, Hashable, Identifiable {
+	/// The folder of the custom libraries, in `<CAKE_HOME>`.
+	public static let directoryName = "compose-libraries"
+	/// The category of a template added without one.
+	public static let defaultCategory = "Custom"
+
+	public let name: String
+	public let directory: URL
+
+	public var id: String {
+		self.name
+	}
+
+	init(name: String, directory: URL) {
+		self.name = name
+		self.directory = directory
+	}
+
+	// MARK: Libraries
+
+	/// `<CAKE_HOME>/compose-libraries`.
+	public static func rootDirectory(createHomeIfNeeded: Bool) -> URL? {
+		guard let home = try? Utils.getHome(runMode: .app, createItIfNotExists: createHomeIfNeeded) else {
+			return nil
+		}
+
+		return home.appendingPathComponent(Self.directoryName, isDirectory: true)
+	}
+
+	/// A library name is a folder name typed on the command line: the template id format.
+	public static func validateName(_ name: String) throws {
+		guard name.range(of: #"^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$"#, options: .regularExpression) != nil else {
+			throw ServiceError(String(format: String(localized: "'%@' is not a valid library name: use lowercase letters, digits and hyphens"), name))
+		}
+	}
+
+	private static func root(_ root: URL?, create: Bool) throws -> URL {
+		guard let root = root ?? rootDirectory(createHomeIfNeeded: create) else {
+			throw ServiceError(String(localized: "Unable to find the cake home to store the compose libraries"))
+		}
+
+		return root
+	}
+
+	/// The custom libraries, sorted by name. A folder whose name isn't a valid library name is ignored.
+	public static func all(root: URL? = nil) -> [ComposeUserLibrary] {
+		guard let root = try? Self.root(root, create: false) else {
+			return []
+		}
+
+		let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+
+		return entries.compactMap { entry in
+			let name = entry.lastPathComponent
+
+			guard (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true, (try? validateName(name)) != nil else {
+				return nil
+			}
+
+			return ComposeUserLibrary(name: name, directory: entry)
+		}.sorted { $0.name < $1.name }
+	}
+
+	/// The custom library with this name.
+	public static func named(_ name: String, root: URL? = nil) throws -> ComposeUserLibrary {
+		let name = name.lowercased()
+
+		try validateName(name)
+
+		guard let library = all(root: root).first(where: { $0.name == name }) else {
+			let names = all(root: root).map(\.name)
+
+			throw ServiceError(
+				names.isEmpty
+					? String(format: String(localized: "No compose library '%@': create it with `compose library create`"), name)
+					: String(format: String(localized: "No compose library '%@'. Available: %@"), name, names.joined(separator: ", ")))
+		}
+
+		return library
+	}
+
+	/// Creates an empty library.
+	@discardableResult
+	public static func create(named name: String, root: URL? = nil) throws -> ComposeUserLibrary {
+		let name = name.lowercased()
+
+		try validateName(name)
+
+		let root = try Self.root(root, create: true)
+		let directory = root.appendingPathComponent(name, isDirectory: true)
+
+		guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) == false else {
+			throw ServiceError(String(format: String(localized: "The compose library '%@' already exists"), name))
+		}
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		return ComposeUserLibrary(name: name, directory: directory)
+	}
+
+	/// Deletes a library and its templates. A library that still holds templates is only deleted with `force`.
+	public static func delete(named name: String, force: Bool = false, root: URL? = nil) throws {
+		let library = try named(name, root: root)
+		let count = library.templateFiles().count
+
+		guard count == 0 || force else {
+			throw ServiceError(String(format: String(localized: "The compose library '%@' still holds templates (%d): use --force to delete it with them"), library.name, count))
+		}
+
+		try FileManager.default.removeItem(at: library.directory)
+	}
+
+	// MARK: Templates
+
+	private func templateFiles() -> [URL] {
+		((try? FileManager.default.contentsOfDirectory(at: self.directory, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == ComposeLibrary.templateExtension }
+	}
+
+	private func fileURL(_ id: String) -> URL {
+		self.directory.appendingPathComponent("\(id).\(ComposeLibrary.templateExtension)")
+	}
+
+	/// The templates of the library and the files that could not be read (an edit by hand gone wrong).
+	public func load() -> (library: ComposeLibrary, errors: [String: Error]) {
+		let loaded = ComposeLibrary.templates(in: self.directory)
+
+		return (ComposeLibrary(templates: loaded.templates), loaded.errors)
+	}
+
+	/// The templates of the library; a file that can't be read is skipped and logged.
+	public var library: ComposeLibrary {
+		let loaded = self.load()
+
+		for (file, error) in loaded.errors.sorted(by: { $0.key < $1.key }) {
+			Logger("ComposeLibrary").warn("Ignoring \(file) in \(self.directory.path(percentEncoded: false)): \(error.reason)")
+		}
+
+		return loaded.library
+	}
+
+	public func template(id: String) throws -> ComposeLibraryTemplate {
+		guard let template = self.library.template(id: id) else {
+			throw ServiceError(String(format: String(localized: "No template '%@' in the compose library '%@'"), id, self.name))
+		}
+
+		return template
+	}
+
+	/// Writes `template` as `<id>.yml`. `replacing` is the id of the template being edited: when the id
+	/// changed, that file is removed once the new one is written. Saving over another template needs
+	/// `overwrite`.
+	public func save(_ template: ComposeLibraryTemplate, replacing previousID: String? = nil, overwrite: Bool = false) throws {
+		try template.validate()
+
+		let destination = self.fileURL(template.id)
+
+		if template.id != previousID && overwrite == false && FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)) {
+			throw ServiceError(String(format: String(localized: "The compose library '%@' already has a template '%@'"), self.name, template.id))
+		}
+
+		if let previousID {
+			guard FileManager.default.fileExists(atPath: self.fileURL(previousID).path(percentEncoded: false)) else {
+				throw ServiceError(String(format: String(localized: "No template '%@' in the compose library '%@'"), previousID, self.name))
+			}
+		}
+
+		try template.fileText.write(to: destination, atomically: true, encoding: .utf8)
+
+		if let previousID, previousID != template.id {
+			try FileManager.default.removeItem(at: self.fileURL(previousID))
+		}
+	}
+
+	/// Deletes a template.
+	public func remove(id: String) throws {
+		let id = id.lowercased()
+		let file = self.fileURL(id)
+
+		// The id becomes a file name: never let it reach outside the folder.
+		guard (try? ComposeUserLibrary.validateName(id)) != nil, FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
+			throw ServiceError(String(format: String(localized: "No template '%@' in the compose library '%@'"), id, self.name))
+		}
+
+		try FileManager.default.removeItem(at: file)
+	}
+}

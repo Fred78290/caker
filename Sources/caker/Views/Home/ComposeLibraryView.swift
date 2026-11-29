@@ -10,7 +10,23 @@ import SwiftUI
 /// templates, read one, then either open it in the Compose Editor (`onUse`) or save it as a file.
 /// "Sync" updates the library from the GitHub repository; until the templates are published there
 /// the copy bundled with the app is used and the sync says so.
+///
+/// The picker in the header switches to one of the user's own libraries (`ComposeUserLibrary`),
+/// where templates can be added, edited and deleted; any template can be copied into one.
 struct ComposeLibraryView: View {
+	/// A template being added to or edited in a custom library.
+	enum TemplateEditorTarget: Identifiable {
+		case add(ComposeUserLibrary, prefill: ComposeLibraryTemplate?)
+		case edit(ComposeUserLibrary, ComposeLibraryTemplate)
+
+		var id: String {
+			switch self {
+			case .add(let library, let prefill): return "add-\(library.name)-\(prefill?.id ?? "")"
+			case .edit(let library, let template): return "edit-\(library.name)-\(template.id)"
+			}
+		}
+	}
+
 	@Environment(\.dismissGlassedSheet) private var dismiss
 
 	/// Called, after the sheet is dismissed, with the template the user wants to edit and start.
@@ -23,6 +39,20 @@ struct ComposeLibraryView: View {
 	@State private var isSyncing: Bool = false
 	@State private var syncMessage: String? = nil
 	@State private var syncFailed: Bool = false
+	/// The custom library shown, nil for the bundled one.
+	@State private var source: String? = nil
+	@State private var userLibraries: [ComposeUserLibrary] = ComposeUserLibrary.all()
+	@State private var templateEditor: TemplateEditorTarget? = nil
+	@State private var newLibraryPresented: Bool = false
+	@State private var loadWarning: String? = nil
+
+	private var userLibrary: ComposeUserLibrary? {
+		guard let source else {
+			return nil
+		}
+
+		return self.userLibraries.first { $0.name == source }
+	}
 
 	private var templates: [ComposeLibraryTemplate] {
 		self.library.search(self.search, category: self.category)
@@ -65,6 +95,33 @@ struct ComposeLibraryView: View {
 		.onAppear {
 			self.selection = self.selection ?? self.templates.first?.id
 		}
+		.onChange(of: self.source) {
+			// Another library has other categories. `reload` keeps the selection when it is in the new
+			// library (the template just saved there by `didSave`), else selects the first template.
+			self.category = ""
+			self.reload()
+		}
+		.glassedSheet(item: self.$templateEditor) { target in
+			switch target {
+			case .add(let library, let prefill):
+				ComposeLibraryTemplateEditorView(library: library, prefill: prefill) { template in
+					self.didSave(template, in: library)
+				}
+				.colorSchemeForColor()
+			case .edit(let library, let template):
+				ComposeLibraryTemplateEditorView(library: library, original: template) { template in
+					self.didSave(template, in: library)
+				}
+				.colorSchemeForColor()
+			}
+		}
+		.glassedSheet(isPresented: self.$newLibraryPresented) {
+			ComposeNewLibraryView { library in
+				self.userLibraries = ComposeUserLibrary.all()
+				self.source = library.name
+			}
+			.colorSchemeForColor()
+		}
 	}
 
 	// MARK: Header
@@ -83,19 +140,50 @@ struct ComposeLibraryView: View {
 
 				Spacer()
 
-				Button {
-					self.sync()
-				} label: {
-					if self.isSyncing {
-						ProgressView()
-							.controlSize(.small)
-					} else {
-						Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+				Picker("Library", selection: self.$source) {
+					Text("Bundled with Caker").tag(String?.none)
+
+					if self.userLibraries.isEmpty == false {
+						Divider()
+
+						ForEach(self.userLibraries) { library in
+							Text(library.name).tag(String?.some(library.name))
+						}
 					}
 				}
-				.withButtonStyle(.bordered)
-				.disabled(self.isSyncing)
-				.help("Update the library from the GitHub repository")
+				.labelsHidden()
+				.frame(width: 200)
+
+				Menu {
+					Button("New library…") {
+						self.newLibraryPresented = true
+					}
+
+					if let library = self.userLibrary {
+						Button("Add template…") {
+							self.templateEditor = .add(library, prefill: nil)
+						}
+
+						Button("Show in Finder") {
+							NSWorkspace.shared.activateFileViewerSelecting([library.directory])
+						}
+
+						Divider()
+
+						Button("Delete library…", role: .destructive) {
+							self.confirmDelete(library)
+						}
+					}
+				} label: {
+					Image(systemName: "ellipsis.circle")
+				}
+				.menuStyle(.borderlessButton)
+				.fixedSize()
+				.help("Manage your compose libraries")
+
+				if self.userLibrary == nil {
+					self.syncButton
+				}
 			}
 
 			HStack {
@@ -113,7 +201,19 @@ struct ComposeLibraryView: View {
 				.frame(width: 180)
 			}
 
-			if let syncMessage {
+			if let loadWarning {
+				HStack(spacing: 6) {
+					Image(systemName: "exclamationmark.triangle.fill")
+						.foregroundStyle(Color.orange)
+
+					Text(loadWarning)
+						.font(.system(size: 11))
+						.foregroundStyle(.secondary)
+						.lineLimit(2)
+				}
+			}
+
+			if let syncMessage, self.userLibrary == nil {
 				HStack(spacing: 6) {
 					Image(systemName: self.syncFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
 						.foregroundStyle(self.syncFailed ? Color.orange : Color.green)
@@ -128,7 +228,27 @@ struct ComposeLibraryView: View {
 		.padding(16)
 	}
 
+	private var syncButton: some View {
+		Button {
+			self.sync()
+		} label: {
+			if self.isSyncing {
+				ProgressView()
+					.controlSize(.small)
+			} else {
+				Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+			}
+		}
+		.withButtonStyle(.bordered)
+		.disabled(self.isSyncing)
+		.help("Update the library from the GitHub repository")
+	}
+
 	private var sourceDescription: String {
+		if let library = self.userLibrary {
+			return String(format: String(localized: "Your library, in %@"), library.directory.path(percentEncoded: false))
+		}
+
 		if let date = ComposeLibrary.syncedDate {
 			return String(format: String(localized: "Synced from GitHub on %@"), date.formatted(date: .abbreviated, time: .shortened))
 		}
@@ -140,7 +260,17 @@ struct ComposeLibraryView: View {
 
 	@ViewBuilder
 	private var list: some View {
-		if self.templates.isEmpty {
+		if let library = self.userLibrary, self.library.templates.isEmpty {
+			ContentUnavailableView {
+				Label("This library is empty", systemImage: "tray")
+			} description: {
+				Text("Add a template, or copy one from the bundled library.")
+			} actions: {
+				Button("Add template…") {
+					self.templateEditor = .add(library, prefill: nil)
+				}
+			}
+		} else if self.templates.isEmpty {
 			ContentUnavailableView("No template matches", systemImage: "magnifyingglass")
 		} else {
 			List(self.templates, selection: self.$selection) { template in
@@ -165,6 +295,9 @@ struct ComposeLibraryView: View {
 				}
 				.padding(.vertical, 3)
 				.tag(template.id)
+				.contextMenu {
+					self.templateActions(template)
+				}
 			}
 			.listStyle(.inset(alternatesRowBackgrounds: true))
 		}
@@ -215,6 +348,14 @@ struct ComposeLibraryView: View {
 
 			Spacer()
 
+			if let template = self.selectedTemplate {
+				Menu("Actions") {
+					self.templateActions(template)
+				}
+				.menuStyle(.button)
+				.fixedSize()
+			}
+
 			Button("Close") {
 				self.dismiss()
 			}
@@ -243,6 +384,116 @@ struct ComposeLibraryView: View {
 	}
 
 	// MARK: Actions
+
+	/// Edit and delete in a custom library, copy into one from anywhere.
+	@ViewBuilder
+	private func templateActions(_ template: ComposeLibraryTemplate) -> some View {
+		if let library = self.userLibrary {
+			Button("Edit…") {
+				self.templateEditor = .edit(library, template)
+			}
+
+			Button("Delete…", role: .destructive) {
+				self.confirmDelete(template, in: library)
+			}
+
+			Divider()
+		}
+
+		Menu("Copy to Library") {
+			ForEach(self.userLibraries.filter { $0.name != self.source }) { library in
+				Button(library.name) {
+					self.templateEditor = .add(library, prefill: template)
+				}
+			}
+
+			if self.userLibraries.contains(where: { $0.name != self.source }) {
+				Divider()
+			}
+
+			Button("New library…") {
+				self.newLibraryPresented = true
+			}
+		}
+	}
+
+	private func reload() {
+		self.userLibraries = ComposeUserLibrary.all()
+
+		if let library = self.userLibrary {
+			let loaded = library.load()
+
+			self.library = loaded.library
+			self.loadWarning = loaded.errors.isEmpty ? nil : String(format: String(localized: "Some files of this library can't be read and are ignored: %@"), loaded.errors.keys.sorted().joined(separator: ", "))
+		} else {
+			// The selected library was deleted behind our back.
+			if self.source != nil {
+				self.source = nil
+			}
+
+			self.library = ComposeLibrary.reloadIfChanged()
+			self.loadWarning = nil
+		}
+
+		self.keepSelectionVisible()
+	}
+
+	private func didSave(_ template: ComposeLibraryTemplate, in library: ComposeUserLibrary) {
+		if self.source != library.name {
+			self.source = library.name
+		}
+
+		self.reload()
+		self.selection = template.id
+	}
+
+	private func confirmDelete(_ template: ComposeLibraryTemplate, in library: ComposeUserLibrary) {
+		let alert = NSGlassEffectAlert()
+
+		alert.messageText = String(localized: "Delete template")
+		alert.informativeText = String(format: String(localized: "Are you sure you want to delete the template %@ from the library %@? This action cannot be undone."), template.name, library.name)
+		alert.alertStyle = .critical
+		alert.addButton(withTitle: String(localized: "Delete"))
+		alert.addButton(withTitle: String(localized: "Cancel"))
+
+		guard alert.runModal() == .alertFirstButtonReturn else {
+			return
+		}
+
+		do {
+			try library.remove(id: template.id)
+		} catch {
+			alertError(error)
+		}
+
+		self.reload()
+	}
+
+	private func confirmDelete(_ library: ComposeUserLibrary) {
+		let count = library.load().library.templates.count
+		let alert = NSGlassEffectAlert()
+
+		alert.messageText = String(localized: "Delete library")
+		alert.informativeText = count == 0
+			? String(format: String(localized: "Are you sure you want to delete the library %@?"), library.name)
+			: String(format: String(localized: "Are you sure you want to delete the library %@ and its %d templates? This action cannot be undone."), library.name, count)
+		alert.alertStyle = .critical
+		alert.addButton(withTitle: String(localized: "Delete"))
+		alert.addButton(withTitle: String(localized: "Cancel"))
+
+		guard alert.runModal() == .alertFirstButtonReturn else {
+			return
+		}
+
+		do {
+			try ComposeUserLibrary.delete(named: library.name, force: true)
+		} catch {
+			alertError(error)
+		}
+
+		self.source = nil
+		self.reload()
+	}
 
 	private func keepSelectionVisible() {
 		if let selection, self.templates.contains(where: { $0.id == selection }) {
