@@ -119,6 +119,11 @@ jobs:
         if: always()
         run: |
           swift package config unset-mirror --original https://github.com/apple/swift-argument-parser || true
+          # A network the tests started outlives them: stop the ones of the test home before deleting it.
+          CAKED_BIN="${PKGDIR}/Contents/PlugIns/caked.app/Contents/MacOS/caked"
+          if [ -x "${CAKED_BIN}" ] && [ -d "${CAKE_HOME}" ]; then
+            "${CAKED_BIN}" networks stop --all || true
+          fi
           git clean -fd
           git reset --hard HEAD
           rm -rf "${CAKE_HOME}"
