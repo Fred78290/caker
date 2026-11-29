@@ -6,6 +6,7 @@ import Foundation
 import GRPC
 import GRPCLib
 import Logging
+import Network
 import NIO
 
 struct CommonOptions: ParsableArguments {
@@ -184,10 +185,24 @@ struct Root: ParsableCommand {
 		return false
 	}
 
+	/// Works around a Network.framework bug seen on macOS 27.2.1 (26B131): when networkd's
+	/// settings change, the notify handler can create Network.framework's implicit context
+	/// for the first time while it holds the settings lock, and creating that context takes
+	/// the same lock again (`_os_unfair_lock_recursive_abort` under
+	/// `networkd_settings_update_from_token_locked`). It killed `caked networks run`
+	/// processes (vmnet sets up that settings watch) when a VM's interface attached, which
+	/// tore down their network. `nw_parameters_create()` creates the implicit context, a
+	/// one-time initialization, so doing it first keeps the handler from ever running it.
+	private static func initializeNetworkFrameworkContext() {
+		_ = nw_parameters_create()
+	}
+
 	public static func main() async throws {
 		#if USE_SETUID
 			SudoCaked.dropSetuidPrivilegesIfUnauthorized()
 		#endif
+
+		initializeNetworkFrameworkContext()
 
 		#if !APPSTORE
 			configuration.subcommands.append(Relocate.self)
