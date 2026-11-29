@@ -279,7 +279,7 @@ struct ComposeEditorView: View {
 	/// plain SwiftUI, normalize back to plain ASCII right before every decode attempt instead —
 	/// this can't regress a legitimately-typed em dash/curly quote in a *comment*, since those don't
 	/// affect YAML parsing either way.
-	static func normalizingSmartCharacters(_ text: String) -> String {
+	private static func normalizingSmartCharacters(_ text: String) -> String {
 		var normalized = text
 
 		for (smart, plain) in [

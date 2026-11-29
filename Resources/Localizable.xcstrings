@@ -95,17 +95,8 @@
         }
       }
     },
-    "'%@' is not a valid library name: use lowercase letters, digits and hyphens" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« %@ » n'est pas un nom de bibliothèque valide : utilisez des lettres minuscules, des chiffres et des tirets"
-          }
-        }
-      }
-    },
     "--all and --library can't be used together" : {
+      "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -113,9 +104,11 @@
             "value" : "--all et --library ne peuvent pas être utilisés ensemble"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "--from-library needs --from" : {
+      "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -123,7 +116,8 @@
             "value" : "--from-library nécessite --from"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "--gateway-address and --internal-port are required" : {
       "extractionState" : "manual",
@@ -180,762 +174,12 @@
         }
       }
     },
-    "A library of compose.yml templates for what developers set up most often (databases, web stacks, a Docker host…). It ships with Caker and `library sync` updates it from the GitHub repository into the cake home. You can also make your own libraries (`library create`) and add, edit or remove templates in them; --library selects one." : {
+    "Unable to save %@: %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une bibliothèque de modèles compose.yml pour ce que les développeurs installent le plus souvent (bases de données, piles web, un hôte Docker…). Elle est fournie avec Caker et `library sync` la met à jour depuis le dépôt GitHub dans le cake home. Vous pouvez aussi créer vos propres bibliothèques (`library create`) et y ajouter, modifier ou supprimer des modèles ; --library en choisit une."
-          }
-        }
-      }
-    },
-    "Actions" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actions"
-          }
-        }
-      }
-    },
-    "Add a template to a custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter un modèle à une bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Add a template, or copy one from the bundled library." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoutez un modèle, ou copiez-en un de la bibliothèque fournie."
-          }
-        }
-      }
-    },
-    "Add template…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter un modèle…"
-          }
-        }
-      }
-    },
-    "Added the template '%@' to the compose library '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle « %@ » ajouté à la bibliothèque compose « %@ »"
-          }
-        }
-      }
-    },
-    "Adds a compose file (the compose.yml of the current directory by default) to a custom library, or copies a template of another library with --from. The id defaults to the project name, the category to Custom; the options set them." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoute un fichier compose (par défaut le compose.yml du répertoire courant) à une bibliothèque personnelle, ou copie un modèle d'une autre bibliothèque avec --from. L'id vaut par défaut le nom du projet, la catégorie Custom ; les options les fixent."
-          }
-        }
-      }
-    },
-    "Are you sure you want to delete the library %@ and its %d templates? This action cannot be undone." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer la bibliothèque %@ et ses %d modèles ? Cette action est irréversible."
-          }
-        }
-      }
-    },
-    "Are you sure you want to delete the library %@?" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer la bibliothèque %@ ?"
-          }
-        }
-      }
-    },
-    "Are you sure you want to delete the template %@ from the library %@? This action cannot be undone." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer le modèle %@ de la bibliothèque %@ ? Cette action est irréversible."
-          }
-        }
-      }
-    },
-    "Category of the template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Catégorie du modèle"
-          }
-        }
-      }
-    },
-    "Comma-separated" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Séparées par des virgules"
-          }
-        }
-      }
-    },
-    "Comma-separated search tags" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Étiquettes de recherche séparées par des virgules"
-          }
-        }
-      }
-    },
-    "Compose file to add" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichier compose à ajouter"
-          }
-        }
-      }
-    },
-    "Copy this template instead of reading a file" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier ce modèle au lieu de lire un fichier"
-          }
-        }
-      }
-    },
-    "Copy to Library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier dans la bibliothèque"
-          }
-        }
-      }
-    },
-    "Create a custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créer une bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Created the compose library '%@' in %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèque compose « %@ » créée dans %@"
-          }
-        }
-      }
-    },
-    "Creates an empty compose library in the cake home. Add templates to it with `library add`." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crée une bibliothèque compose vide dans le cake home. Ajoutez-y des modèles avec `library add`."
-          }
-        }
-      }
-    },
-    "Custom library holding the --from template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèque personnelle contenant le modèle --from"
-          }
-        }
-      }
-    },
-    "Custom library holding the template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèque personnelle contenant le modèle"
-          }
-        }
-      }
-    },
-    "Delete a custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer une bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Delete library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer la bibliothèque"
-          }
-        }
-      }
-    },
-    "Delete library…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer la bibliothèque…"
-          }
-        }
-      }
-    },
-    "Delete the library even when it holds templates" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer la bibliothèque même si elle contient des modèles"
-          }
-        }
-      }
-    },
-    "Deleted the compose library '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèque compose « %@ » supprimée"
-          }
-        }
-      }
-    },
-    "Deletes a compose library you created. A library that still holds templates is only deleted with --force, which deletes its templates too." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprime une bibliothèque compose que vous avez créée. Une bibliothèque qui contient encore des modèles n'est supprimée qu'avec --force, qui supprime aussi ses modèles."
-          }
-        }
-      }
-    },
-    "Display name of the template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom affiché du modèle"
-          }
-        }
-      }
-    },
-    "Edit a template of a custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier un modèle d'une bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Edit disk attachement" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le disque"
-          }
-        }
-      }
-    },
-    "Edit mount point" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le point de montage"
-          }
-        }
-      }
-    },
-    "Edit network attachment" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le réseau"
-          }
-        }
-      }
-    },
-    "Edit port forwarding" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le port à transférer"
-          }
-        }
-      }
-    },
-    "Edit provisioning variable" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier la variable d'approvisionnement"
-          }
-        }
-      }
-    },
-    "Edit socket endpoint" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le socket à transférer"
-          }
-        }
-      }
-    },
-    "Give either a file or --from, not both" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donnez soit un fichier, soit --from, pas les deux"
-          }
-        }
-      }
-    },
-    "Id" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Id"
-          }
-        }
-      }
-    },
-    "Id of the template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Id du modèle"
-          }
-        }
-      }
-    },
-    "Id of the template: lowercase letters, digits and hyphens" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Id du modèle : lettres minuscules, chiffres et tirets"
-          }
-        }
-      }
-    },
-    "Library: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèque : %@"
-          }
-        }
-      }
-    },
-    "List a custom library instead of the bundled one" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lister une bibliothèque personnelle au lieu de celle fournie"
-          }
-        }
-      }
-    },
-    "List the bundled library and every custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lister la bibliothèque fournie et toutes les bibliothèques personnelles"
-          }
-        }
-      }
-    },
-    "List your custom libraries" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lister vos bibliothèques personnelles"
-          }
-        }
-      }
-    },
-    "Lists the compose libraries you created with `library create`, with the number of templates each one holds." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste les bibliothèques compose créées avec `library create`, avec le nombre de modèles de chacune."
-          }
-        }
-      }
-    },
-    "lowercase-letters-digits-hyphens" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "minuscules-chiffres-tirets"
-          }
-        }
-      }
-    },
-    "Manage your compose libraries" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gérer vos bibliothèques compose"
-          }
-        }
-      }
-    },
-    "Name of the custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de la bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Name of the library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de la bibliothèque"
-          }
-        }
-      }
-    },
-    "Name of the library: lowercase letters, digits and hyphens" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de la bibliothèque : lettres minuscules, chiffres et tirets"
-          }
-        }
-      }
-    },
-    "New compose library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelle bibliothèque compose"
-          }
-        }
-      }
-    },
-    "New library…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelle bibliothèque…"
-          }
-        }
-      }
-    },
-    "No compose library '%@'. Available: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune bibliothèque compose « %@ ». Disponibles : %@"
-          }
-        }
-      }
-    },
-    "No compose library '%@': create it with `compose library create`" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune bibliothèque compose « %@ » : créez-la avec `compose library create`"
-          }
-        }
-      }
-    },
-    "No custom compose library. Create one with `compose library create <name>`." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune bibliothèque compose personnelle. Créez-en une avec `compose library create <nom>`."
-          }
-        }
-      }
-    },
-    "No template '%@' in the compose library '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun modèle « %@ » dans la bibliothèque compose « %@ »"
-          }
-        }
-      }
-    },
-    "Not a valid compose file: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichier compose invalide : %@"
-          }
-        }
-      }
-    },
-    "One-line description of the template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Description du modèle en une ligne"
-          }
-        }
-      }
-    },
-    "Remove a template from a custom library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer un modèle d'une bibliothèque personnelle"
-          }
-        }
-      }
-    },
-    "Removed the template '%@' from the compose library '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle « %@ » supprimé de la bibliothèque compose « %@ »"
-          }
-        }
-      }
-    },
-    "Replace a template with the same id" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplacer un modèle de même id"
-          }
-        }
-      }
-    },
-    "Replace the compose text with this file" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplacer le texte compose par ce fichier"
-          }
-        }
-      }
-    },
-    "Saved the template '%@' of the compose library '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle « %@ » de la bibliothèque compose « %@ » enregistré"
-          }
-        }
-      }
-    },
-    "Show in Finder" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher dans le Finder"
-          }
-        }
-      }
-    },
-    "Some files of this library can't be read and are ignored: %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certains fichiers de cette bibliothèque sont illisibles et ignorés : %@"
-          }
-        }
-      }
-    },
-    "Summary" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résumé"
-          }
-        }
-      }
-    },
-    "Tags" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Étiquettes"
-          }
-        }
-      }
-    },
-    "Template options" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options du modèle"
-          }
-        }
-      }
-    },
-    "The compose library '%@' already exists" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bibliothèque compose « %@ » existe déjà"
-          }
-        }
-      }
-    },
-    "The compose library '%@' already has a template '%@'" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bibliothèque compose « %@ » a déjà un modèle « %@ »"
-          }
-        }
-      }
-    },
-    "The compose library '%@' still holds templates (%d): use --force to delete it with them" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bibliothèque compose « %@ » contient encore des modèles (%d) : utilisez --force pour la supprimer avec eux"
-          }
-        }
-      }
-    },
-    "The template '%@' is in several compose libraries (%@): choose one with --library" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle « %@ » est dans plusieurs bibliothèques compose (%@) : choisissez-en une avec --library"
-          }
-        }
-      }
-    },
-    "This library is empty" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette bibliothèque est vide"
-          }
-        }
-      }
-    },
-    "Unable to find the cake home to store the compose libraries" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de trouver le cake home pour y stocker les bibliothèques compose"
-          }
-        }
-      }
-    },
-    "Valid template" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle valide"
-          }
-        }
-      }
-    },
-    "Without options, opens the template file (its `# library-*` metadata lines and its compose text) in $VISUAL/$EDITOR and saves it when it changed. With --file the compose text is replaced by that file; the metadata options change the metadata." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sans option, ouvre le fichier du modèle (ses lignes de métadonnées `# library-*` et son texte compose) dans $VISUAL/$EDITOR et l'enregistre s'il a changé. Avec --file, le texte compose est remplacé par ce fichier ; les options de métadonnées changent les métadonnées."
-          }
-        }
-      }
-    },
-    "Your library, in %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre bibliothèque, dans %@"
+            "value" : "Impossible d’enregistrer %@ : %@"
           }
         }
       }
@@ -1018,6 +262,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » n'est pas un identifiant d'application valide"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "'%@' is not a valid library name: use lowercase letters, digits and hyphens" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n'est pas un nom de bibliothèque valide : utilisez des lettres minuscules, des chiffres et des tirets"
           }
         }
       },
@@ -1709,6 +965,18 @@
       },
       "shouldTranslate" : false
     },
+    "A library of compose.yml templates for what developers set up most often (databases, web stacks, a Docker host…). It ships with Caker and `library sync` updates it from the GitHub repository into the cake home. You can also make your own libraries (`library create`) and add, edit or remove templates in them; --library selects one." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une bibliothèque de modèles compose.yml pour ce que les développeurs installent le plus souvent (bases de données, piles web, un hôte Docker…). Elle est fournie avec Caker et `library sync` la met à jour depuis le dépôt GitHub dans le cake home. Vous pouvez aussi créer vos propres bibliothèques (`library create`) et y ajouter, modifier ou supprimer des modèles ; --library en choisit une."
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "A project needs a non-empty 'name'." : {
       "comment" : "A validation error message when a project's `name` is empty.",
       "isCommentAutoGenerated" : true,
@@ -1818,6 +1086,16 @@
         }
       }
     },
+    "Actions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
+          }
+        }
+      }
+    },
     "Active VoiceOver" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1846,6 +1124,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une interface réseau à l'instance"
+          }
+        }
+      }
+    },
+    "Add a template to a custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un modèle à une bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Add a template, or copy one from the bundled library." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez un modèle, ou copiez-en un de la bibliothèque fournie."
           }
         }
       }
@@ -1885,6 +1185,16 @@
         }
       }
     },
+    "Add template…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un modèle…"
+          }
+        }
+      }
+    },
     "added" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1892,6 +1202,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ajoutés"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Added the template '%@' to the compose library '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle « %@ » ajouté à la bibliothèque compose « %@ »"
           }
         }
       },
@@ -1928,6 +1250,18 @@
           }
         }
       }
+    },
+    "Adds a compose file (the compose.yml of the current directory by default) to a custom library, or copies a template of another library with --from. The id defaults to the project name, the category to Custom; the options set them." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute un fichier compose (par défaut le compose.yml du répertoire courant) à une bibliothèque personnelle, ou copie un modèle d'une autre bibliothèque avec --from. L'id vaut par défaut le nom du projet, la catégorie Custom ; les options les fixent."
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Adds one `--network bridged` network." : {
       "extractionState" : "manual",
@@ -2484,6 +1818,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voulez-vous vraiment supprimer l'image en cache %@ ? Cette action est irréversible."
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete the library %@ and its %d templates? This action cannot be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voulez-vous vraiment supprimer la bibliothèque %@ et ses %d modèles ? Cette action est irréversible."
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete the library %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voulez-vous vraiment supprimer la bibliothèque %@ ?"
+          }
+        }
+      }
+    },
+    "Are you sure you want to delete the template %@ from the library %@? This action cannot be undone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voulez-vous vraiment supprimer le modèle %@ de la bibliothèque %@ ? Cette action est irréversible."
           }
         }
       }
@@ -3763,6 +3127,18 @@
         }
       }
     },
+    "Category of the template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégorie du modèle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Certificate %@ deleted." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4276,6 +3652,16 @@
         }
       }
     },
+    "Comma-separated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparées par des virgules"
+          }
+        }
+      }
+    },
     "Comma-separated host:container[/proto] pairs." : {
       "comment" : "A description of the format of the ports field.",
       "isCommentAutoGenerated" : true,
@@ -4287,6 +3673,18 @@
           }
         }
       }
+    },
+    "Comma-separated search tags" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étiquettes de recherche séparées par des virgules"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Command '%@' is not a parent of the current command." : {
       "extractionState" : "manual",
@@ -4375,6 +3773,18 @@
           }
         }
       }
+    },
+    "Compose file to add" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier compose à ajouter"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Compose library template '%@' declares the id '%@': it must match its file name" : {
       "extractionState" : "stale",
@@ -4904,6 +4314,28 @@
         }
       }
     },
+    "Copy this template instead of reading a file" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier ce modèle au lieu de lire un fichier"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Copy to Library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier dans la bibliothèque"
+          }
+        }
+      }
+    },
     "Copy verification failed: expected %@ bytes, found %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5127,6 +4559,18 @@
           }
         }
       }
+    },
+    "Create a custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Create a launcher for this application" : {
       "localizations" : {
@@ -5354,6 +4798,30 @@
         }
       }
     },
+    "Created the compose library '%@' in %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèque compose « %@ » créée dans %@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Creates an empty compose library in the cake home. Add templates to it with `library add`." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée une bibliothèque compose vide dans le cake home. Ajoutez-y des modèles avec `library add`."
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Creating template" : {
       "localizations" : {
         "fr" : {
@@ -5417,6 +4885,30 @@
           }
         }
       }
+    },
+    "Custom library holding the --from template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèque personnelle contenant le modèle --from"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Custom library holding the template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèque personnelle contenant le modèle"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Dark" : {
       "comment" : "Color scheme for the color.",
@@ -5615,6 +5107,18 @@
         }
       }
     },
+    "Delete a custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer une bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Delete a VM" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5665,6 +5169,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échec de la suppression"
+          }
+        }
+      }
+    },
+    "Delete library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la bibliothèque"
+          }
+        }
+      }
+    },
+    "Delete library…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la bibliothèque…"
           }
         }
       }
@@ -5731,6 +5255,18 @@
           }
         }
       }
+    },
+    "Delete the library even when it holds templates" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la bibliothèque même si elle contient des modèles"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Delete this cached image" : {
       "localizations" : {
@@ -5804,6 +5340,30 @@
           }
         }
       }
+    },
+    "Deleted the compose library '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèque compose « %@ » supprimée"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Deletes a compose library you created. A library that still holds templates is only deleted with --force, which deletes its templates too." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprime une bibliothèque compose que vous avez créée. Une bibliothèque qui contient encore des modèles n'est supprimée qu'avec --force, qui supprime aussi ses modèles."
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Deletes VMs for services defined in compose.yml, in reverse depends_on order. Use --stop to stop running services first." : {
       "extractionState" : "manual",
@@ -6301,6 +5861,18 @@
         }
       }
     },
+    "Display name of the template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom affiché du modèle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Display size" : {
       "localizations" : {
         "fr" : {
@@ -6641,6 +6213,18 @@
         }
       }
     },
+    "Edit a template of a custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier un modèle d'une bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Edit compose project" : {
       "comment" : "A label for the header of the compose editor.",
       "isCommentAutoGenerated" : true,
@@ -6675,6 +6259,16 @@
         }
       }
     },
+    "Edit disk attachement" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le disque"
+          }
+        }
+      }
+    },
     "Edit it, then run `compose up` to start your services." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6686,6 +6280,68 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "Edit mount point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le point de montage"
+          }
+        }
+      }
+    },
+    "Edit network attachment" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le réseau"
+          }
+        }
+      }
+    },
+    "Edit port forwarding" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le port à transférer"
+          }
+        }
+      }
+    },
+    "Edit provisioning variable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la variable d'approvisionnement"
+          }
+        }
+      }
+    },
+    "Edit socket endpoint" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le socket à transférer"
+          }
+        }
+      }
+    },
+    "Edit template" : {
+      "comment" : "A heading for the screen where a user can edit a template.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editer le modèle"
+          }
+        }
+      }
     },
     "Edit this compose project" : {
       "comment" : "A button that opens a sheet for editing a compose project.",
@@ -8309,6 +7965,18 @@
         }
       }
     },
+    "Give either a file or --from, not both" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donnez soit un fichier, soit --from, pas les deux"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Give host path to umount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8630,6 +8298,28 @@
         }
       }
     },
+    "Id" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Id"
+          }
+        }
+      }
+    },
+    "Id of the template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Id du modèle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Id of the template, as listed by `library list`" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8637,6 +8327,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Id du modèle, tel que listé par `library list`"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Id of the template: lowercase letters, digits and hyphens" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Id du modèle : lettres minuscules, chiffres et tirets"
           }
         }
       },
@@ -10293,6 +9995,16 @@
         }
       }
     },
+    "Library: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèque : %@"
+          }
+        }
+      }
+    },
     "Licenses" : {
       "comment" : "A button that opens a new screen with information about the licenses of the Caker project.",
       "isCommentAutoGenerated" : true,
@@ -10327,6 +10039,18 @@
           }
         }
       }
+    },
+    "List a custom library instead of the bundled one" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister une bibliothèque personnelle au lieu de celle fournie"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "List all VMs" : {
       "extractionState" : "manual",
@@ -10513,6 +10237,18 @@
         }
       }
     },
+    "List the bundled library and every custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister la bibliothèque fournie et toutes les bibliothèques personnelles"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "List the templates of the library" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10520,6 +10256,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lister les modèles de la bibliothèque"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "List your custom libraries" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister vos bibliothèques personnelles"
           }
         }
       },
@@ -10574,6 +10322,18 @@
           }
         }
       }
+    },
+    "Lists the compose libraries you created with `library create`, with the number of templates each one holds." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste les bibliothèques compose créées avec `library create`, avec le nombre de modèles de chacune."
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Lists the templates, optionally only those of a category or matching every search word (in the id, name, summary, category or tags)." : {
       "extractionState" : "stale",
@@ -10815,6 +10575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherche en cours..."
+          }
+        }
+      }
+    },
+    "lowercase-letters-digits-hyphens" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minuscules-chiffres-tirets"
           }
         }
       }
@@ -11107,6 +10877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer les VM depuis un fichier compose.yml"
+          }
+        }
+      }
+    },
+    "Manage your compose libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer vos bibliothèques compose"
           }
         }
       }
@@ -11585,6 +11365,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom du projet compose"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Name of the custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Name of the library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la bibliothèque"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Name of the library: lowercase letters, digits and hyphens" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la bibliothèque : lettres minuscules, chiffres et tirets"
           }
         }
       },
@@ -12458,6 +12274,16 @@
         }
       }
     },
+    "New compose library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle bibliothèque compose"
+          }
+        }
+      }
+    },
     "New compose project" : {
       "comment" : "The title of the view when creating a new project.",
       "isCommentAutoGenerated" : true,
@@ -12486,6 +12312,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un disque"
+          }
+        }
+      }
+    },
+    "New library…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle bibliothèque…"
           }
         }
       }
@@ -12548,6 +12384,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un socket à transférer"
+          }
+        }
+      }
+    },
+    "New template" : {
+      "comment" : "A label displayed above the screen for creating a new template.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau modèle"
           }
         }
       }
@@ -12744,6 +12592,30 @@
         }
       }
     },
+    "No compose library '%@': create it with `compose library create`" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune bibliothèque compose « %@ » : créez-la avec `compose library create`"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "No compose library '%@'. Available: %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune bibliothèque compose « %@ ». Disponibles : %@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "No compose projects found." : {
       "localizations" : {
         "fr" : {
@@ -12764,6 +12636,18 @@
           }
         }
       }
+    },
+    "No custom compose library. Create one with `compose library create <name>`." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune bibliothèque compose personnelle. Créez-en une avec `compose library create <nom>`."
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "No DHCP lease table found" : {
       "extractionState" : "manual",
@@ -12986,6 +12870,18 @@
         }
       }
     },
+    "No template '%@' in the compose library '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle « %@ » dans la bibliothèque compose « %@ »"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "No template '%@' in the compose library. Available: %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13184,6 +13080,18 @@
         }
       }
     },
+    "Not a valid compose file: %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier compose invalide : %@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Not a Windows image (WIM) file" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13357,6 +13265,18 @@
           }
         }
       }
+    },
+    "One-line description of the template" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description du modèle en une ligne"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Only bridge driver is supported" : {
       "extractionState" : "manual",
@@ -16181,6 +16101,18 @@
         }
       }
     },
+    "Remove a template from a custom library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer un modèle d'une bibliothèque personnelle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Remove and unregister services" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16293,6 +16225,18 @@
       },
       "shouldTranslate" : false
     },
+    "Removed the template '%@' from the compose library '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle « %@ » supprimé de la bibliothèque compose « %@ »"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Rename" : {
       "localizations" : {
         "fr" : {
@@ -16347,6 +16291,18 @@
         }
       }
     },
+    "Replace a template with the same id" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer un modèle de même id"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Replace an existing launcher" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -16354,6 +16310,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remplacer un lanceur existant"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "Replace the compose text with this file" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le texte compose par ce fichier"
           }
         }
       },
@@ -17132,6 +17100,18 @@
           }
         }
       }
+    },
+    "Saved the template '%@' of the compose library '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle « %@ » de la bibliothèque compose « %@ » enregistré"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Saving" : {
       "localizations" : {
@@ -18027,6 +18007,16 @@
         }
       }
     },
+    "Show in Finder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le Finder"
+          }
+        }
+      }
+    },
     "Show menu bar icon" : {
       "localizations" : {
         "fr" : {
@@ -18553,6 +18543,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Certains fichiers de certificats non fournis"
+          }
+        }
+      }
+    },
+    "Some files of this library can't be read and are ignored: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains fichiers de cette bibliothèque sont illisibles et ignorés : %@"
           }
         }
       }
@@ -19633,6 +19633,16 @@
         }
       }
     },
+    "Summary" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé"
+          }
+        }
+      }
+    },
     "Support autoinstall mecanism from iso image or IPSW installation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19787,6 +19797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Système"
+          }
+        }
+      }
+    },
+    "Tags" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étiquettes"
           }
         }
       }
@@ -20099,6 +20119,18 @@
         }
       }
     },
+    "Template options" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options du modèle"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Temporary VM %@ could not be stopped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20236,6 +20268,42 @@
           }
         }
       }
+    },
+    "The compose library '%@' already exists" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque compose « %@ » existe déjà"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "The compose library '%@' already has a template '%@'" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque compose « %@ » a déjà un modèle « %@ »"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "The compose library '%@' still holds templates (%d): use --force to delete it with them" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque compose « %@ » contient encore des modèles (%d) : utilisez --force pour la supprimer avec eux"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "The compose library index is not valid: %@" : {
       "extractionState" : "stale",
@@ -20805,6 +20873,18 @@
         }
       }
     },
+    "The template '%@' is in several compose libraries (%@): choose one with --library" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle « %@ » est dans plusieurs bibliothèques compose (%@) : choisissez-en une avec --library"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "The unix socket is too long" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21210,6 +21290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il s'agit d'une première ébauche — vérifiez-la et envisagez de renforcer les attentes sensibles au timing avec des ancres <locate> avant de vous y fier pour des exécutions --autoinstall sans surveillance."
+          }
+        }
+      }
+    },
+    "This library is empty" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette bibliothèque est vide"
           }
         }
       }
@@ -21926,6 +22016,18 @@
           }
         }
       }
+    },
+    "Unable to find the cake home to store the compose libraries" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de trouver le cake home pour y stocker les bibliothèques compose"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "Unable to find the cake home to store the compose library" : {
       "extractionState" : "stale",
@@ -23420,6 +23522,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "un masque réseau valide est requis pour le mode hôte/partagé lorsque la passerelle est spécifiée"
+          }
+        }
+      }
+    },
+    "Valid template" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle valide"
           }
         }
       }
@@ -24973,6 +25085,18 @@
       },
       "shouldTranslate" : false
     },
+    "Without options, opens the template file (its `# library-*` metadata lines and its compose text) in $VISUAL/$EDITOR and saves it when it changed. With --file the compose text is replaced by that file; the metadata options change the metadata." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans option, ouvre le fichier du modèle (ses lignes de métadonnées `# library-*` et son texte compose) dans $VISUAL/$EDITOR et l'enregistre s'il a changé. Avec --file, le texte compose est remplacé par ce fichier ; les options de métadonnées changent les métadonnées."
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "Words to search for" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -25236,6 +25360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous serez invité à entrer votre mot de passe deux fois par osascript. Acceptez l'invite pour continuer."
+          }
+        }
+      }
+    },
+    "Your library, in %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre bibliothèque, dans %@"
           }
         }
       }

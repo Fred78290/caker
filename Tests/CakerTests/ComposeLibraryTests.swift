@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import XCTest
 import Yams
 
@@ -748,5 +749,53 @@ final class ComposeLibraryTests: XCTestCase {
 		// The bundled library is searched first.
 		XCTAssertNotNil(try? ComposeLibraryCommand.template("redis", root: root))
 		XCTAssertThrowsError(try ComposeLibraryCommand.template("nowhere", root: root))
+	}
+
+	func testAnOrdinaryLeadingLibraryCommentStaysInAPlainComposeFile() throws {
+		let text = "# library-note: retained\n" + Self.demoCompose
+		let template = try ComposeLibraryTemplate.fromComposeText(text)
+
+		XCTAssertEqual(template.id, "demo")
+		XCTAssertEqual(template.compose, text)
+		// The comment survives a save and a read back.
+		XCTAssertEqual(try ComposeLibraryTemplate.parse(template.fileText, id: "demo").compose, text)
+	}
+
+	func testMetadataIsNormalizedBeforeValidation() {
+		let blank = ComposeLibraryTemplate(id: "demo", name: "\n", category: "Web", summary: "", compose: Self.demoCompose)
+
+		XCTAssertEqual(blank.name, "")
+		XCTAssertThrowsError(try blank.validate(), "a name made of line breaks is empty")
+
+		let multiline = ComposeLibraryTemplate(id: "demo", name: " Two\nlines ", category: "Web\r\n", summary: "a\n\nb", tags: ["x\ny", " ", ""], compose: Self.demoCompose)
+
+		XCTAssertEqual(multiline.name, "Two lines")
+		XCTAssertEqual(multiline.category, "Web")
+		XCTAssertEqual(multiline.summary, "a b")
+		XCTAssertEqual(multiline.tags, ["x y"])
+		XCTAssertNoThrow(try multiline.validate())
+	}
+
+	func testConcurrentAddsOfTheSameIdKeepTheFirstOne() throws {
+		let library = try ComposeUserLibrary.create(named: "mine", root: self.temporaryDirectory)
+		let saved = Mutex<[String]>([])
+
+		DispatchQueue.concurrentPerform(iterations: 16) { index in
+			let summary = "writer \(index)"
+
+			if (try? library.save(self.template().with(summary: summary))) != nil {
+				saved.withLock { $0.append(summary) }
+			}
+		}
+
+		let winners = saved.withLock { $0 }
+
+		XCTAssertEqual(winners.count, 1)
+		XCTAssertEqual(try library.template(id: "demo").summary, winners.first)
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: library.directory.path).sorted(), ["demo.yml"], "no temporary file left")
+
+		// An explicit overwrite still replaces it.
+		try library.save(self.template().with(summary: "replaced"), overwrite: true)
+		XCTAssertEqual(try library.template(id: "demo").summary, "replaced")
 	}
 }

@@ -47,7 +47,9 @@ struct ComposeLibraryTemplateEditorView: View {
 			category: self.category,
 			summary: self.summary,
 			tags: self.tags.split(separator: ",").map(String.init),
-			compose: ComposeEditorView.normalizingSmartCharacters(self.compose)
+			// Saved as typed: `PlainTextEditor` never substitutes characters, so an em dash or curly quote
+			// in a YAML value is the user's own and is kept.
+			compose: self.compose
 		)
 	}
 
@@ -76,10 +78,7 @@ struct ComposeLibraryTemplateEditorView: View {
 			.frame(height: 250)
 
 			VStack(alignment: .leading, spacing: 8) {
-				TextEditor(text: self.$compose)
-					.font(.system(size: 12, design: .monospaced))
-					.scrollContentBackground(.hidden)
-					.autocorrectionDisabled()
+				PlainTextEditor(text: self.$compose)
 					.padding(6)
 					.background(RoundedRectangle(cornerRadius: 6).fill(Color(NSColor.textBackgroundColor)))
 					.overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
@@ -222,6 +221,63 @@ struct ComposeNewLibraryView: View {
 			self.onCreated(library)
 		} catch {
 			self.error = error.reason
+		}
+	}
+}
+
+/// A monospaced text editor that types exactly what is pressed. SwiftUI's `TextEditor` applies the
+/// system's smart quotes, smart dashes and text replacements, which break YAML syntax, and offers no
+/// way to turn them off on macOS; the `NSTextView` here has them off, so nothing needs to be
+/// "un-substituted" afterwards (which would also rewrite characters the user meant).
+struct PlainTextEditor: NSViewRepresentable {
+	@Binding var text: String
+
+	func makeCoordinator() -> Coordinator {
+		Coordinator(text: self.$text)
+	}
+
+	func makeNSView(context: Context) -> NSScrollView {
+		let scrollView = NSTextView.scrollableTextView()
+		let textView = scrollView.documentView as! NSTextView
+
+		scrollView.drawsBackground = false
+		textView.drawsBackground = false
+		textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+		textView.isRichText = false
+		textView.allowsUndo = true
+		textView.isAutomaticQuoteSubstitutionEnabled = false
+		textView.isAutomaticDashSubstitutionEnabled = false
+		textView.isAutomaticTextReplacementEnabled = false
+		textView.isAutomaticSpellingCorrectionEnabled = false
+		textView.isContinuousSpellCheckingEnabled = false
+		textView.isAutomaticLinkDetectionEnabled = false
+		textView.isAutomaticDataDetectionEnabled = false
+		textView.smartInsertDeleteEnabled = false
+		textView.string = self.text
+		textView.delegate = context.coordinator
+
+		return scrollView
+	}
+
+	func updateNSView(_ scrollView: NSScrollView, context: Context) {
+		context.coordinator.text = self.$text
+
+		if let textView = scrollView.documentView as? NSTextView, textView.string != self.text {
+			textView.string = self.text
+		}
+	}
+
+	final class Coordinator: NSObject, NSTextViewDelegate {
+		var text: Binding<String>
+
+		init(text: Binding<String>) {
+			self.text = text
+		}
+
+		func textDidChange(_ notification: Notification) {
+			if let textView = notification.object as? NSTextView {
+				self.text.wrappedValue = textView.string
+			}
 		}
 	}
 }

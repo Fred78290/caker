@@ -44,6 +44,8 @@ struct ComposeLibraryView: View {
 	@State private var userLibraries: [ComposeUserLibrary] = ComposeUserLibrary.all()
 	@State private var templateEditor: TemplateEditorTarget? = nil
 	@State private var newLibraryPresented: Bool = false
+	/// The template "Copy to Library > New library…" copies into the library about to be created.
+	@State private var templateToCopy: ComposeLibraryTemplate? = nil
 	@State private var loadWarning: String? = nil
 
 	private var userLibrary: ComposeUserLibrary? {
@@ -118,7 +120,18 @@ struct ComposeLibraryView: View {
 		.glassedSheet(isPresented: self.$newLibraryPresented) {
 			ComposeNewLibraryView { library in
 				self.userLibraries = ComposeUserLibrary.all()
-				self.source = library.name
+
+				if let template = self.templateToCopy {
+					self.templateToCopy = nil
+
+					// The new-library sheet is dismissed first: two sheets can't be swapped in the same pass.
+					// `didSave` shows the library once the copy is saved.
+					DispatchQueue.main.async {
+						self.templateEditor = .add(library, prefill: template)
+					}
+				} else {
+					self.source = library.name
+				}
 			}
 			.colorSchemeForColor()
 		}
@@ -156,6 +169,7 @@ struct ComposeLibraryView: View {
 
 				Menu {
 					Button("New library…") {
+						self.templateToCopy = nil
 						self.newLibraryPresented = true
 					}
 
@@ -412,6 +426,7 @@ struct ComposeLibraryView: View {
 			}
 
 			Button("New library…") {
+				self.templateToCopy = template
 				self.newLibraryPresented = true
 			}
 		}

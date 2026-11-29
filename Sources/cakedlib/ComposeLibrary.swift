@@ -38,13 +38,21 @@ public struct ComposeLibraryTemplate: Codable, Sendable, Hashable, Identifiable 
 	/// The `compose.yml` text, comments included but without the `# library-*` metadata lines.
 	public let compose: String
 
+	/// The metadata is normalized here, so `validate()` checks what `fileText` writes: a value is one
+	/// line (a line break becomes a space, "Two\nlines" is "Two lines") without surrounding blanks, and
+	/// an empty tag is dropped. A name made only of line breaks is therefore empty and refused.
 	public init(id: String, name: String, category: String, summary: String, tags: [String] = [], compose: String) {
 		self.id = id
-		self.name = name
-		self.category = category
-		self.summary = summary
-		self.tags = tags
+		self.name = Self.metadataValue(name)
+		self.category = Self.metadataValue(category)
+		self.summary = Self.metadataValue(summary)
+		self.tags = tags.map(Self.metadataValue).filter { $0.isEmpty == false }
 		self.compose = compose
+	}
+
+	/// A metadata value on one line: a newline would start a line of the compose text in `fileText`.
+	static func metadataValue(_ value: String) -> String {
+		value.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false }.joined(separator: " ")
 	}
 
 	/// Reads a template file: the leading `# library-<field>: <value>` lines are the metadata, the rest
@@ -615,44 +623,60 @@ extension ComposeLibraryTemplate {
 	/// text. The blank line ends the metadata, so a compose text that itself starts with
 	/// `# library-` comments keeps them instead of having them read back as the metadata.
 	public var fileText: String {
-		func line(_ value: String) -> String {
-			// A metadata value is one line: a newline would start a line of the compose text.
-			value.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-		}
-
 		func meta(_ key: String, _ value: String) -> String {
 			value.isEmpty ? "# library-\(key):" : "# library-\(key): \(value)"
 		}
 
 		return [
-			meta("id", line(self.id)),
-			meta("name", line(self.name)),
-			meta("category", line(self.category)),
-			meta("summary", line(self.summary)),
-			meta("tags", self.tags.map(line).joined(separator: ", ")),
+			meta("id", Self.metadataValue(self.id)),
+			meta("name", self.name),
+			meta("category", self.category),
+			meta("summary", self.summary),
+			meta("tags", self.tags.joined(separator: ", ")),
 			"",
 			self.compose.trimmingCharacters(in: .newlines),
 			"",
 		].joined(separator: "\n")
 	}
 
-	/// A copy with other metadata (and compose text), the id and tags normalized.
+	/// A copy with other metadata (and compose text), the id lowercased (the rest is normalized by `init`).
 	public func with(id: String? = nil, name: String? = nil, category: String? = nil, summary: String? = nil, tags: [String]? = nil, compose: String? = nil) -> ComposeLibraryTemplate {
 		ComposeLibraryTemplate(
 			id: (id ?? self.id).trimmingCharacters(in: .whitespaces).lowercased(),
-			name: (name ?? self.name).trimmingCharacters(in: .whitespaces),
-			category: (category ?? self.category).trimmingCharacters(in: .whitespaces),
-			summary: (summary ?? self.summary).trimmingCharacters(in: .whitespaces),
-			tags: (tags ?? self.tags).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false },
+			name: name ?? self.name,
+			category: category ?? self.category,
+			summary: summary ?? self.summary,
+			tags: tags ?? self.tags,
 			compose: compose ?? self.compose
 		)
 	}
 
-	/// A template made from a `compose.yml` the user wrote. When the text starts with `# library-*`
-	/// lines (a template file), they are its metadata; otherwise the id is the project name, the name
-	/// the id and the category `defaultCategory`.
+	/// The metadata keys a template file's header must hold.
+	static let metadataKeys: Set<String> = ["id", "name", "category", "summary", "tags"]
+
+	/// Whether `text` starts with a complete `# library-*` header (every metadata key), i.e. is a
+	/// template file. A compose file that only starts with an ordinary comment that happens to begin
+	/// with `# library-` (`# library-note: …`) is not.
+	static func hasMetadataHeader(_ text: String) -> Bool {
+		let prefix = "# library-"
+		var keys = Set<String>()
+
+		for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+			guard line.hasPrefix(prefix), let colon = line.firstIndex(of: ":") else {
+				break
+			}
+
+			keys.insert(String(line[line.index(line.startIndex, offsetBy: prefix.count)..<colon]))
+		}
+
+		return metadataKeys.isSubset(of: keys)
+	}
+
+	/// A template made from a `compose.yml` the user wrote. When the text starts with a complete
+	/// `# library-*` header (a template file), it is its metadata; otherwise the id is the project
+	/// name, the name the id and the category `defaultCategory`, and leading comments stay in the text.
 	public static func fromComposeText(_ text: String, defaultCategory: String = ComposeUserLibrary.defaultCategory) throws -> ComposeLibraryTemplate {
-		if text.hasPrefix("# library-") {
+		if hasMetadataHeader(text) {
 			return try parse(text)
 		}
 
@@ -839,10 +863,40 @@ public struct ComposeUserLibrary: Sendable, Hashable, Identifiable {
 			}
 		}
 
-		try template.fileText.write(to: destination, atomically: true, encoding: .utf8)
+		// Written aside then moved into place in one step. Unless the template is saved over itself or
+		// `overwrite` is set, the move fails when the file exists, so two concurrent adds (two processes)
+		// of the same id can't replace each other: the check above only gives the nicer early message.
+		try self.install(template.fileText, at: destination, exclusive: template.id != previousID && overwrite == false)
 
 		if let previousID, previousID != template.id {
 			try FileManager.default.removeItem(at: self.fileURL(previousID))
+		}
+	}
+
+	/// Writes `text` to a temporary file in the library's folder (an extension the library doesn't list)
+	/// and renames it to `destination`, with `RENAME_EXCL` when `exclusive` so an existing file is never
+	/// replaced.
+	private func install(_ text: String, at destination: URL, exclusive: Bool) throws {
+		let temporary = self.directory.appendingPathComponent(".\(destination.deletingPathExtension().lastPathComponent)-\(UUID().uuidString).tmp")
+
+		try text.write(to: temporary, atomically: false, encoding: .utf8)
+
+		let status = temporary.path(percentEncoded: false).withCString { from in
+			destination.path(percentEncoded: false).withCString { to in
+				renamex_np(from, to, exclusive ? UInt32(RENAME_EXCL) : 0)
+			}
+		}
+
+		guard status == 0 else {
+			let code = errno
+
+			try? FileManager.default.removeItem(at: temporary)
+
+			if code == EEXIST {
+				throw ServiceError(String(format: String(localized: "The compose library '%@' already has a template '%@'"), self.name, destination.deletingPathExtension().lastPathComponent))
+			}
+
+			throw ServiceError(String(format: String(localized: "Unable to save %@: %@"), destination.path(percentEncoded: false), String(cString: strerror(code))))
 		}
 	}
 
