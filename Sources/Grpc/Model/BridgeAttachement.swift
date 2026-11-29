@@ -32,7 +32,16 @@ public struct BridgeAttachement: CustomStringConvertible, ExpressibleByArgument,
 	/// (Apple's `VZNATNetworkDeviceAttachment` was called "nat"). Still found in existing
 	/// `config.json` files and scripts, so they are mapped to the new name instead of being dropped.
 	public static let legacyNetworkNames: Set<String> = ["nat", "NAT shared network"]
-	public static var defaultNetworkUUID = "E20D7252-ED0D-4FF0-83CE-DEB180EA6EE4"
+	/// The default network's vmnet interface UUID when nothing overrides it.
+	public static let builtinDefaultNetworkUUID = "E20D7252-ED0D-4FF0-83CE-DEB180EA6EE4"
+	/// Permit test targets to override the default network UUID by setting the CAKED_DEFAULT_NETWORK_UUID environment variable.
+	public static var defaultNetworkUUID: String = {
+		guard let defaultNetworkUUID = ProcessInfo.processInfo.environment["CAKED_DEFAULT_NETWORK_UUID"] else {
+			return builtinDefaultNetworkUUID
+		}
+
+		return defaultNetworkUUID
+	}()
 	public static var defaultNetworkDescription: String { String(localized: "Default shared network") }
 	public static var defaultNetworkGateway: String {
 		let defaultNetwork = {

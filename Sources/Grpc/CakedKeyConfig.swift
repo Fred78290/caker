@@ -17,7 +17,19 @@ public enum CakedKeyConfig: String, CaseIterable {
 	public static let defaultPrimaryName = "primary"
 	/// Default of `composeDnsDomain`: the domain the compose DNS resolver answers for.
 	public static let defaultComposeDnsDomain = "compose.internal"
-	public static let defaultNatNetwork = "192.168.32.0/24"
+
+	/// The default network's CIDR when nothing overrides it.
+	public static let builtinDefaultNatNetwork = "192.168.32.0/24"
+
+	/// Permit test targets to override the default network CIDR by setting the CAKED_DEFAULT_NETWORK_CIDR environment variable.
+	public static let defaultNatNetwork: String = {
+		guard let defaultNatNetwork = ProcessInfo.processInfo.environment["CAKED_DEFAULT_NETWORK_CIDR"] else {
+			return builtinDefaultNatNetwork
+		}
+
+		return defaultNatNetwork
+	}()
+
 	/// Default of `useInternalDHCPServer`: caked serves DHCP itself on its networks (when the build has it) until turned off.
 	public static let defaultUseInternalDHCPServer = true
 

@@ -174,6 +174,18 @@ public final class SudoCaked {
 		public static let becomeRootEnvironmentKey = "CAKED_BECOME_ROOT"
 	#endif
 
+	/// Environment variables that override the default network's UUID and CIDR (tests run their own default network beside
+	/// the host's). They must reach every process that starts the default network.
+	public static let defaultNetworkOverrideKeys = ["CAKED_DEFAULT_NETWORK_CIDR", "CAKED_DEFAULT_NETWORK_UUID", "CAKED_USER_DEFAULT_SUITE_NAME"]
+
+	/// Whether this process runs with one of `defaultNetworkOverrideKeys` set. The privileged helper starts a network with
+	/// a fixed environment, so it must not be used then.
+	public static var hasDefaultNetworkOverrides: Bool {
+		let environment = ProcessInfo.processInfo.environment
+
+		return defaultNetworkOverrideKeys.contains { environment[$0] != nil }
+	}
+
 	/// How to start `binary` with root privileges.
 	public struct PrivilegedLaunch {
 		/// What to execute: `binary` itself, or `sudo`.
@@ -241,6 +253,12 @@ public final class SudoCaked {
 		// CAKED_VMNET_DHCP=vmnet only turns caked's own DHCP server off, so it is safe to pass in every build.
 		if environment["CAKED_VMNET_DHCP"] != nil {
 			arguments.append("--preserve-env=CAKED_VMNET_DHCP")
+		}
+
+		// Test overrides of the default network (and the defaults suite its CIDR is read from): without them the root
+		// process would start the default network with the built-in UUID and CIDR instead of the ones the caller uses.
+		for key in Self.defaultNetworkOverrideKeys where environment[key] != nil {
+			arguments.append("--preserve-env=\(key)")
 		}
 
 		#if DEBUG

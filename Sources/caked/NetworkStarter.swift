@@ -480,7 +480,8 @@ struct NetworkStarter {
 
 			func startWithHelper() throws -> Bool {
 				// Disable macos26 vmnet features for testing on macOS 26+ when the environment variable is set to "0"
-				guard ProcessInfo.processInfo.environment["CAKED_VMNET_NATIVE"] != "0" else {
+				// The helper's fixed environment would drop the default network overrides: sudo preserves them.
+				guard ProcessInfo.processInfo.environment["CAKED_VMNET_NATIVE"] != "0", SudoCaked.hasDefaultNetworkOverrides == false else {
 					return false
 				}
 

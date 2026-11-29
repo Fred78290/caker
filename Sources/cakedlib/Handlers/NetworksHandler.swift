@@ -839,8 +839,9 @@ public struct NetworksHandler {
 		Logger(self).info("Start network: \(networkName) using socket: \(socketURL.socket.path(percentEncoded: false))")
 
 		#if USE_AUTHORIZATION_HELPER
-			if canManageNetworkWithoutRoot == false {
+			if canManageNetworkWithoutRoot == false && SudoCaked.hasDefaultNetworkOverrides == false {
 				// The helper starts it as root and replies once the network wrote its pid file.
+				// Not with default network overrides: the helper's fixed environment would drop them.
 				if try DirectAuthorizationHelperConnector.viaHelperSync(runMode: runMode, { try await $0.startNetwork(networkName: networkName, runMode: runMode) }) != nil {
 					Logger(self).info("Network \(networkName) started by the privileged helper")
 

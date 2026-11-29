@@ -21,12 +21,22 @@ public let MoB: UInt64 = KoB * KoB
 public let GoB: UInt64 = MoB * KoB
 
 extension UserDefaults {
+	// Returns the suite name used for shared UserDefaults between Caker.app and caked.
+	// Permit test targets to override the suite name by setting the CAKED_USER_DEFAULT_SUITE_NAME environment variable.
+	public static let userDefaultSuiteName: String = {
+		guard let suiteName = ProcessInfo.processInfo.environment["CAKED_USER_DEFAULT_SUITE_NAME"] else {
+			return "group.\(Utils.cakerSignature)"
+		}
+
+		return suiteName
+	}()
+
 	public static let shared: UserDefaults = {
-		if let shared = UserDefaults(suiteName: "group.\(Utils.cakerSignature)") {
+		if let shared = UserDefaults(suiteName: UserDefaults.userDefaultSuiteName) {
 			return shared
 		}
 
-		Logger("UserDefaults").error("Failed to create shared: group.\(Utils.cakerSignature)")
+		Logger("UserDefaults").error("Failed to create shared: \(UserDefaults.userDefaultSuiteName)")
 		return UserDefaults.standard
 	}()
 }
