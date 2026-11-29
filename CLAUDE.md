@@ -616,7 +616,7 @@ CI workflows run only on `push` and `workflow_dispatch` events — **never on `p
 if: ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target' }}
 ```
 
-Workflows: `release.yaml` (GitHub release + DMG), `appstore-release.yaml` (App Store submission), `publish-wiki.yaml` (wiki → GitHub Pages sync), `sync-docs-from-wiki.yaml` (wiki → `docs/` Jekyll site → GitHub Pages).
+Workflows: `ci.yaml` (signed build + `swift test` on every push to `main` that touches more than `wiki/`/`docs/`/Markdown, self-hosted runner, a newer push cancels the run in progress), `release.yaml` (GitHub release + DMG), `appstore-release.yaml` (App Store submission), `publish-wiki.yaml` (wiki → GitHub Pages sync), `sync-docs-from-wiki.yaml` (wiki → `docs/` Jekyll site → GitHub Pages).
 
 **Release pipeline facts that have broken before** (fixed together; the `.app` layout is `Scripts/build.inc.sh`'s `CAKER_APP`/`CAKED_APP`/`CAKECTL_APP`):
 - `release.yaml` is triggered by pushing the moving tags `prerelease`/`release`, `appstore-release.yaml` by `appstore-prerelease`/`appstore`. Each run tags `v<VERSION>` (`v<VERSION>-appstore`).
