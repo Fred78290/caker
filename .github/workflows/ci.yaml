@@ -1,0 +1,118 @@
+name: CI
+
+# Build and test every push to main. Never on pull requests (see CLAUDE.md).
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "wiki/**"
+      - "docs/**"
+      - "**.md"
+
+# One run at a time on the shared self-hosted runner: a newer push supersedes a run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APPLE_DEVELOPMENT_CERT: ${{ secrets.APPLE_DEVELOPMENT_CERT }}
+  APPLE_DISTRIBUTION_CERT: ${{ secrets.APPLE_DISTRIBUTION_CERT }}
+  DEVELOPER_ID_APPLICATION_CERT: ${{ secrets.DEVELOPER_ID_APPLICATION_CERT }}
+  DEVELOPER_ID_INSTALLER_CERT: ${{ secrets.DEVELOPER_ID_INSTALLER_CERT }}
+  MAC_INSTALLER_CERT: ${{ secrets.MAC_INSTALLER_CERT }}
+  MAC_DEVELOPER_CERT: ${{ secrets.MAC_DEVELOPER_CERT }}
+  P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+  KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+  TEAM_ID: ${{ vars.TEAM_ID }}
+  DEVELOPER_ID: ${{ vars.DEVELOPER_ID }}
+  SPARKLE_PUBLIC_KEY: ${{ secrets.SPARKLE_PUBLIC_KEY }}
+  CODESIGN_REQUIREMENT: ${{ vars.CODESIGN_REQUIREMENT }}
+  RUN_PYTEST: ${{ vars.RUN_PYTEST }}
+  # Short path: unix socket paths under the cake home are limited to 104 bytes.
+  CAKE_HOME: "/tmp/.cake-ci"
+  PKGDIR: "${{ github.workspace }}/.ci/pkg/Caker.app"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target' }}
+    runs-on: self-hosted
+    timeout-minutes: 90
+    steps:
+      - name: 🛠️ checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: 📊 Version
+        run: |
+          # Same numbering as a prerelease build, so the binaries report a plausible version.
+          VERSION="0.0.$(git rev-list --count HEAD)"
+          echo "VERSION=${VERSION}" | tee -a ${GITHUB_ENV}
+
+          if [ -z "$(command -v jq)" ]; then
+            brew install jq
+          fi
+
+          # Dedicated, ephemeral signing keychain: the runner service can't unlock the login keychain.
+          echo "KEYCHAIN_PATH=${RUNNER_TEMP}/app-signing.keychain-db" | tee -a ${GITHUB_ENV}
+
+      - name: 🛠️ Install the Apple certificates
+        run: |
+          ./.ci/setup-keychain.sh "${KEYCHAIN_PATH}"
+
+      - name: 👷 Build signed Swift package
+        run: |
+          set -o pipefail
+          ./Scripts/build-signed-release.sh "${KEYCHAIN_PATH}" 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving'
+
+      - name: 🧪 Run tests
+        run: |
+          set -o pipefail
+          export PATH=${PKGDIR}/Contents/PlugIns/caked.app/Contents/MacOS:${PKGDIR}/Contents/PlugIns/cakectl.app/Contents/MacOS:${PATH}
+          swift package config set-mirror --original https://github.com/apple/swift-argument-parser --mirror https://github.com/Fred78290/swift-argument-parser
+          swift package resolve
+          jq '(.pins[] | select(.identity == "swift-argument-parser")) |= (
+            .location = "https://github.com/Fred78290/swift-argument-parser" |
+            .state.revision = "d554955e8c280aa4c4a05a039a968f0205656e77"
+          )' Package.resolved > Package.resolved.tmp && mv Package.resolved.tmp Package.resolved
+
+          # Own default network, beside the host's and the release workflows' (192.168.30/31.0/24).
+          export CAKED_DEFAULT_NETWORK_CIDR="192.168.29.0/24"
+          export CAKED_USER_DEFAULT_SUITE_NAME="group.com.aldunelabs.caker.tests"
+          export CAKED_DEFAULT_NETWORK_UUID=$(uuidgen)
+          swift test -Xswiftc -D -Xswiftc SPARKLE -Xswiftc -D -Xswiftc USE_VIRTUAL_INSTALL_BACKEND 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving|CoreData'
+
+      - name: 🧪 Run integration tests
+        if: env.RUN_PYTEST == 'true'
+        run: |
+          export PATH=${PKGDIR}/Contents/PlugIns/caked.app/Contents/MacOS:${PKGDIR}/Contents/PlugIns/cakectl.app/Contents/MacOS:${PATH}
+          if [ -z "$(command -v virtualenv)" ]; then
+            brew install virtualenv
+          fi
+          cd integration/tests
+          virtualenv venv
+          source venv/bin/activate
+          pip install -r requirements.txt
+          pytest --verbose --junit-xml=pytest-junit.xml
+
+      - name: 🧹 Clean up keychain
+        if: always()
+        run: |
+          # Restore the search list to the login keychain before removing the temporary one.
+          security list-keychains -d user -s "${HOME}/Library/Keychains/login.keychain-db"
+          if [ -n "${KEYCHAIN_PATH}" ] && [ -f "${KEYCHAIN_PATH}" ]; then
+            security delete-keychain "${KEYCHAIN_PATH}"
+          fi
+
+      - name: 🧹 Clean up repo
+        if: always()
+        run: |
+          swift package config unset-mirror --original https://github.com/apple/swift-argument-parser || true
+          git clean -fd
+          git reset --hard HEAD
+          rm -rf "${CAKE_HOME}"
