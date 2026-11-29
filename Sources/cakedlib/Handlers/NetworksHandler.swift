@@ -855,7 +855,6 @@ public struct NetworksHandler {
 		var arguments = ["networks", "start", networkName, "--fork", "--log-level=\(Logger.LoggingLevel().rawValue)"]
 		let process = try Bundle.createProcess()
 		var runningArguments: [String]
-		let debug = Logger.Level() >= .debug
 		let logger = Logger(self)
 
 		if runMode.isSystem {
@@ -894,15 +893,12 @@ public struct NetworksHandler {
 			}
 		}
 
-		if debug {
-			process.standardOutput = FileHandle.standardOutput
-			process.standardError = FileHandle.standardError
-		} else {
-			let output = try Self.vmnetFileLog(socketURL.socket)
+		// Always its own log file, even at debug level: the network outlives this process, and inheriting our
+		// stdout/stderr would keep a pipe reading them open forever (swift test hung on it in CI).
+		let output = try Self.vmnetFileLog(socketURL.socket)
 
-			process.standardOutput = output
-			process.standardError = output
-		}
+		process.standardOutput = output
+		process.standardError = output
 
 		try process.run()
 

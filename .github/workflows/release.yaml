@@ -291,6 +291,11 @@ jobs:
         id: cleanup-repo
         if: always()
         run: |
+          # A network the tests started outlives them: stop the ones of the test home before deleting it.
+          CAKED_BIN="${GITHUB_WORKSPACE}/.ci/pkg/Caker.app/Contents/PlugIns/caked.app/Contents/MacOS/caked"
+          if [ -x "${CAKED_BIN}" ] && [ -d "${CAKE_HOME}" ]; then
+            "${CAKED_BIN}" networks stop --all || true
+          fi
           # Reset git working directory
           git clean -fd
           git reset --hard HEAD
