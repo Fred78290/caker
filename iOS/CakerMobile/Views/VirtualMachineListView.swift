@@ -55,7 +55,7 @@ struct VirtualMachineListView: View {
 			}
 
 			ForEach(filtered) { vm in
-				VirtualMachineRow(vm: vm, screenshot: session.screenshots[vm.name], usage: session.usage[vm.name], isBusy: session.busy.contains(vm.name))
+				VirtualMachineRow(vm: vm, screenshot: session.screenshots[vm.name], usage: session.usage[vm.name], isBusy: session.busy.contains(vm.name), isCapturing: session.capturing.contains(vm.name))
 					.tag(vm.name)
 					.contextMenu {
 						actionsMenu(vm)
@@ -188,10 +188,11 @@ struct VirtualMachineRow: View {
 	let screenshot: UIImage?
 	let usage: VirtualMachineUsage?
 	let isBusy: Bool
+	var isCapturing = false
 
 	var body: some View {
 		HStack(spacing: 12) {
-			ScreenshotThumbnail(image: screenshot, isMacOS: vm.isMacOS, isRunning: vm.state.isRunning)
+			ScreenshotThumbnail(image: screenshot, isMacOS: vm.isMacOS, isRunning: vm.state.isRunning, isLoading: isCapturing)
 				.frame(width: 72, height: 48)
 
 			VStack(alignment: .leading, spacing: 3) {
@@ -230,6 +231,8 @@ struct ScreenshotThumbnail: View {
 	let image: UIImage?
 	let isMacOS: Bool
 	let isRunning: Bool
+	/// The screen is being fetched: a spinner instead of the placeholder icon.
+	var isLoading = false
 
 	var body: some View {
 		ZStack {
@@ -240,6 +243,9 @@ struct ScreenshotThumbnail: View {
 				Image(uiImage: image)
 					.resizable()
 					.aspectRatio(contentMode: .fit)
+			} else if isRunning, isLoading {
+				ProgressView()
+					.tint(.white)
 			} else {
 				Image(systemName: isMacOS ? "apple.logo" : "pc")
 					.font(.title3)

@@ -3,8 +3,8 @@
 A SwiftUI client that connects to a remote `caked` service (`caked service listen`) over gRPC and lets you:
 
 - find services on the local network (Bonjour, `_caked._tcp`) or add one by address;
-- list the virtual machines, with their state, IP address and a screenshot (pushed by the service when the screen changes,
-  and taken over VNC every 10 seconds while a VM's page is open);
+- list the virtual machines, with their state, IP address and a picture of their screen (taken over VNC for each running
+  VM when the list loads, every 10 seconds while a VM's page is open, and pushed by the service when the screen changes);
 - start, stop, force stop, suspend, restart and delete a VM;
 - see what the VM's agent reports (system, addresses, uptime, disks) and its CPU/memory activity;
 - use the VM's screen live (VNC console), with touch, a trackpad/mouse and the keyboard;

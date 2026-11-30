@@ -29,7 +29,7 @@ struct VirtualMachineDetailView: View {
 				Button {
 					showConsole = true
 				} label: {
-					ScreenshotThumbnail(image: session.screenshots[vm.name], isMacOS: vm.isMacOS, isRunning: vm.state.isRunning)
+					ScreenshotThumbnail(image: session.screenshots[vm.name], isMacOS: vm.isMacOS, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
 						.aspectRatio(16 / 10, contentMode: .fit)
 						.frame(maxWidth: .infinity)
 						.overlay(alignment: .bottomTrailing) {
@@ -62,6 +62,12 @@ struct VirtualMachineDetailView: View {
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
+				}
+
+				if vm.state.isRunning, session.screenshots[vm.name] == nil, let failure = session.screenshotFailures[vm.name] {
+					Label("No picture of the screen: \(failure)", systemImage: "exclamationmark.triangle")
+						.font(.caption)
+						.foregroundStyle(.secondary)
 				}
 			}
 

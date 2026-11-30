@@ -92,10 +92,14 @@ final class VNCSession {
 		}
 	}
 
-	/// One picture of the VM's screen over VNC: connects, keeps the last frame received `settle` after the first one
-	/// (the first frame can still be partly drawn), disconnects. Nil when the VM has no VNC server or nothing arrives in
-	/// `timeout`.
-	static func snapshot(of name: String, with session: ServerSession, settle: Duration = .milliseconds(800), timeout: Duration = .seconds(8)) async -> CGImage? {
+	/// One picture of the VM's screen over VNC: connects, keeps the last frame received `settle` after the first one (the full screen arrives ~0.2 s after connecting)
+	/// (the first frame can still be partly drawn), disconnects. The failure says why there is no picture (the VM has
+	/// no VNC server, the connection failed, nothing arrived in `timeout`).
+	static func snapshot(of name: String, with session: ServerSession, settle: Duration = .milliseconds(400), timeout: Duration = .seconds(8)) async -> Result<CGImage, CakedClientError> {
+		func outcome(_ image: CGImage?, _ reason: @autoclosure () -> String) -> Result<CGImage, CakedClientError> {
+			image.map { .success($0) } ?? .failure(.failed(reason()))
+		}
+
 		final class Frames {
 			var latest: CGImage?
 			var firstAt: ContinuousClock.Instant?
@@ -123,22 +127,33 @@ final class VNCSession {
 
 		while clock.now < deadline, Task.isCancelled == false {
 			switch vnc.state {
-			case .failed:
-				return nil
+			case .failed(let reason):
+				return .failure(.failed(reason))
 			case .closed:
-				return frames.latest
+				return outcome(frames.latest, String(localized: "the VNC connection closed before any picture arrived"))
 			default:
 				break
 			}
 
 			if let first = frames.firstAt, clock.now - first >= settle {
-				return frames.latest
+				return outcome(frames.latest, String(localized: "no picture"))
 			}
 
 			try? await Task.sleep(for: .milliseconds(100))
 		}
 
-		return frames.latest
+		let state: String
+
+		switch vnc.state {
+		case .connected:
+			state = String(localized: "connected, but the VM sent no picture")
+		case .connecting, .idle:
+			state = String(localized: "the VNC connection didn't complete")
+		default:
+			state = String(describing: vnc.state)
+		}
+
+		return outcome(frames.latest, String(localized: "nothing in \(Int(timeout.components.seconds)) s: \(state)"))
 	}
 
 	func stop() {

@@ -92,6 +92,12 @@ final class ServerSession {
 	private(set) var state: ConnectionState = .disconnected
 	private(set) var virtualMachines: [VirtualMachineSummary] = []
 	private(set) var screenshots: [String: UIImage] = [:]
+	/// Why the last VNC snapshot of a VM gave no picture (cleared by the next picture).
+	private(set) var screenshotFailures: [String: String] = [:]
+	/// VMs whose screen is being fetched over VNC.
+	private(set) var capturing: Set<String> = []
+	@ObservationIgnored
+	private var missingScreenshotsTask: Task<Void, Never>?
 	private(set) var usage: [String: VirtualMachineUsage] = [:]
 	/// VMs with an action in progress.
 	private(set) var busy: Set<String> = []
@@ -134,6 +140,8 @@ final class ServerSession {
 	func disconnect() {
 		eventsTask?.cancel()
 		eventsTask = nil
+		missingScreenshotsTask?.cancel()
+		missingScreenshotsTask = nil
 		isLive = false
 
 		if let connection {
@@ -265,6 +273,7 @@ final class ServerSession {
 
 			screenshots = screenshots.filter { names.contains($0.key) }
 			usage = usage.filter { names.contains($0.key) }
+			fetchMissingScreenshots()
 		} catch {
 			state = .failed(connection.describe(error))
 		}
@@ -319,12 +328,48 @@ final class ServerSession {
 	/// Takes a picture of the VM's screen over VNC and keeps it as its screenshot. caked's live stream only sends a
 	/// screenshot when the screen changes (and nothing when the app connects), so without this a running VM whose
 	/// screen is still has no picture.
-	func refreshScreenshot(of name: String) async {
-		guard connection != nil, let image = await VNCSession.snapshot(of: name, with: self) else {
+	/// Fetches, one VM at a time, the screen of every running VM that has no picture yet, so the list rows and the VM
+	/// pages have one without waiting for the page to take it.
+	private func fetchMissingScreenshots() {
+		guard missingScreenshotsTask == nil else {
 			return
 		}
 
-		screenshots[name] = UIImage(cgImage: image)
+		missingScreenshotsTask = Task { [weak self] in
+			defer {
+				self?.missingScreenshotsTask = nil
+			}
+
+			let names = self?.virtualMachines.filter { $0.state.isRunning }.map(\.name) ?? []
+
+			for name in names where Task.isCancelled == false {
+				guard let self, self.screenshots[name] == nil else {
+					continue
+				}
+
+				await self.refreshScreenshot(of: name)
+			}
+		}
+	}
+
+	func refreshScreenshot(of name: String) async {
+		guard connection != nil, capturing.contains(name) == false else {
+			return
+		}
+
+		capturing.insert(name)
+
+		defer {
+			capturing.remove(name)
+		}
+
+		switch await VNCSession.snapshot(of: name, with: self) {
+		case .success(let image):
+			screenshots[name] = UIImage(cgImage: image)
+			screenshotFailures[name] = nil
+		case .failure(let error):
+			screenshotFailures[name] = error.localizedDescription
+		}
 	}
 
 	func vncRelay(for name: String) -> VNCRelay? {
