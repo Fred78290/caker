@@ -853,7 +853,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			let reply = WaitIPHandler.waitIP(name: name, wait: 60, runMode: runMode)
 
 			if reply.success {
-				let ssh = try SSH(host: reply.ip)
+				let ssh = try SSH(host: reply.ip, sessionTimeout: Self.sshAuthenticationTimeout * 1000)
 				let (user, privateKey, publicKey) = (config.configuredUser, home.sshPrivateKey.path(percentEncoded: false), home.sshPublicKey.path(percentEncoded: false))
 
 				try authenticate(ssh, timeout: Self.sshAuthenticationTimeout) {
@@ -941,7 +941,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			let reply = WaitIPHandler.waitIP(name: name, wait: 60, runMode: runMode)
 
 			if reply.success {
-				let ssh = try SSH(host: reply.ip)
+				let ssh = try SSH(host: reply.ip, sessionTimeout: Self.sshAuthenticationTimeout * 1000)
 				let (user, privateKey, publicKey) = (config.configuredUser, home.sshPrivateKey.path(percentEncoded: false), home.sshPublicKey.path(percentEncoded: false))
 
 				try authenticate(ssh, timeout: Self.sshAuthenticationTimeout) {
@@ -1152,18 +1152,28 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	internal func createSSH(host: String, timeout: UInt) throws -> SSH {
+	/// Connects to the guest, retrying for `timeout` seconds while its SSH server isn't up yet. Cancelling the calling task
+	/// interrupts a handshake in progress and the wait between attempts.
+	internal func createSSH(host: String, port: Int32 = 22, timeout: UInt) async throws -> SSH {
 		let start: Date = Date.now
 
 		repeat {
 			do {
-				return try SSH(host: host, timeout: timeout * 1000)
+				// The handshake is bounded like a login: a guest whose sshd accepts the connection but doesn't answer can't hold it
+				let ssh = try await SSH.connect(host: host, port: port, timeout: timeout * 1000, sessionTimeout: min(timeout, Self.sshAuthenticationTimeout) * 1000)
+
+				// Commands can stay silent for minutes (package installs): only logins are bounded, by `authenticate`
+				ssh.sessionTimeout = 0
+
+				return ssh
+			} catch is CancellationError {
+				throw CancellationError()
 			} catch {
 				if Date.now.timeIntervalSince(start) > TimeInterval(timeout) {
 					throw error
 				}
 
-				Thread.sleep(forTimeInterval: 1)
+				try await Task.sleep(nanoseconds: 1_000_000_000)
 			}
 		} while true
 	}
@@ -1173,42 +1183,35 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		var errorDescription: String? { String(localized: "SSH authentication timed out") }
 	}
 
-	private final class SSHAuthenticationState: @unchecked Sendable {
-		let done = DispatchSemaphore(value: 0)
-		var error: Error?
-	}
-
 	/// How long one SSH login may take. A guest on its first boot can be slow to accept a password (PAM, entropy), so this is
 	/// not the few seconds a healthy login takes.
 	static let sshAuthenticationTimeout: UInt = 30
 
-	/// Runs a blocking authentication attempt and gives up after `timeout` seconds.
+	/// Runs an authentication attempt and gives up after `timeout` seconds.
 	///
-	/// Shout exposes no libssh2 session timeout, so a guest that accepts the TCP connection but stalls the
-	/// authentication exchange (sshd still starting, host overloaded) would block the caller forever. libssh2 can't be
-	/// interrupted, so on timeout the attempt is abandoned: its thread keeps the session, and so the socket, open until the
-	/// guest's sshd drops the unauthenticated connection (its `LoginGraceTime`, 120 s by default) or answers.
-	internal func authenticate(_ ssh: SSH, timeout: UInt, _ attempt: @escaping @Sendable (SSH) throws -> Void) throws {
-		let state = SSHAuthenticationState()
-		nonisolated(unsafe) let session = ssh
+	/// A guest that accepts the TCP connection but stalls the authentication exchange (sshd still starting, host overloaded)
+	/// would otherwise block the caller forever. libssh2's session timeout bounds each wait for the guest, so the attempt
+	/// itself fails (`errorTimeout`) and nothing is left running. It is reset afterwards: the commands that follow can stay
+	/// silent much longer (package installs). A session that timed out may be out of step with the guest, so it isn't
+	/// reused for another attempt.
+	internal func authenticate(_ ssh: SSH, timeout: UInt, _ attempt: (SSH) throws -> Void) throws {
+		ssh.sessionTimeout = timeout * 1000
 
-		Thread.detachNewThread {
-			do {
-				try attempt(session)
-			} catch {
-				state.error = error
-			}
-
-			state.done.signal()
+		defer {
+			ssh.sessionTimeout = 0
 		}
 
-		guard state.done.wait(timeout: .now() + .seconds(Int(timeout))) == .success else {
+		do {
+			try attempt(ssh)
+		} catch let error as SSHError where error.kind == .errorTimeout {
 			throw SSHAuthenticationTimeout()
 		}
+	}
 
-		if let error = state.error {
-			throw error
-		}
+	/// Same as the synchronous `authenticate`, run through `SSH.perform`: off the Swift concurrency pool, and interrupted
+	/// (`CancellationError`) when the calling task is cancelled.
+	internal func authenticate(_ ssh: SSH, timeout: UInt, _ attempt: @escaping (SSH) throws -> Void) async throws {
+		try await ssh.perform { try self.authenticate($0, timeout: timeout, attempt) }
 	}
 
 	func getPublicSSHKeys(config: CakeConfig, runMode: Utils.RunMode) throws -> [String] {
@@ -1241,7 +1244,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		// The flags are read once: the host keyboard layout in them can change while the agent is installed, and what is
 		// recorded as installed must be what the script registered.
 		let serviceFlags = config.agentServiceFlags
-		let ssh = try createSSH(host: runningIP, timeout: timeout)
+		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 		// One file per invocation: a fixed name let two concurrent installs overwrite each other's script, so one could upload
 		// and run the other's flags/VM, and record the wrong `agentInstalledFlags`.
 		let tempFileURL = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("install-agent-\(UUID().uuidString).sh")
@@ -1280,14 +1283,14 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let authTimeout = min(timeout, Self.sshAuthenticationTimeout)
 
 		if imageSource.isMacOS {
-			try authenticate(ssh, timeout: authTimeout) {
+			try await authenticate(ssh, timeout: authTimeout) {
 				try $0.authenticate(username: user, password: password)
 			}
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath {
 			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
 			let passphrase = config.sshPrivateKeyPassphrase
 
-			try authenticate(ssh, timeout: authTimeout) {
+			try await authenticate(ssh, timeout: authTimeout) {
 				try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase)
 			}
 		} else if let exists = try? home.sshPrivateKey.exists(), exists && (config.clearPassword == false || config.configuredPassword == nil) {
@@ -1296,31 +1299,36 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			let publicKey = home.sshPublicKey.path(percentEncoded: false)
 
 			do {
-				try authenticate(ssh, timeout: authTimeout) {
+				try await authenticate(ssh, timeout: authTimeout) {
 					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey)
 				}
 			} catch let error as SSHAuthenticationTimeout {
-				// The guest didn't answer: a password attempt would wait as long again
+				// The guest didn't answer: a password attempt on this session would wait as long again
 				throw error
+			} catch is CancellationError {
+				throw CancellationError()
 			} catch {
 				Logger(self).debug("SSH key authentication rejected on \(self.name), falling back to password: \(error)")
 
-				try authenticate(ssh, timeout: authTimeout) {
+				try await authenticate(ssh, timeout: authTimeout) {
 					try $0.authenticate(username: user, password: password)
 				}
 			}
 		} else {
-			try authenticate(ssh, timeout: authTimeout) {
+			try await authenticate(ssh, timeout: authTimeout) {
 				try $0.authenticate(username: user, password: password)
 			}
 		}
 
-		_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
-		_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o755))
+		// Through perform, like the login: cancelling the caller interrupts the transfers and the install
+		try await ssh.perform { ssh in
+			_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
+			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o755))
+		}
 
 		// The installer's own exit status is the command's: `| tee` would replace it with tee's (sh has no pipefail).
 		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '/tmp/install-agent.sh > ~/install-agent.log 2>&1; status=$?; cat ~/install-agent.log; exit $status'"
-		let result = try ssh.capture(cmd)
+		let result = try await ssh.perform { try $0.capture(cmd) }
 
 		if result.status == 0 {
 			Logger(self).info("Agent installed on \(self.name), exit code: \(result.status)")
@@ -1525,7 +1533,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			serverKey: try String(contentsOf: certificates.serverKeyURL, encoding: .ascii))
 		let agentBinary = try await Utilities.cakeagentWindowsBinary(runMode: runMode)
 		let tempFileURL = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent(WindowsInstallResources.agentUpdateScript)
-		let ssh = try createSSH(host: runningIP, timeout: timeout)
+		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 
 		try script.write(to: tempFileURL, atomically: true, encoding: .utf8)
 
@@ -1542,22 +1550,24 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
 			let passphrase = config.sshPrivateKeyPassphrase
 
-			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
+			try await authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
 		} else {
 			let password = config.configuredPassword ?? config.configuredUser
 
-			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
+			try await authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		}
 
 		let directory = WindowsInstallResources.agentUpdateDirectory
 
 		// Not sendFile (SCP): libssh2 quotes the path with single quotes, which Windows' cmd.exe takes literally
-		let sftp = try ssh.openSftp()
+		try await ssh.perform { ssh in
+			let sftp = try ssh.openSftp()
 
-		try sftp.upload(localURL: agentBinary, remotePath: "\(directory)/\(WindowsInstallResources.agentUpdateExecutable)")
-		try sftp.upload(localURL: tempFileURL, remotePath: "\(directory)/\(WindowsInstallResources.agentUpdateScript)")
+			try sftp.upload(localURL: agentBinary, remotePath: "\(directory)/\(WindowsInstallResources.agentUpdateExecutable)")
+			try sftp.upload(localURL: tempFileURL, remotePath: "\(directory)/\(WindowsInstallResources.agentUpdateScript)")
+		}
 
-		let result = try ssh.capture("powershell -NoProfile -ExecutionPolicy Bypass -File \(directory.replacingOccurrences(of: "/", with: "\\"))\\\(WindowsInstallResources.agentUpdateScript)")
+		let result = try await ssh.perform { try $0.capture("powershell -NoProfile -ExecutionPolicy Bypass -File \(directory.replacingOccurrences(of: "/", with: "\\"))\\\(WindowsInstallResources.agentUpdateScript)") }
 
 		if result.status == 0 {
 			Logger(self).info("Agent installed on \(self.name), exit code: \(result.status)")
@@ -1577,7 +1587,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		Logger(self).info("Running post-boot commands on \(self.name)")
 
 		let imageSource = config.source
-		let ssh = try createSSH(host: runningIP, timeout: timeout)
+		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 
 		ssh.ptyType = .xterm
 
@@ -1586,14 +1596,14 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let authTimeout = min(timeout, Self.sshAuthenticationTimeout)
 
 		if imageSource.isMacOS {
-			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
+			try await authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath, commands.useSshKey {
 			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
 			let passphrase = config.sshPrivateKeyPassphrase
 
-			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
+			try await authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
 		} else {
-			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
+			try await authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		}
 
 		// Commands/output are only logged at .debug — post_boot_command entries are author-supplied
@@ -1606,8 +1616,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			progressHandler(.substep(command))
 
-			let result = try ssh.execute(command) { output in
-				print(output, terminator: "")
+			// Through perform: cancelling the provisioning interrupts a command that is still running in the guest
+			let result = try await ssh.perform { ssh in
+				try ssh.execute(command) { output in
+					print(output, terminator: "")
+				}
 			}
 
 			if result != 0 {

@@ -6228,7 +6228,7 @@
 			repositoryURL = "https://github.com/Fred78290/Shout";
 			requirement = {
 				kind = revision;
-				revision = 9bd074b3d0943e391021cf7a86360fd5f82268cc;
+				revision = 283b347d986da357084bdf9cdf6e57bdd611b315;
 			};
 		};
 		9B464BFB2D5A41E600164BF5 /* XCRemoteSwiftPackageReference "swift-nio-portforwarding" */ = {

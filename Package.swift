@@ -65,7 +65,7 @@ let package = Package(
 		.package(url: "https://github.com/Fred78290/containerization.git", revision: "f0e7bfebb9b10ff5890b58566a94eb8a439e361d"),
 		.package(url: "https://github.com/Fred78290/GzipSwift", branch: "main"),
 		.package(url: "https://github.com/Fred78290/Multipart.git", revision: "9901ef8f452ed13e176c49e4b079f2daada76bde"),
-		.package(url: "https://github.com/Fred78290/Shout.git", revision: "9bd074b3d0943e391021cf7a86360fd5f82268cc"),
+		.package(url: "https://github.com/Fred78290/Shout.git", revision: "283b347d986da357084bdf9cdf6e57bdd611b315"),
 		.package(url: "https://github.com/Fred78290/swift-nio-portforwarding.git", revision: "d694f2962c563b6866f4f68927c05f18438e16ee"),
 		.package(url: "https://github.com/Fred78290/swift-argument-parser", revision: "d554955e8c280aa4c4a05a039a968f0205656e77"),
 		.package(url :"https://github.com/Fred78290/SwiftTerm.git", revision: "f153512964bc92b278d1d422d6f317cdeee8a3e3"),
