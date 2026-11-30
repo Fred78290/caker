@@ -1161,6 +1161,44 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		} while true
 	}
 
+	/// Error thrown when the guest accepts the connection but doesn't complete authentication in time
+	struct SSHAuthenticationTimeout: LocalizedError {
+		var errorDescription: String? { String(localized: "SSH authentication timed out") }
+	}
+
+	private final class SSHAuthenticationState: @unchecked Sendable {
+		let done = DispatchSemaphore(value: 0)
+		var error: Error?
+	}
+
+	/// Runs a blocking authentication attempt and gives up after `timeout` seconds.
+	///
+	/// Shout exposes no libssh2 session timeout, so a guest that accepts the TCP connection but stalls the
+	/// authentication exchange (sshd still starting, host overloaded) would block the caller forever. libssh2 can't be
+	/// interrupted, so on timeout the attempt is abandoned: it ends by itself once the connection is dropped.
+	internal func authenticate(_ ssh: SSH, timeout: UInt, _ attempt: @escaping @Sendable (SSH) throws -> Void) throws {
+		let state = SSHAuthenticationState()
+		nonisolated(unsafe) let session = ssh
+
+		Thread.detachNewThread {
+			do {
+				try attempt(session)
+			} catch {
+				state.error = error
+			}
+
+			state.done.signal()
+		}
+
+		guard state.done.wait(timeout: .now() + .seconds(Int(timeout))) == .success else {
+			throw SSHAuthenticationTimeout()
+		}
+
+		if let error = state.error {
+			throw error
+		}
+	}
+
 	func getPublicSSHKeys(config: CakeConfig, runMode: Utils.RunMode) throws -> [String] {
 		let sharedPublicKey = try Home(runMode: runMode).getSharedPublicKey()
 
@@ -1225,22 +1263,43 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		let agentBinary = try await Utilities.cakeagentBinary(os: config.os, runMode: runMode)
 
+		let user = config.configuredUser
+		let password = config.configuredPassword ?? config.configuredUser
+		let authTimeout = min(timeout, 10)
+
 		if imageSource.isMacOS {
-			try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+			try authenticate(ssh, timeout: authTimeout) {
+				try $0.authenticate(username: user, password: password)
+			}
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath {
-			try ssh.authenticate(
-				username: config.configuredUser, privateKey: URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false), passphrase: config.sshPrivateKeyPassphrase)
-		} else if let exists = try? home.sshPrivateKey.exists(), exists {
+			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
+			let passphrase = config.sshPrivateKeyPassphrase
+
+			try authenticate(ssh, timeout: authTimeout) {
+				try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase)
+			}
+		} else if let exists = try? home.sshPrivateKey.exists(), exists && (config.clearPassword == false || config.configuredPassword == nil) {
 			// This key is only tried opportunistically (the VM never selected it): when the guest rejects it, fall back to the password
+			let privateKey = home.sshPrivateKey.path(percentEncoded: false)
+			let publicKey = home.sshPublicKey.path(percentEncoded: false)
+
 			do {
-				try ssh.authenticate(username: config.configuredUser, privateKey: home.sshPrivateKey.path(percentEncoded: false), publicKey: home.sshPublicKey.path(percentEncoded: false))
+				try authenticate(ssh, timeout: authTimeout) {
+					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey)
+				}
+			} catch is SSHAuthenticationTimeout {
+				throw SSHAuthenticationTimeout()
 			} catch {
 				Logger(self).debug("SSH key authentication rejected on \(self.name), falling back to password: \(error)")
 
-				try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+				try authenticate(ssh, timeout: authTimeout) {
+					try $0.authenticate(username: user, password: password)
+				}
 			}
 		} else {
-			try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+			try authenticate(ssh, timeout: authTimeout) {
+				try $0.authenticate(username: user, password: password)
+			}
 		}
 
 		_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
@@ -1502,13 +1561,18 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		ssh.ptyType = .xterm
 
+		let user = config.configuredUser
+		let password = config.configuredPassword ?? config.configuredUser
+
 		if imageSource.isMacOS {
-			try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, password: password) }
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath, commands.useSshKey {
-			try ssh.authenticate(
-				username: config.configuredUser, privateKey: URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false), passphrase: config.sshPrivateKeyPassphrase)
+			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
+			let passphrase = config.sshPrivateKeyPassphrase
+
+			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
 		} else {
-			try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, password: password) }
 		}
 
 		// Commands/output are only logged at .debug — post_boot_command entries are author-supplied

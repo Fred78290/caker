@@ -1745,7 +1745,11 @@ struct VirtualMachineWizard: View {
 			valid = FileManager.default.fileExists(atPath: model.rootDisk)
 		}
 
-		if valid && model.imageSource == .iso && platform != .ubuntu && platform != .unknown && config.autoinstall {
+		if valid && model.imageSource == .iso && platform != .unknown {
+			valid = config.configuredPassword?.isEmpty == false && config.clearPassword
+		}
+
+		if valid && model.imageSource == .iso && platform != .unknown && config.autoinstall {
 			// A missing provisioningTemplate is fine when the detected platform has a built-in
 			// default (see PackerLiteTemplateResolver) — only genuinely require one otherwise.
 			valid = self.model.provisioningTemplate.isEmpty == false || PackerLiteTemplateResolver.hasBuiltInLinuxTemplate(for: platform)
