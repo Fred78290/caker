@@ -108,6 +108,7 @@ Les mêmes champs s'utilisent au premier niveau (mode VM unique) ou sous chaque 
 | `depends-on` | liste | aucun | Noms d'autres VM du même fichier à démarrer avant celle-ci (mode multi-VM uniquement). |
 | `user` | chaîne | `admin` | Nom du compte créé dans l'invité à la construction de la VM. |
 | `password` | chaîne | `admin` | Mot de passe de ce compte. |
+| `ssh-password` | booléen | `false` | Autoriser les connexions SSH par mot de passe (`--clear-password`). Obligatoire, avec `password`, pour une image ISO ou IPSW : le provisionnement se connecte en SSH avec ce compte. |
 
 Le format du disque n'est pas configurable : c'est le format par défaut de Caker pour la plateforme. Les clés inconnues sont ignorées sans erreur — une faute de frappe dans un nom de champ ne produit aucun message.
 
@@ -295,6 +296,7 @@ The same fields work at the top level (single-VM mode) or under each `vms:` entr
 | `depends-on` | list | none | Names of other VMs in the same file to start before this one (multi-VM mode only). |
 | `user` | string | `admin` | Name of the account created in the guest when the VM is built. |
 | `password` | string | `admin` | That account's password. |
+| `ssh-password` | boolean | `false` | Allow SSH password logins (`--clear-password`). Required, with `password`, for an ISO or IPSW image: provisioning logs in over SSH with that account. |
 
 The disk format isn't configurable: it is Caker's default format for the platform. Unknown keys are ignored without an error — a typo in a field name produces no message.
 

@@ -768,7 +768,7 @@ struct VirtualMachineWizard: View {
 
 	func generalSettings() -> some View {
 		var showSizeView: Bool = true
-		
+
 		if self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly {
 			showSizeView = false
 		}
@@ -1022,6 +1022,12 @@ struct VirtualMachineWizard: View {
 				}
 
 				Toggle("SSH with password", isOn: $config.clearPassword).disabled(self.model.createVM)
+
+				if self.missingMandatoryPassword(config: self.config) {
+					Text("Automatic installation logs in over SSH with this password: set a password and turn on SSH with password.")
+						.font(.callout)
+						.foregroundStyle(Color.red)
+				}
 
 				LabeledContent("Administator group") {
 					HStack {
@@ -1722,9 +1728,17 @@ struct VirtualMachineWizard: View {
 		}.formStyle(.grouped)
 	}
 
+	func missingMandatoryPassword(config: VirtualMachineConfig) -> Bool {
+		guard model.imageSource.supportProvisionning else {
+			return false
+		}
+
+		return (config.configuredPassword ?? String.empty).isEmpty || config.clearPassword == false
+	}
+
 	func validateConfig(config: VirtualMachineConfig) {
 		var valid = model.mountPoints.first(where: { $0.validate() == false }) == nil
-		let platform = SupportedPlatform(rawValue: self.config.imageName)
+		let platform = SupportedPlatform(rawValue: config.imageName)
 
 		if valid {
 			if config.os == .linux {
@@ -1745,7 +1759,11 @@ struct VirtualMachineWizard: View {
 			valid = FileManager.default.fileExists(atPath: model.rootDisk)
 		}
 
-		if valid && model.imageSource == .iso && platform != .ubuntu && platform != .unknown && config.autoinstall {
+		if valid && self.missingMandatoryPassword(config: config) {
+			valid = false
+		}
+
+		if valid && model.imageSource == .iso && platform != .unknown && config.autoinstall {
 			// A missing provisioningTemplate is fine when the detected platform has a built-in
 			// default (see PackerLiteTemplateResolver) — only genuinely require one otherwise.
 			valid = self.model.provisioningTemplate.isEmpty == false || PackerLiteTemplateResolver.hasBuiltInLinuxTemplate(for: platform)

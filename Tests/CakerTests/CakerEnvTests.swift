@@ -108,4 +108,54 @@ final class CakerEnvTests: XCTestCase {
 			XCTAssertEqual(options.password, "ubuntu", name)
 		}
 	}
+
+	// MARK: - ssh-password
+
+	/// An ISO image needs SSH password logins on, which only `ssh-password` can turn on in a `.cakerenv`
+	func testISOImageNeedsSSHPassword() throws {
+		let env = try load("""
+		name: installer
+		image: /tmp/installer.iso
+		user: ubuntu
+		password: secret
+		""")
+
+		XCTAssertThrowsError(try env.toBuildOptions(name: "installer"))
+	}
+
+	func testSSHPasswordReachesBuildOptionsForAnISOImage() throws {
+		let env = try load("""
+		vms:
+		  installer:
+		    image: /tmp/installer.iso
+		    user: ubuntu
+		    password: secret
+		    ssh-password: true
+		""")
+		let opts = try buildOptions(env)
+
+		XCTAssertEqual(opts["installer"]?.clearPassword, true)
+		XCTAssertEqual(opts["installer"]?.imageSource, .iso)
+	}
+
+	func testSingleVMSSHPasswordReachesBuildOptions() throws {
+		let env = try load("""
+		name: installer
+		image: /tmp/installer.iso
+		user: ubuntu
+		password: secret
+		ssh-password: true
+		""")
+
+		XCTAssertEqual(try env.toBuildOptions(name: "installer").clearPassword, true)
+	}
+
+	func testSSHPasswordDefaultsToOff() throws {
+		let env = try load("""
+		name: myapp
+		image: ubuntu:24.04
+		""")
+
+		XCTAssertEqual(try env.toBuildOptions(name: "myapp").clearPassword, false)
+	}
 }

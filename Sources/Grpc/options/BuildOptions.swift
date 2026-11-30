@@ -587,13 +587,14 @@ public struct BuildOptions: ParsableArguments {
 		}
 
 		if let s = imageURL.scheme {
+			let pathExtension = imageURL.pathExtension.lowercased()
+
 			scheme = s
 
-			if s == "http" && imageURL.pathExtension == "iso" {
-				scheme = "iso"
-			} else if s == "https" && imageURL.pathExtension == "iso" {
-				scheme = "isos"
-			} else if imageURL.pathExtension == "ipsw" {
+			if pathExtension == "iso" {
+				// Only https keeps https: an http mirror stays http, a file:// URL stays a local path
+				scheme = s == "https" ? "isos" : "iso"
+			} else if pathExtension == "ipsw" {
 				scheme = "ipsw"
 			}
 		} else {
@@ -633,7 +634,16 @@ public struct BuildOptions: ParsableArguments {
 				}
 			} else {
 				self.image = URL(fileURLWithPath: imageURL.path(percentEncoded: false).expandingTildeInPath).absoluteString
-				self.diskFormat = .raw
+
+				// A bare local installer path (`~/Downloads/debian.iso`) is the same source as
+				// `iso:///…`/`ipsw:///…`: resolve it from the extension, so it gets the password and
+				// Debian `admin` checks below like an installer given by URL.
+				if let imageSource = ImageSource.schemes[scheme.lowercased()], imageSource.supportProvisionning {
+					self.imageSource = imageSource
+					self.diskFormat = imageSource.supportedDiskFormat(for: self.diskFormat)
+				} else {
+					self.diskFormat = .raw
+				}
 			}
 		} else {
 			guard imageURL.scheme != nil && imageURL.isFileURL == false && imageURL.scheme != "qcow2" else {
@@ -654,10 +664,16 @@ public struct BuildOptions: ParsableArguments {
 			}
 		}
 
-		if self.imageSource?.isMacOS ?? false {
-			self.diskSize = max(self.diskSize, 40)
-		} else if (imageURL.absoluteString.contains("debian") || (self.imageId?.contains("debian") ?? false)) && self.user == "admin" {
-			throw ValidationError(String(localized: "Debian 12+ ISO images no longer allow the default user 'admin'. Please use '--user <username>' to specify a different username."))
+		if let imageSource = self.imageSource {
+			if imageSource.supportProvisionning && ((self.password ?? String.empty).isEmpty || self.clearPassword == false) {
+				throw ValidationError(String(localized: "Automatic installation logs in over SSH with this password: set a password and turn on SSH with password."))
+			}
+
+			if imageSource.isMacOS {
+				self.diskSize = max(self.diskSize, 40)
+			} else if (imageURL.absoluteString.contains("debian") || (self.imageId?.contains("debian") ?? false)) && self.user == "admin" {
+				throw ValidationError(String(localized: "Debian 12+ ISO images no longer allow the default user 'admin'. Please use '--user <username>' to specify a different username."))
+			}
 		}
 	}
 }

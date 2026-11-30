@@ -2115,6 +2115,16 @@
         }
       }
     },
+    "Automatic installation logs in over SSH with this password: set a password and turn on SSH with password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'installation automatique se connecte en SSH avec ce mot de passe : définissez un mot de passe et activez SSH avec mot de passe."
+          }
+        }
+      }
+    },
     "Automatic integrated agent" : {
       "localizations" : {
         "fr" : {
@@ -18741,6 +18751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "spécifiez --password-stdin ou --password pas les deux"
+          }
+        }
+      }
+    },
+    "SSH authentication timed out" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délai dépassé pour l'authentification SSH"
           }
         }
       }
