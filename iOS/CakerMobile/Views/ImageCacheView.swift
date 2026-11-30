@@ -106,6 +106,11 @@ struct ImageCacheView: View {
 			try await session.reloadCachedImages()
 			error = nil
 		} catch {
+			// SwiftUI cancels a load when the view goes away or reloads: not a failure to show.
+			guard Task.isCancelled == false else {
+				return
+			}
+
 			self.error = error.localizedDescription
 		}
 

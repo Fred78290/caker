@@ -108,6 +108,11 @@ struct NetworksView: View {
 			try await session.reloadNetworks()
 			error = nil
 		} catch {
+			// SwiftUI cancels a load when the view goes away or reloads: not a failure to show.
+			guard Task.isCancelled == false else {
+				return
+			}
+
 			self.error = error.localizedDescription
 		}
 
@@ -353,6 +358,11 @@ struct TasksView: View {
 			tasks = try await session.tasks()
 			error = nil
 		} catch {
+			// SwiftUI cancels a load when the view goes away or reloads: not a failure to show.
+			guard Task.isCancelled == false else {
+				return
+			}
+
 			self.error = ErrorText.describe(error)
 		}
 

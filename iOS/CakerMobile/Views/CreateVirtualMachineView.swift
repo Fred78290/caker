@@ -49,6 +49,8 @@ struct CreateVirtualMachineView: View {
 		self._source = State(initialValue: preset == nil ? .catalog : .cached)
 	}
 
+	private static let progressID = "progress"
+
 	/// A name like Caker.app gives a new VM, so a VM can be created without typing one.
 	static func randomName() -> String {
 		let letters = Array("abcdefghijkmnopqrstuvwxyz")
@@ -92,23 +94,37 @@ struct CreateVirtualMachineView: View {
 
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section("Name") {
-					TextField("Name", text: $draft.name)
-						.textInputAutocapitalization(.never)
-						.autocorrectionDisabled()
+			ScrollViewReader { proxy in
+				Form {
+					// First, so it can be seen while caked works: the fields below are disabled then, and a disabled form
+					// can't be scrolled to its end.
+					if running || failure != nil {
+						progressSection
+							.id(Self.progressID)
+					}
+
+					Group {
+						Section("Name") {
+							TextField("Name", text: $draft.name)
+								.textInputAutocapitalization(.never)
+								.autocorrectionDisabled()
+						}
+
+						imageSection
+						resourcesSection
+						accountSection
+						optionsSection
+					}
+					.disabled(running)
 				}
-
-				imageSection
-				resourcesSection
-				accountSection
-				optionsSection
-
-				if running || failure != nil {
-					progressSection
+				.onChange(of: running) {
+					if running {
+						withAnimation {
+							proxy.scrollTo(Self.progressID, anchor: .top)
+						}
+					}
 				}
 			}
-			.disabled(running)
 			.navigationTitle("New Virtual Machine")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
