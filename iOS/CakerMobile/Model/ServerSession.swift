@@ -302,6 +302,24 @@ final class ServerSession {
 		try await connection.cancelTask(id: id)
 	}
 
+	func vncEndpoint(of name: String) async throws -> VNCEndpoint {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		do {
+			return try await connection.vncEndpoint(name: name)
+		} catch let error as CakedClientError {
+			throw error
+		} catch {
+			throw CakedClientError.failed(connection.describe(error))
+		}
+	}
+
+	func vncRelay(for name: String) -> VNCRelay? {
+		connection?.vncRelay(name: name)
+	}
+
 	func openShell(name: String, rows: Int, cols: Int) -> ShellSession? {
 		connection?.openShell(name: name, rows: rows, cols: cols)
 	}

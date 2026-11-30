@@ -1,0 +1,326 @@
+//
+//  VNCSession.swift
+//  CakerMobile
+//
+//  A live VNC session on a VM: RoyalVNCKit connected to a loopback relay that goes through caked's VncTunnel.
+//
+import CakerMobileKit
+import CoreGraphics
+import Foundation
+import Observation
+import RoyalVNCKit
+
+@MainActor
+@Observable
+final class VNCSession {
+	enum State: Equatable {
+		case idle
+		case connecting
+		case connected
+		case failed(String)
+		case closed
+	}
+
+	private(set) var state: State = .idle
+	/// Size of the VM's display, in pixels.
+	private(set) var framebufferSize: CGSize = .zero
+
+	/// Receives every new picture of the screen. Set by the view; pictures don't go through SwiftUI.
+	@ObservationIgnored
+	var onFrame: ((CGImage) -> Void)?
+
+	@ObservationIgnored
+	private var relay: VNCRelay?
+	@ObservationIgnored
+	private var connection: VNCConnection?
+	@ObservationIgnored
+	private var proxy: VNCDelegateProxy?
+
+	let name: String
+
+	init(name: String) {
+		self.name = name
+	}
+
+	func start(with session: ServerSession) async {
+		guard state == .idle || state == .closed || state.isFailure else {
+			return
+		}
+
+		state = .connecting
+
+		do {
+			let endpoint = try await session.vncEndpoint(of: name)
+
+			guard let relay = session.vncRelay(for: name) else {
+				throw CakedClientError.failed(String(localized: "Not connected"))
+			}
+
+			try await relay.start()
+			self.relay = relay
+
+			if endpoint.width > 0, endpoint.height > 0 {
+				framebufferSize = CGSize(width: endpoint.width, height: endpoint.height)
+			}
+
+			let settings = VNCConnection.Settings(
+				isDebugLoggingEnabled: false,
+				hostname: "127.0.0.1",
+				port: UInt16(relay.port),
+				isShared: true,
+				isScalingEnabled: true,
+				useDisplayLink: false,
+				// Not .none: RoyalVNCKit drops every key event with it. The other modes are about macOS event taps;
+				// on iOS they only let keys through.
+				inputMode: .forwardKeyboardShortcutsEvenIfInUseLocally,
+				isClipboardRedirectionEnabled: false,
+				colorDepth: .depth24Bit,
+				frameEncodings: VNCFrameEncodingType.defaultFrameEncodings
+			)
+
+			let proxy = VNCDelegateProxy(password: endpoint.password, owner: self)
+			let connection = VNCConnection(settings: settings)
+
+			connection.delegate = proxy
+			self.proxy = proxy
+			self.connection = connection
+			connection.connect()
+		} catch {
+			state = .failed(ErrorText.describe(error))
+			await relay?.stop()
+			relay = nil
+		}
+	}
+
+	func stop() {
+		connection?.disconnect()
+		connection = nil
+		proxy = nil
+
+		if let relay {
+			Task {
+				await relay.stop()
+			}
+		}
+
+		relay = nil
+
+		if state != .closed && state.isFailure == false {
+			state = .closed
+		}
+	}
+
+	// MARK: - Called by the delegate proxy (main thread)
+
+	fileprivate func connectionStateChanged(_ status: VNCConnection.Status, error: Error?) {
+		switch status {
+		case .connecting:
+			state = .connecting
+		case .connected:
+			state = .connected
+		case .disconnecting:
+			break
+		case .disconnected:
+			if let error {
+				state = .failed(error.localizedDescription)
+			} else if state != .closed {
+				state = .closed
+			}
+		}
+	}
+
+	fileprivate func framebufferResized(_ size: CGSize) {
+		framebufferSize = size
+	}
+
+	fileprivate func frame(_ image: CGImage) {
+		onFrame?(image)
+	}
+
+	// MARK: - Input, in framebuffer pixels
+
+	private func clamp(_ point: CGPoint) -> (UInt16, UInt16) {
+		let x = min(max(point.x, 0), max(framebufferSize.width - 1, 0))
+		let y = min(max(point.y, 0), max(framebufferSize.height - 1, 0))
+
+		return (UInt16(x), UInt16(y))
+	}
+
+	func mouseMove(to point: CGPoint) {
+		let (x, y) = clamp(point)
+
+		connection?.mouseMove(x: x, y: y)
+	}
+
+	func mouseDown(_ button: VNCMouseButton, at point: CGPoint) {
+		let (x, y) = clamp(point)
+
+		connection?.mouseButtonDown(button, x: x, y: y)
+	}
+
+	func mouseUp(_ button: VNCMouseButton, at point: CGPoint) {
+		let (x, y) = clamp(point)
+
+		connection?.mouseButtonUp(button, x: x, y: y)
+	}
+
+	func click(_ button: VNCMouseButton, at point: CGPoint) {
+		mouseDown(button, at: point)
+		mouseUp(button, at: point)
+	}
+
+	func scroll(_ wheel: VNCMouseWheel, at point: CGPoint, steps: UInt32) {
+		let (x, y) = clamp(point)
+
+		connection?.mouseWheel(wheel, x: x, y: y, steps: steps)
+	}
+
+	func keyDown(_ key: VNCKeyCode) {
+		connection?.keyDown(key)
+	}
+
+	func keyUp(_ key: VNCKeyCode) {
+		connection?.keyUp(key)
+	}
+
+	/// Types text, holding the given modifiers around each key.
+	func type(_ text: String, modifiers: [VNCKeyCode] = []) {
+		modifiers.forEach { keyDown($0) }
+
+		for key in VNCKeyCode.keyCodesFrom(characters: text) {
+			keyDown(key)
+			keyUp(key)
+		}
+
+		modifiers.reversed().forEach { keyUp($0) }
+	}
+
+	func press(_ key: VNCKeyCode, modifiers: [VNCKeyCode] = []) {
+		modifiers.forEach { keyDown($0) }
+		keyDown(key)
+		keyUp(key)
+		modifiers.reversed().forEach { keyUp($0) }
+	}
+
+	/// Asks the VM to change its display to this size (pixels). Ignored by a guest that can't follow.
+	func resizeDisplay(to size: CGSize) {
+		// Even sides, width a multiple of 4 (see WindowsDisplayLimit.aligned on the Mac side).
+		let width = (Int(size.width) / 4) * 4
+		let height = (Int(size.height) / 2) * 2
+
+		guard width >= 320, height >= 240 else {
+			return
+		}
+
+		connection?.setDesktopSize(CGSize(width: width, height: height))
+	}
+}
+
+private extension VNCSession.State {
+	var isFailure: Bool {
+		if case .failed = self {
+			return true
+		}
+
+		return false
+	}
+}
+
+/// RoyalVNCKit calls its delegate on its own threads. This hops to the main thread, and turns framebuffer updates into
+/// pictures off the main thread, at most one in flight (updates arriving meanwhile are folded into the next picture).
+private final class VNCDelegateProxy: NSObject, VNCConnectionDelegate, @unchecked Sendable {
+	private let password: String?
+	private weak var owner: VNCSession?
+	private let renderQueue = DispatchQueue(label: "CakerMobile.VNCRender", qos: .userInteractive)
+	private let lock = NSLock()
+	private var rendering = false
+	private var pending = false
+
+	init(password: String?, owner: VNCSession) {
+		self.password = password
+		self.owner = owner
+	}
+
+	func connection(_ connection: VNCConnection, stateDidChange connectionState: VNCConnection.ConnectionState) {
+		let status = connectionState.status
+		let error = connectionState.error
+
+		Task { @MainActor [weak owner] in
+			owner?.connectionStateChanged(status, error: error)
+		}
+	}
+
+	func connection(_ connection: VNCConnection, credentialFor authenticationType: VNCAuthenticationType, completion: @escaping (VNCCredential?) -> Void) {
+		completion(VNCPasswordCredential(password: password ?? ""))
+	}
+
+	func connection(_ connection: VNCConnection, didCreateFramebuffer framebuffer: VNCFramebuffer) {
+		resized(framebuffer)
+		render(framebuffer)
+	}
+
+	func connection(_ connection: VNCConnection, didResizeFramebuffer framebuffer: VNCFramebuffer) {
+		resized(framebuffer)
+		render(framebuffer)
+	}
+
+	func connection(_ connection: VNCConnection, didUpdateFramebuffer framebuffer: VNCFramebuffer, x: UInt16, y: UInt16, width: UInt16, height: UInt16) {
+		render(framebuffer)
+	}
+
+	func connection(_ connection: VNCConnection, didUpdateCursor cursor: VNCCursor) {}
+
+	private func resized(_ framebuffer: VNCFramebuffer) {
+		let size = framebuffer.cgSize
+
+		Task { @MainActor [weak owner] in
+			owner?.framebufferResized(size)
+		}
+	}
+
+	private func render(_ framebuffer: VNCFramebuffer) {
+		let start: Bool = lock.withLock {
+			if rendering {
+				pending = true
+				return false
+			}
+
+			rendering = true
+			return true
+		}
+
+		guard start else {
+			return
+		}
+
+		renderQueue.async { [weak self] in
+			self?.renderLoop(framebuffer)
+		}
+	}
+
+	private func renderLoop(_ framebuffer: VNCFramebuffer) {
+		while true {
+			if let image = framebuffer.cgImage {
+				DispatchQueue.main.async { [weak owner] in
+					MainActor.assumeIsolated {
+						owner?.frame(image)
+					}
+				}
+			}
+
+			let again: Bool = lock.withLock {
+				if pending {
+					pending = false
+					return true
+				}
+
+				rendering = false
+				return false
+			}
+
+			if again == false {
+				return
+			}
+		}
+	}
+}

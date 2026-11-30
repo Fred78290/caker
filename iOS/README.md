@@ -6,11 +6,31 @@ A SwiftUI client that connects to a remote `caked` service (`caked service liste
 - list the virtual machines, with their state, IP address and a live screenshot pushed by the service;
 - start, stop, force stop, suspend, restart and delete a VM;
 - see what the VM's agent reports (system, addresses, uptime, disks) and its CPU/memory activity;
+- use the VM's screen live (VNC console), with touch, a trackpad/mouse and the keyboard;
 - open a shell in the VM (like `cakectl sh`);
 - look at the service's networks and running tasks, and cancel a task.
 
-It is a remote control: VMs keep running on the Mac, nothing runs on the iPhone/iPad. There is no live console yet: the screen
-shown is the screenshot the service sends every few seconds.
+It is a remote control: VMs keep running on the Mac, nothing runs on the iPhone/iPad.
+
+## Console
+
+Tap the screen of a running VM (or **Open Console**). The console is the VM's VNC server, reached through the caked service
+itself (its `VncTunnel` call, like `cakectl vnc`), so it needs no other port than the service's. It works for VMs run by that
+service; a VM started in Caker.app's own process has no VNC server the service knows of.
+
+| Input | Sends |
+|---|---|
+| Tap | left click |
+| Two-finger tap, long press, secondary click | right click |
+| One-finger drag | left-button drag |
+| Two-finger drag | scroll wheel (moves the picture instead while zoomed in) |
+| Trackpad / mouse scrolling, pointer hover | scroll wheel, mouse moves |
+| Pinch | zoom (up to 5x) |
+| Keyboard button | software keyboard, with Esc, Tab, sticky Ctrl and Alt, and arrow keys above it |
+| Hardware keyboard | keys, modifiers, F1-F12 and shortcuts (Ctrl-C goes to the VM) |
+
+The menu has Ctrl-Alt-Delete, **Fit VM Display to This Screen** (asks the guest for the screen's size; a guest that can't
+follow keeps its size) and Reset Zoom.
 
 ## Layout
 
@@ -18,7 +38,7 @@ shown is the screenshot the service sends every few seconds.
 |---|---|
 | `CakerMobileKit/` | Swift package: connection, authentication, models. Builds for iOS and macOS, so `swift test` runs on the Mac. |
 | `CakerMobileKit/Sources/CakedProtocol/` | Symbolic links to `Sources/Grpc/service.pb.swift` and `service.grpc.swift`: the one generated copy of the protocol. |
-| `CakerMobile/` | The app (SwiftUI, iOS 18+, iPhone and iPad). |
+| `CakerMobile/` | The app (SwiftUI, iOS 18+, iPhone and iPad). The console uses RoyalVNCKit (`Fred78290/royalvnc`). |
 | `project.yml` | XcodeGen spec of `CakerMobile.xcodeproj`. |
 
 ## Build

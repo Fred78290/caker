@@ -354,6 +354,28 @@ public final class CakedConnection: @unchecked Sendable {
 		}
 	}
 
+	// MARK: - VNC
+
+	/// The VM's VNC password and display size. Fails when the VM has no VNC server: it isn't running, or isn't run by
+	/// this service.
+	public func vncEndpoint(name: String) async throws -> VNCEndpoint {
+		let reply = try await client.vncInfos(.with { $0.name = name }, callOptions: callOptions())
+
+		guard let endpoint = VNCEndpoint(reply) else {
+			throw CakedClientError.failed(String(localized: "\(name) has no VNC server: it isn't running, or it wasn't started by this caked service"))
+		}
+
+		return endpoint
+	}
+
+	/// A loopback listener that carries VNC connections to the VM through the service (`VncTunnel`). Call `start()`,
+	/// then connect a VNC client to 127.0.0.1 and `port`; `stop()` when done.
+	public func vncRelay(name: String) -> VNCRelay {
+		let nioClient = Caked_ServiceNIOClient(channel: connection, defaultCallOptions: client.defaultCallOptions)
+
+		return VNCRelay(client: nioClient, callOptions: callOptions(timeLimit: TimeLimit.none, metadata: [(Self.vmNameMetadataKey, name)]), group: Self.eventLoopGroup)
+	}
+
 	// MARK: - Shell
 
 	/// Opens an interactive shell in the VM through its agent (the `Execute` stream, as `cakectl sh`).

@@ -12,7 +12,7 @@ struct VirtualMachineDetailView: View {
 	@State private var details: VirtualMachineDetails?
 	@State private var detailsError: String?
 	@State private var confirm: VirtualMachineAction?
-	@State private var showScreen = false
+	@State private var showConsole = false
 	@State private var showShell = false
 
 	var body: some View {
@@ -27,14 +27,24 @@ struct VirtualMachineDetailView: View {
 		List {
 			Section {
 				Button {
-					showScreen = true
+					showConsole = true
 				} label: {
 					ScreenshotThumbnail(image: session.screenshots[vm.name], isMacOS: vm.isMacOS, isRunning: vm.state.isRunning)
 						.aspectRatio(16 / 10, contentMode: .fit)
 						.frame(maxWidth: .infinity)
+						.overlay(alignment: .bottomTrailing) {
+							if vm.state.isRunning {
+								Label("Console", systemImage: "play.display")
+									.font(.caption.weight(.semibold))
+									.padding(.horizontal, 8)
+									.padding(.vertical, 4)
+									.background(.ultraThinMaterial, in: Capsule())
+									.padding(8)
+							}
+						}
 				}
 				.buttonStyle(.plain)
-				.disabled(session.screenshots[vm.name] == nil || vm.state.isRunning == false)
+				.disabled(vm.state.isRunning == false)
 				.listRowInsets(EdgeInsets())
 
 				HStack {
@@ -47,8 +57,8 @@ struct VirtualMachineDetailView: View {
 
 					Spacer()
 
-					if vm.state.isRunning && session.screenshots[vm.name] != nil {
-						Text("Screen refreshes every few seconds")
+					if vm.state.isRunning {
+						Text("Tap the screen for the live console")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
@@ -59,15 +69,23 @@ struct VirtualMachineDetailView: View {
 				actionButtons(vm)
 			}
 
-			if vm.state == .running {
+			if vm.state.isRunning {
 				Section {
 					Button {
-						showShell = true
+						showConsole = true
 					} label: {
-						Label("Open Shell", systemImage: "terminal")
+						Label("Open Console", systemImage: "play.display")
+					}
+
+					if vm.state == .running {
+						Button {
+							showShell = true
+						} label: {
+							Label("Open Shell", systemImage: "terminal")
+						}
 					}
 				} footer: {
-					Text("A terminal in the VM through its agent, like `cakectl sh`.")
+					Text("The console shows the VM's screen live over VNC. The shell is a terminal through the VM's agent, like `cakectl sh`.")
 				}
 			}
 
@@ -137,8 +155,8 @@ struct VirtualMachineDetailView: View {
 				EmptyView()
 			}
 		}
-		.fullScreenCover(isPresented: $showScreen) {
-			ScreenView(session: session, name: vm.name)
+		.fullScreenCover(isPresented: $showConsole) {
+			ConsoleView(session: session, name: vm.name)
 		}
 		.sheet(isPresented: $showShell) {
 			ShellView(session: session, name: vm.name)
@@ -239,58 +257,6 @@ struct VirtualMachineDetailView: View {
 		formatter.unitsStyle = .abbreviated
 
 		return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds)s"
-	}
-}
-
-/// The VM's screen, full screen, zoomable. It is the screenshot the service pushes every few seconds, not a live console.
-struct ScreenView: View {
-	let session: ServerSession
-	let name: String
-
-	@Environment(\.dismiss) private var dismiss
-	@State private var scale: CGFloat = 1
-	@GestureState private var pinch: CGFloat = 1
-
-	var body: some View {
-		NavigationStack {
-			ZStack {
-				Color.black.ignoresSafeArea()
-
-				if let image = session.screenshots[name] {
-					Image(uiImage: image)
-						.resizable()
-						.aspectRatio(contentMode: .fit)
-						.scaleEffect(scale * pinch)
-						.gesture(
-							MagnifyGesture()
-								.updating($pinch) { value, state, _ in
-									state = value.magnification
-								}
-								.onEnded { value in
-									scale = min(max(scale * value.magnification, 1), 5)
-								}
-						)
-						.onTapGesture(count: 2) {
-							withAnimation {
-								scale = scale > 1 ? 1 : 2
-							}
-						}
-				} else {
-					ContentUnavailableView("No Screenshot", systemImage: "photo")
-						.foregroundStyle(.white)
-				}
-			}
-			.navigationTitle(name)
-			.navigationBarTitleDisplayMode(.inline)
-			.toolbarBackground(.visible, for: .navigationBar)
-			.toolbar {
-				ToolbarItem(placement: .confirmationAction) {
-					Button("Done") {
-						dismiss()
-					}
-				}
-			}
-		}
 	}
 }
 

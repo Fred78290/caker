@@ -11,7 +11,10 @@
 		27AE97F6E3160DF127386AE8 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 18F108BB51C9798357053E7F /* SwiftTerm */; };
 		3D036A0EA4D9A1A1367D5A2C /* VirtualMachineDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */; };
 		3EF817736591627BAB2D030F /* VirtualMachineListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3137114F15BC675BE6672263 /* VirtualMachineListView.swift */; };
+		56B7472927A3A0BEEB70CDD5 /* VNCSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4155B5A2E6A851E75C0DAED3 /* VNCSession.swift */; };
+		6EE674F35320C9E94EBBC513 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39538B544E485110F370A3BA /* ConsoleView.swift */; };
 		90A370C840F091B6FF4BC4AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 47E3F12F78F1FD31054C36FE /* Assets.xcassets */; };
+		A9A59C88A567C0D2B3933DEE /* RoyalVNCKitStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */; };
 		B4C4174290B695170946A058 /* ShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28089A96DEECF10E2CDCBC24 /* ShellView.swift */; };
 		B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */; };
 		B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */; };
@@ -26,6 +29,8 @@
 /* Begin PBXFileReference section */
 		28089A96DEECF10E2CDCBC24 /* ShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellView.swift; sourceTree = "<group>"; };
 		3137114F15BC675BE6672263 /* VirtualMachineListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineListView.swift; sourceTree = "<group>"; };
+		39538B544E485110F370A3BA /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
+		4155B5A2E6A851E75C0DAED3 /* VNCSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCSession.swift; sourceTree = "<group>"; };
 		439A428ECFCE03484BE72947 /* ServerListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerListView.swift; sourceTree = "<group>"; };
 		47E3F12F78F1FD31054C36FE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4A575885B20FCA3962CDEEDA /* ServerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSession.swift; sourceTree = "<group>"; };
@@ -47,6 +52,7 @@
 			files = (
 				0764D77AD965122C8E9AC114 /* CakerMobileKit in Frameworks */,
 				27AE97F6E3160DF127386AE8 /* SwiftTerm in Frameworks */,
+				A9A59C88A567C0D2B3933DEE /* RoyalVNCKitStatic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -59,6 +65,7 @@
 				8317040F76022FC4D6117F88 /* AppModel.swift */,
 				FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */,
 				4A575885B20FCA3962CDEEDA /* ServerSession.swift */,
+				4155B5A2E6A851E75C0DAED3 /* VNCSession.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -97,6 +104,7 @@
 		DA8E1FBE9F33DC4DDF6590F9 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				39538B544E485110F370A3BA /* ConsoleView.swift */,
 				7BD04ECA281750BE921FE3D0 /* NetworksView.swift */,
 				C528B4CF98A538D666868FC2 /* RootView.swift */,
 				5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */,
@@ -135,6 +143,7 @@
 			packageProductDependencies = (
 				D2360CB9D2E1683D3C7D4241 /* CakerMobileKit */,
 				18F108BB51C9798357053E7F /* SwiftTerm */,
+				63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */,
 			);
 			productName = CakerMobile;
 			productReference = 9BCD3427F6678AA203076E0E /* CakerMobile.app */;
@@ -166,6 +175,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				7DD031296596B793D4B2CDD8 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				00C2031495633740E3BFECFC /* XCRemoteSwiftPackageReference "royalvnc" */,
 				3DD3817D900AB2FD4BB52249 /* XCLocalSwiftPackageReference "CakerMobileKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -197,12 +207,14 @@
 				C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */,
 				B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */,
 				D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */,
+				6EE674F35320C9E94EBBC513 /* ConsoleView.swift in Sources */,
 				F0B499809D6C3DC596A83DC6 /* NetworksView.swift in Sources */,
 				CBC58973812A928004B2DD32 /* RootView.swift in Sources */,
 				B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */,
 				DC7FEC079EF3087F42C56CB9 /* ServerListView.swift in Sources */,
 				DBDCEF55B7B18113E1CC64E8 /* ServerSession.swift in Sources */,
 				B4C4174290B695170946A058 /* ShellView.swift in Sources */,
+				56B7472927A3A0BEEB70CDD5 /* VNCSession.swift in Sources */,
 				3D036A0EA4D9A1A1367D5A2C /* VirtualMachineDetailView.swift in Sources */,
 				3EF817736591627BAB2D030F /* VirtualMachineListView.swift in Sources */,
 			);
@@ -409,6 +421,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		00C2031495633740E3BFECFC /* XCRemoteSwiftPackageReference "royalvnc" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Fred78290/royalvnc.git";
+			requirement = {
+				kind = revision;
+				revision = 5d662e1ea755e0ef60f78297ef4a6b4e2745a239;
+			};
+		};
 		7DD031296596B793D4B2CDD8 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/Fred78290/SwiftTerm.git";
@@ -424,6 +444,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7DD031296596B793D4B2CDD8 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
+		};
+		63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 00C2031495633740E3BFECFC /* XCRemoteSwiftPackageReference "royalvnc" */;
+			productName = RoyalVNCKitStatic;
 		};
 		D2360CB9D2E1683D3C7D4241 /* CakerMobileKit */ = {
 			isa = XCSwiftPackageProductDependency;
