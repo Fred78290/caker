@@ -35,6 +35,11 @@ After adding or removing files under `CakerMobile/`, or changing `project.yml`, 
 cd iOS && xcodegen generate
 ```
 
+`xcodegen generate` runs `scripts/remove-local-package-folder.py` afterwards (`postGenCommand` in `project.yml`). XcodeGen adds the
+local `CakerMobileKit` package twice, as a package and as a folder in a "Packages" group; the Xcode app then refuses the package
+("already opened from another project or workspace") and the build fails with "Missing package product 'CakerMobileKit'"
+(`xcodebuild` doesn't mind). If you see that error, regenerate, then close and reopen the project in Xcode.
+
 ## Tests
 
 ```bash

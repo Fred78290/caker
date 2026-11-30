@@ -11,6 +11,9 @@ options:
   indentWidth: 4
   tabWidth: 4
   usesTabs: true
+  # XcodeGen also adds each local package as a folder, which the Xcode app then refuses to load as a package
+  # ("Missing package product 'CakerMobileKit'"): drop that folder reference after generating.
+  postGenCommand: python3 scripts/remove-local-package-folder.py CakerMobile.xcodeproj/project.pbxproj
 
 settings:
   base:

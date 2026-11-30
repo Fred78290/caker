@@ -37,7 +37,6 @@
 		9BCD3427F6678AA203076E0E /* CakerMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CakerMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineDetailView.swift; sourceTree = "<group>"; };
 		C528B4CF98A538D666868FC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		CCD8BF72F271F420FC25E4FD /* CakerMobileKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CakerMobileKit; path = CakerMobileKit; sourceTree = SOURCE_ROOT; };
 		FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourBrowser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -54,14 +53,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		048A806AF862DCA2C2695D1C /* Packages */ = {
-			isa = PBXGroup;
-			children = (
-				CCD8BF72F271F420FC25E4FD /* CakerMobileKit */,
-			);
-			name = Packages;
-			sourceTree = "<group>";
-		};
 		9680768D42BD78F9647AFD60 /* Model */ = {
 			isa = PBXGroup;
 			children = (
@@ -88,7 +79,6 @@
 			isa = PBXGroup;
 			children = (
 				A288E0AB891F41BBB5668F58 /* CakerMobile */,
-				048A806AF862DCA2C2695D1C /* Packages */,
 				BB5F66D461D5C1325A7B79C9 /* Products */,
 			);
 			indentWidth = 4;

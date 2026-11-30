@@ -18,6 +18,8 @@ Caker/Caker.xcodeproj/project.xcworkspace/
 Caker/Caker.xcodeproj/xcuserdata
 Caker/CakerAppStore.xcodeproj/project.xcworkspace/
 Caker/CakerAppStore.xcodeproj/xcuserdata
+iOS/CakerMobile.xcodeproj/xcuserdata
+iOS/CakerMobile.xcodeproj/project.xcworkspace/xcuserdata
 .ci/pkg/Caker.app/
 actions-runner/
 .bin/
