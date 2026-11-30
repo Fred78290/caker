@@ -1,0 +1,103 @@
+import Foundation
+import GRPC
+import XCTest
+
+@testable import CakerMobileKit
+
+/// Runs against a real caked service, only when `CAKER_MOBILE_TEST_SERVER` holds its address, e.g.
+///
+///     CAKE_HOME=$(mktemp -d) caked service listen --address tcp://127.0.0.1:6101 --pass-phrase test123 --disable-tls &
+///     CAKER_MOBILE_TEST_SERVER=tcp://:test123@127.0.0.1:6101 swift test --filter LiveServiceTests
+///
+/// For TLS, `CAKER_MOBILE_TEST_CA`, `CAKER_MOBILE_TEST_CLIENT_CERT` and `CAKER_MOBILE_TEST_CLIENT_KEY` may name PEM files
+/// (`~/.cake/certs/ca.pem`, `client.pem`, `client.key`); `tcps://` without a password is mutual TLS and needs the last two.
+final class LiveServiceTests: XCTestCase {
+	private func server() throws -> (ServerProfile, String?) {
+		guard let address = ProcessInfo.processInfo.environment["CAKER_MOBILE_TEST_SERVER"], let parsed = ServerProfile.parse(address) else {
+			throw XCTSkip("CAKER_MOBILE_TEST_SERVER is not set")
+		}
+
+		return parsed
+	}
+
+	private func secrets(password: String?) throws -> ServerSecrets {
+		func pem(_ variable: String) throws -> String? {
+			guard let path = ProcessInfo.processInfo.environment[variable] else {
+				return nil
+			}
+
+			return try String(contentsOfFile: (path as NSString).expandingTildeInPath, encoding: .utf8)
+		}
+
+		return ServerSecrets(
+			password: password,
+			caCertificatePEM: try pem("CAKER_MOBILE_TEST_CA"),
+			clientCertificatePEM: try pem("CAKER_MOBILE_TEST_CLIENT_CERT"),
+			clientKeyPEM: try pem("CAKER_MOBILE_TEST_CLIENT_KEY")
+		)
+	}
+
+	func testListsVirtualMachines() async throws {
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+
+		_ = try await connection.listVirtualMachines()
+		_ = try await connection.networks()
+		_ = try await connection.tasks()
+
+		await connection.close()
+	}
+
+	func testWrongPasswordIsRefused() async throws {
+		let (profile, password) = try server()
+
+		guard password != nil else {
+			throw XCTSkip("the test service has no password")
+		}
+
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: "definitely-not-it"))
+
+		do {
+			_ = try await connection.listVirtualMachines()
+			XCTFail("a wrong password must be refused")
+		} catch {
+			XCTAssertEqual(ErrorText.describe(error), "The password was refused")
+		}
+
+		await connection.close()
+	}
+
+	/// With `CAKER_MOBILE_TEST_EXPECT_TLS_FAILURE=1` (wrong CA or client certificate), the call fails and says why.
+	func testTLSFailureIsExplained() async throws {
+		guard ProcessInfo.processInfo.environment["CAKER_MOBILE_TEST_EXPECT_TLS_FAILURE"] == "1" else {
+			throw XCTSkip("CAKER_MOBILE_TEST_EXPECT_TLS_FAILURE is not set")
+		}
+
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password), connectionTimeout: 2)
+
+		do {
+			_ = try await connection.listVirtualMachines()
+			XCTFail("the call should fail")
+		} catch {
+			XCTAssertTrue(connection.describe(error).hasPrefix("The TLS handshake failed"), connection.describe(error))
+		}
+
+		await connection.close()
+	}
+
+	func testEventStreamOpensAndCancels() async throws {
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+
+		let reader = Task {
+			for try await _ in connection.events() {}
+		}
+
+		try await Task.sleep(for: .seconds(1))
+		reader.cancel()
+		_ = await reader.result
+
+		await connection.close()
+	}
+}

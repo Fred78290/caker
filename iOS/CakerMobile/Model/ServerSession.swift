@@ -1,0 +1,342 @@
+//
+//  ServerSession.swift
+//  CakerMobile
+//
+//  The connection to one caked service and what it reports.
+//
+import CakerMobileKit
+import Foundation
+import Observation
+import UIKit
+
+enum VirtualMachineAction: String, CaseIterable, Identifiable {
+	case start
+	case stop
+	case forceStop
+	case suspend
+	case restart
+	case delete
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+		case .start:
+			return String(localized: "Start")
+		case .stop:
+			return String(localized: "Stop")
+		case .forceStop:
+			return String(localized: "Force stop")
+		case .suspend:
+			return String(localized: "Suspend")
+		case .restart:
+			return String(localized: "Restart")
+		case .delete:
+			return String(localized: "Delete")
+		}
+	}
+
+	var systemImage: String {
+		switch self {
+		case .start:
+			return "play.fill"
+		case .stop:
+			return "stop.fill"
+		case .forceStop:
+			return "bolt.fill"
+		case .suspend:
+			return "pause.fill"
+		case .restart:
+			return "arrow.clockwise"
+		case .delete:
+			return "trash"
+		}
+	}
+
+	var isDestructive: Bool {
+		self == .delete || self == .forceStop
+	}
+
+	func isAvailable(for state: VirtualMachineState) -> Bool {
+		switch self {
+		case .start:
+			return state.canStart
+		case .stop, .forceStop:
+			return state.canStop
+		case .suspend:
+			return state.canSuspend
+		case .restart:
+			return state == .running
+		case .delete:
+			return true
+		}
+	}
+}
+
+@MainActor
+@Observable
+final class ServerSession {
+	enum ConnectionState: Equatable {
+		case disconnected
+		case connecting
+		case connected
+		case failed(String)
+	}
+
+	let profile: ServerProfile
+	private let secrets: ServerSecrets
+	private var connection: CakedConnection?
+	private var eventsTask: Task<Void, Never>?
+	private var paused = false
+
+	private(set) var state: ConnectionState = .disconnected
+	private(set) var virtualMachines: [VirtualMachineSummary] = []
+	private(set) var screenshots: [String: UIImage] = [:]
+	private(set) var usage: [String: VirtualMachineUsage] = [:]
+	/// VMs with an action in progress.
+	private(set) var busy: Set<String> = []
+	/// Whether the live stream is up (screenshots and states are current).
+	private(set) var isLive = false
+	private(set) var hasLoaded = false
+	var lastError: String?
+
+	init(profile: ServerProfile, secrets: ServerSecrets) {
+		self.profile = profile
+		self.secrets = secrets
+	}
+
+	func virtualMachine(named name: String) -> VirtualMachineSummary? {
+		virtualMachines.first { $0.name == name }
+	}
+
+	// MARK: - Connection
+
+	func connect() {
+		disconnect()
+
+		do {
+			connection = try CakedConnection(profile: profile, secrets: secrets)
+		} catch {
+			state = .failed(error.localizedDescription)
+			return
+		}
+
+		state = .connecting
+		paused = false
+
+		Task {
+			await refresh()
+		}
+
+		startEvents()
+	}
+
+	func disconnect() {
+		eventsTask?.cancel()
+		eventsTask = nil
+		isLive = false
+
+		if let connection {
+			Task {
+				await connection.close()
+			}
+		}
+
+		connection = nil
+		state = .disconnected
+	}
+
+	func pause() {
+		paused = true
+		eventsTask?.cancel()
+		eventsTask = nil
+		isLive = false
+	}
+
+	func resume() {
+		guard paused else {
+			return
+		}
+
+		paused = false
+
+		if connection == nil {
+			connect()
+		} else {
+			Task {
+				await refresh()
+			}
+
+			startEvents()
+		}
+	}
+
+	/// Follows the service's live stream, reconnecting after a failure (every 5 seconds) until cancelled.
+	private func startEvents() {
+		eventsTask?.cancel()
+
+		guard let connection else {
+			return
+		}
+
+		eventsTask = Task { [weak self] in
+			while Task.isCancelled == false {
+				do {
+					self?.isLive = true
+
+					for try await event in connection.events() {
+						self?.apply(event)
+					}
+				} catch is CancellationError {
+					break
+				} catch {
+					// Dropped: tried again below.
+				}
+
+				self?.isLive = false
+
+				if Task.isCancelled {
+					break
+				}
+
+				try? await Task.sleep(for: .seconds(5))
+
+				if Task.isCancelled {
+					break
+				}
+
+				await self?.refresh()
+			}
+		}
+	}
+
+	private func apply(_ event: VirtualMachineEvent) {
+		switch event {
+		case .state(let name, let newState):
+			if let index = virtualMachines.firstIndex(where: { $0.name == name }) {
+				virtualMachines[index].state = newState
+
+				if newState.isRunning == false {
+					usage[name] = nil
+				}
+			} else {
+				Task { await refresh() }
+			}
+
+		case .created:
+			Task { await refresh() }
+
+		case .deleted(let name):
+			virtualMachines.removeAll { $0.name == name }
+			screenshots[name] = nil
+			usage[name] = nil
+
+		case .screenshot(let name, let data):
+			if let image = UIImage(data: data) {
+				screenshots[name] = image
+			}
+
+		case .usage(let name, let value):
+			usage[name] = value
+
+		case .failure(let name, let reason):
+			lastError = "\(name): \(reason)"
+
+		case .other:
+			break
+		}
+	}
+
+	// MARK: - Calls
+
+	func refresh() async {
+		guard let connection else {
+			return
+		}
+
+		do {
+			let list = try await connection.listVirtualMachines()
+
+			virtualMachines = list
+			state = .connected
+			hasLoaded = true
+
+			let names = Set(list.map(\.name))
+
+			screenshots = screenshots.filter { names.contains($0.key) }
+			usage = usage.filter { names.contains($0.key) }
+		} catch {
+			state = .failed(connection.describe(error))
+		}
+	}
+
+	func details(of name: String) async throws -> VirtualMachineDetails {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		return try await connection.details(name: name)
+	}
+
+	func networks() async throws -> [NetworkSummary] {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		return try await connection.networks()
+	}
+
+	func tasks() async throws -> [TaskSummary] {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		return try await connection.tasks()
+	}
+
+	func cancelTask(_ id: String) async throws {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		try await connection.cancelTask(id: id)
+	}
+
+	func openShell(name: String, rows: Int, cols: Int) -> ShellSession? {
+		connection?.openShell(name: name, rows: rows, cols: cols)
+	}
+
+	func perform(_ action: VirtualMachineAction, on name: String) async {
+		guard let connection, busy.contains(name) == false else {
+			return
+		}
+
+		busy.insert(name)
+
+		defer {
+			busy.remove(name)
+		}
+
+		do {
+			switch action {
+			case .start:
+				try await connection.start(name: name)
+			case .stop:
+				try await connection.stop(name: name)
+			case .forceStop:
+				try await connection.stop(name: name, force: true)
+			case .suspend:
+				try await connection.suspend(name: name)
+			case .restart:
+				try await connection.restart(name: name)
+			case .delete:
+				try await connection.delete(name: name)
+			}
+		} catch {
+			lastError = "\(action.title) \(name): \(connection.describe(error))"
+		}
+
+		// The live stream reports most changes; a list refresh catches the rest (and works without it).
+		await refresh()
+	}
+}

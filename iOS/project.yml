@@ -1,0 +1,84 @@
+# XcodeGen spec of the iPhone/iPad client. After changing it (or adding/removing files under CakerMobile/), run:
+#   cd iOS && xcodegen generate
+# and commit the regenerated CakerMobile.xcodeproj.
+name: CakerMobile
+
+options:
+  bundleIdPrefix: com.aldunelabs.caker
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  indentWidth: 4
+  tabWidth: 4
+  usesTabs: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: LE7988HTRN
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  CakerMobileKit:
+    path: CakerMobileKit
+  SwiftTerm:
+    # Same fork and revision as the root Package.swift.
+    url: https://github.com/Fred78290/SwiftTerm.git
+    revision: f153512964bc92b278d1d422d6f317cdeee8a3e3
+
+targets:
+  CakerMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: CakerMobile
+    dependencies:
+      - package: CakerMobileKit
+        product: CakerMobileKit
+      - package: SwiftTerm
+        product: SwiftTerm
+    info:
+      path: CakerMobile/Info.plist
+      properties:
+        CFBundleDisplayName: Caker
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Caker connects to the caked services on your network and finds them with Bonjour.
+        NSBonjourServices:
+          - _caked._tcp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aldunelabs.caker.mobile
+        PRODUCT_NAME: Caker
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: true
+        SUPPORTS_MACCATALYST: false
+
+schemes:
+  CakerMobile:
+    build:
+      targets:
+        CakerMobile: all
+    run:
+      config: Debug
+    archive:
+      config: Release
