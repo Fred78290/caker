@@ -2247,11 +2247,26 @@ extension VirtualMachine {
 		}
 		let gdc = try GrandCentralUpdater(vm: self, runMode: runMode)
 
-		try await gdc.start(frequency: frequency) {
-			self.gcd = nil
-		}
-
+		// Registered before it starts: an updater whose call ends at once calls onclose, which can run before
+		// start returns. Assigning it afterwards kept a dead updater, and every later start was then a no-op.
 		self.gcd = gdc
+
+		do {
+			try await gdc.start(frequency: frequency) { [weak self, weak gdc] in
+				// Only forget this updater: a newer one may already have replaced it.
+				guard let self, let gdc, self.gcd === gdc else {
+					return
+				}
+
+				self.gcd = nil
+			}
+		} catch {
+			if self.gcd === gdc {
+				self.gcd = nil
+			}
+
+			throw error
+		}
 	}
 
 	public func stopGrandCentralUpdate() {
