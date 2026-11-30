@@ -126,12 +126,6 @@ struct VirtualMachineListView: View {
 				}
 			}
 		}
-		.alert(
-			"Error",
-			isPresented: Binding(get: { session.lastError != nil }, set: { if $0 == false { session.lastError = nil } }),
-			actions: { Button("OK", role: .cancel) {} },
-			message: { Text(session.lastError ?? "") }
-		)
 	}
 
 	@ViewBuilder

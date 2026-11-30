@@ -72,5 +72,12 @@ struct ServerHomeView: View {
 			.padding(.vertical, 8)
 			.background(.bar)
 		}
+		// Every section reports a failed action through `session.lastError`, so the alert sits above them all.
+		.alert(
+			"Error",
+			isPresented: Binding(get: { session.lastError != nil }, set: { if $0 == false { session.lastError = nil } }),
+			actions: { Button("OK", role: .cancel) {} },
+			message: { Text(session.lastError ?? "") }
+		)
 	}
 }
