@@ -43,6 +43,10 @@ final class GrandCentralDispatch {
 	/// Start and stop requests to the VMs' updaters run here, one at a time and in order: on separate event loops,
 	/// the stop sent when the last listener left could reach a VM after the start sent for the next listener.
 	let updaterControlQueue = DispatchQueue(label: "com.caker.GrandCentralDispatch.updaters")
+	/// Whether the VMs' updaters should run, set under the listeners lock with each first-listener/last-listener
+	/// transition. Those transitions submit their requests after releasing the lock, so two of them can be queued
+	/// in the reverse order: a queued request that no longer matches this state is skipped.
+	let updatersWanted = Mutex(false)
 	var haveListeners: Bool {
 		self.listeners.withLock { dict in
 			dict.isEmpty == false
@@ -73,6 +77,7 @@ final class GrandCentralDispatch {
 
 			if empty {
 				startUpdates = true
+				self.updatersWanted.withLock { $0 = true }
 			}
 
 			return id
@@ -89,7 +94,7 @@ final class GrandCentralDispatch {
 				}
 
 				runningVirtualMachines.forEach {
-					self.startGrandCentralUpdate(location: $0)
+					self.startGrandCentralUpdate(location: $0, onlyIfWanted: true)
 				}
 			} catch {
 				self.logger.error("Unable to list virtual machines before adding listener: \(error)")
@@ -114,12 +119,13 @@ final class GrandCentralDispatch {
 			if self.shutdown.withLock({ !$0 }) && dict.isEmpty {
 				self.logger.info("No more listeners, stop all Grand Central Updates")
 				shouldStop = true
+				self.updatersWanted.withLock { $0 = false }
 			}
 
 			return value
 		}
 
-		let stopFuture = shouldStop ? self.stopGrandCentralUpdate() : nil
+		let stopFuture = shouldStop ? self.stopGrandCentralUpdate(onlyIfUnwanted: true) : nil
 
 		if let stopFuture {
 			stopFuture.whenComplete { result in
@@ -195,10 +201,15 @@ final class GrandCentralDispatch {
 		}
 	}
 
-	func stopGrandCentralUpdate(location: VMLocation) -> EventLoopFuture<(success: Bool, reason: String)> {
+	/// `onlyIfUnwanted`: skip it when a listener was added since the request was made.
+	func stopGrandCentralUpdate(location: VMLocation, onlyIfUnwanted: Bool = false) -> EventLoopFuture<(success: Bool, reason: String)> {
 		self.logger.info("Stop Grand Central Update for \(location.name)")
 
 		let future = self.submitToUpdaters {
+			if onlyIfUnwanted && self.updatersWanted.withLock({ $0 }) {
+				return (success: true, reason: "skipped, a listener was added since")
+			}
+
 			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
 				return (success: false, reason: String(format: String(localized: "No client for %@"), location.name))
 			}
@@ -222,14 +233,14 @@ final class GrandCentralDispatch {
 		return future
 	}
 
-	func stopGrandCentralUpdate() -> EventLoopFuture<Void>? {
+	func stopGrandCentralUpdate(onlyIfUnwanted: Bool = false) -> EventLoopFuture<Void>? {
 		guard let vms = try? self.storage.list() else {
 			return nil
 		}
 
 		let futures = vms.values.compactMap {
 			if case .running = $0.status {
-				return self.stopGrandCentralUpdate(location: $0)
+				return self.stopGrandCentralUpdate(location: $0, onlyIfUnwanted: onlyIfUnwanted)
 			}
 
 			return nil
@@ -252,10 +263,15 @@ final class GrandCentralDispatch {
 		return promise.futureResult
 	}
 
-	func startGrandCentralUpdate(location: VMLocation) {
+	/// `onlyIfWanted`: skip it when the last listener left since the request was made.
+	func startGrandCentralUpdate(location: VMLocation, onlyIfWanted: Bool = false) {
 		self.logger.info("Start Grand Central Update for \(location.name)")
 
 		let future = self.submitToUpdaters {
+			if onlyIfWanted && self.updatersWanted.withLock({ $0 }) == false {
+				return (success: true, reason: "skipped, the last listener left since")
+			}
+
 			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
 				return (success: false, reason: String(format: String(localized: "No client for %@"), location.name))
 			}

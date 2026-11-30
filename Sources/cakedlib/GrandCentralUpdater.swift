@@ -28,6 +28,10 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 	private let logger = Logger("GrandCentralUpdater")
 	private var lastStatus: VMLocation.Status? = nil
 	private var lastScreenshotData: Data?
+	/// Guards `stopRequested`, `stream` and `taskQueue`: a stop can arrive while `start` awaits the status stream.
+	private let stateLock = NSLock()
+	/// Set by `stop`, even before the updater is active, so a `start` still awaiting doesn't activate it afterwards.
+	private var stopRequested = false
 
 	public init(vm: VirtualMachine, runMode: Utils.RunMode) throws {
 		self.vm = vm
@@ -37,7 +41,11 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 	}
 
 	public func start(frequency: Int32, onclose: @escaping () -> Void) async throws {
-		guard self.taskQueue == nil else {
+		let alreadyStarted = self.stateLock.withLock {
+			self.taskQueue != nil || self.stopRequested
+		}
+
+		guard alreadyStarted == false else {
 			onclose()
 			return
 		}
@@ -50,7 +58,6 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 		let vmName = self.name
 		let grpcStream = client.grandCentralUpdate(callOptions: .init(timeLimit: .none))
 		let asyncStream = AsyncThrowingStream.makeStream(of: CurrentStatusHandler.CurrentStatusReply.self)
-		var sendEnd = true
 
 		grpcStream.status.whenComplete { result in
 			switch result {
@@ -75,9 +82,41 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 			cancellable = try await CurrentStatusHandler.currentStatus(location: self.vm.location, frequency: frequency, statusStream: asyncStream.continuation, runMode: self.runMode)
 		}
 
-		self.vm.delegate = self
-		self.stream = asyncStream
-		self.taskQueue = TaskQueue.dispatch {
+		// A stop that came while awaiting the status stream: don't activate an updater nobody can reach any more.
+		let stopped = self.stateLock.withLock {
+			guard self.stopRequested == false else {
+				return true
+			}
+
+			self.vm.delegate = self
+			self.stream = asyncStream
+			self.taskQueue = self.makeTaskQueue(asyncStream: asyncStream, grpcStream: grpcStream, cancellable: cancellable, onclose: onclose)
+
+			return false
+		}
+
+		if stopped {
+			self.logger.info("Grand Central Updater stopped while starting for VM: \(vmName)")
+			cancellable?.cancel()
+			asyncStream.continuation.finish()
+			grpcStream.cancel(promise: nil)
+			onclose()
+			return
+		}
+	}
+
+	private func makeTaskQueue(
+		asyncStream: AsyncThrowingStreamCurrentStatusReply,
+		grpcStream: ClientStreamingCall<Caked_CurrentStatus, Caked_Empty>,
+		cancellable: Cancellable?,
+		onclose: @escaping () -> Void
+	) -> TaskQueue {
+		let vm = self.vm
+		let logger = self.logger
+		let vmName = self.name
+		var sendEnd = true
+
+		return TaskQueue.dispatch {
 			defer {
 				if sendEnd {
 					if vm.mode == .provisioning {
@@ -98,8 +137,10 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 				onclose()
 				cancellable?.cancel()
 
-				self.taskQueue = nil
-				self.stream = nil
+				self.stateLock.withLock {
+					self.taskQueue = nil
+					self.stream = nil
+				}
 				self.logger.info("Grand Central Updater stopped for VM: \(vmName)")
 			}
 
@@ -158,7 +199,18 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 	}
 
 	public func stop() {
+		let (stream, taskQueue) = self.stateLock.withLock {
+			let current = (self.stream, self.taskQueue)
+
+			self.stopRequested = true
+			self.stream = nil
+			self.taskQueue = nil
+
+			return current
+		}
+
 		guard let stream, let taskQueue else {
+			// Still starting: `start` sees `stopRequested` and doesn't activate the updater.
 			return
 		}
 
@@ -167,8 +219,6 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 		stream.continuation.finish(throwing: CancellationError())
 		taskQueue.close()
 
-		self.taskQueue = nil
-		self.stream = nil
 		self.vm.delegate = nil
 	}
 
