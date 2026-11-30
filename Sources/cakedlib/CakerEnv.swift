@@ -22,6 +22,9 @@ public struct CakerEnvVM: Codable {
 	public var disk: UInt64?
 	public var user: String?
 	public var password: String?
+	/// Turns SSH password logins on (`--clear-password`). An ISO or IPSW image needs it, with `password`: provisioning
+	/// logs in over SSH with that account.
+	public var sshPassword: Bool?
 	public var ports: [String]?
 	public var sockets: [String]?
 	public var mounts: [String]?
@@ -34,6 +37,7 @@ public struct CakerEnvVM: Codable {
 
 	enum CodingKeys: String, CodingKey {
 		case image, cpus, memory, disk, user, password, ports, sockets, mounts, networks
+		case sshPassword = "ssh-password"
 		case cloudInit = "cloud-init"
 		case autostart, nested
 		case dependsOn = "depends-on"
@@ -78,6 +82,7 @@ public struct CakerEnvVM: Codable {
 			diskFormat: SupportedDiskFormat.defaultSupportedFormat,
 			user: user ?? "admin",
 			password: password ?? "admin",
+			clearPassword: sshPassword ?? false,
 			autostart: autostart ?? false,
 			nested: nested ?? false,
 			image: image ?? defaultUbuntuImage,
@@ -125,6 +130,9 @@ public struct CakerEnv: Codable {
 	public var disk: UInt64?
 	public var user: String?
 	public var password: String?
+	/// Turns SSH password logins on (`--clear-password`). An ISO or IPSW image needs it, with `password`: provisioning
+	/// logs in over SSH with that account.
+	public var sshPassword: Bool?
 	public var ports: [String]?
 	public var sockets: [String]?
 	public var mounts: [String]?
@@ -138,6 +146,7 @@ public struct CakerEnv: Codable {
 
 	enum CodingKeys: String, CodingKey {
 		case name, image, cpus, memory, disk, user, password, ports, sockets, mounts, networks
+		case sshPassword = "ssh-password"
 		case cloudInit = "cloud-init"
 		case autostart, nested, vms
 	}
@@ -248,6 +257,7 @@ public struct CakerEnv: Codable {
 		vm.disk = disk
 		vm.user = user
 		vm.password = password
+		vm.sshPassword = sshPassword
 		vm.ports = ports
 		vm.sockets = sockets
 		vm.mounts = mounts

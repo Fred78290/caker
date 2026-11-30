@@ -860,6 +860,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey, passphrase: String.empty)
 				}
 				try self.restartURL.writePID()
+
+				// The guest can also stop answering after the login
+				ssh.sessionTimeout = Self.sshAuthenticationTimeout * 1000
 				try ssh.execute("sudo reboot")
 
 				waitForRebootedSSH(host: reply.ip)
@@ -947,6 +950,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 				try authenticate(ssh, timeout: Self.sshAuthenticationTimeout) {
 					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey, passphrase: String.empty)
 				}
+
+				// The guest can also stop answering after the login
+				ssh.sessionTimeout = Self.sshAuthenticationTimeout * 1000
 				try ssh.execute("sudo shutdown now")
 			} else {
 				try killVMRun()

@@ -76,4 +76,36 @@ final class BuildOptionsTests: XCTestCase {
 		XCTAssertNil(options.imageSource)
 		XCTAssertEqual(options.diskFormat, .raw)
 	}
+
+	func testHTTPISOStaysHTTP() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "http://mirror.example/installer.iso"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertEqual(options.imageSource, .iso)
+		XCTAssertEqual(options.image, "http://mirror.example/installer.iso")
+	}
+
+	func testHTTPSISOStaysHTTPS() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "https://mirror.example/installer.iso"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertEqual(options.imageSource, .iso)
+		XCTAssertEqual(options.image, "https://mirror.example/installer.iso")
+	}
+
+	func testUppercaseFileURLISOResolvesToISOSource() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "file:///tmp/installer.ISO"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertEqual(options.imageSource, .iso)
+	}
+
+	func testUppercaseFileURLISORequiresPassword() throws {
+		var options = try BuildOptions.parse(["vm", "file:///tmp/installer.ISO"])
+
+		XCTAssertThrowsError(try options.validateImageSource(remote: false))
+	}
 }

@@ -587,13 +587,14 @@ public struct BuildOptions: ParsableArguments {
 		}
 
 		if let s = imageURL.scheme {
+			let pathExtension = imageURL.pathExtension.lowercased()
+
 			scheme = s
 
-			if s == "https" && imageURL.pathExtension == "iso" {
-				scheme = "isos"
-			} else if imageURL.pathExtension == "iso" {
-				scheme = "isos"
-			} else if imageURL.pathExtension == "ipsw" {
+			if pathExtension == "iso" {
+				// Only https keeps https: an http mirror stays http, a file:// URL stays a local path
+				scheme = s == "https" ? "isos" : "iso"
+			} else if pathExtension == "ipsw" {
 				scheme = "ipsw"
 			}
 		} else {
