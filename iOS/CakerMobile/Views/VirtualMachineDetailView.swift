@@ -135,6 +135,18 @@ struct VirtualMachineDetailView: View {
 		.task(id: vm.state) {
 			await loadDetails(vm)
 		}
+		// The last screen of a running VM, refreshed every 10 seconds while this page shows (not while the console,
+		// which has the live one, is open).
+		.task(id: "\(vm.state.isRunning)-\(showConsole)") {
+			guard vm.state.isRunning, showConsole == false else {
+				return
+			}
+
+			while Task.isCancelled == false {
+				await session.refreshScreenshot(of: vm.name)
+				try? await Task.sleep(for: .seconds(10))
+			}
+		}
 		.confirmationDialog(
 			confirm.map { "\($0.title) \(vm.name)?" } ?? "",
 			isPresented: Binding(get: { confirm != nil }, set: { if $0 == false { confirm = nil } }),

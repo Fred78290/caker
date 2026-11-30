@@ -316,6 +316,17 @@ final class ServerSession {
 		}
 	}
 
+	/// Takes a picture of the VM's screen over VNC and keeps it as its screenshot. caked's live stream only sends a
+	/// screenshot when the screen changes (and nothing when the app connects), so without this a running VM whose
+	/// screen is still has no picture.
+	func refreshScreenshot(of name: String) async {
+		guard connection != nil, let image = await VNCSession.snapshot(of: name, with: self) else {
+			return
+		}
+
+		screenshots[name] = UIImage(cgImage: image)
+	}
+
 	func vncRelay(for name: String) -> VNCRelay? {
 		connection?.vncRelay(name: name)
 	}

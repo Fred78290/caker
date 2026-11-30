@@ -92,6 +92,55 @@ final class VNCSession {
 		}
 	}
 
+	/// One picture of the VM's screen over VNC: connects, keeps the last frame received `settle` after the first one
+	/// (the first frame can still be partly drawn), disconnects. Nil when the VM has no VNC server or nothing arrives in
+	/// `timeout`.
+	static func snapshot(of name: String, with session: ServerSession, settle: Duration = .milliseconds(800), timeout: Duration = .seconds(8)) async -> CGImage? {
+		final class Frames {
+			var latest: CGImage?
+			var firstAt: ContinuousClock.Instant?
+		}
+
+		let clock = ContinuousClock()
+		let frames = Frames()
+		let vnc = VNCSession(name: name)
+
+		vnc.onFrame = { image in
+			frames.latest = image
+
+			if frames.firstAt == nil {
+				frames.firstAt = clock.now
+			}
+		}
+
+		defer {
+			vnc.stop()
+		}
+
+		await vnc.start(with: session)
+
+		let deadline = clock.now + timeout
+
+		while clock.now < deadline, Task.isCancelled == false {
+			switch vnc.state {
+			case .failed:
+				return nil
+			case .closed:
+				return frames.latest
+			default:
+				break
+			}
+
+			if let first = frames.firstAt, clock.now - first >= settle {
+				return frames.latest
+			}
+
+			try? await Task.sleep(for: .milliseconds(100))
+		}
+
+		return frames.latest
+	}
+
 	func stop() {
 		connection?.disconnect()
 		connection = nil
