@@ -36,4 +36,44 @@ final class BuildOptionsTests: XCTestCase {
 
 		XCTAssertEqual(options.imageId, "macos12")
 	}
+
+	// MARK: - Local installer images
+
+	func testBareLocalISOPathResolvesToISOSource() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "/tmp/installer.iso"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertEqual(options.imageSource, .iso)
+		XCTAssertEqual(options.image, "file:///tmp/installer.iso")
+	}
+
+	func testFileURLISOResolvesToISOSource() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "file:///tmp/installer.iso"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertEqual(options.imageSource, .iso)
+	}
+
+	func testBareLocalISOPathRequiresPassword() throws {
+		var options = try BuildOptions.parse(["vm", "/tmp/installer.iso"])
+
+		XCTAssertThrowsError(try options.validateImageSource(remote: false))
+	}
+
+	func testBareLocalDebianISORejectsAdminUser() throws {
+		var options = try BuildOptions.parse(["--password", "secret", "--clear-password", "vm", "/tmp/debian-13-arm64-netinst.iso"])
+
+		XCTAssertThrowsError(try options.validateImageSource(remote: false))
+	}
+
+	func testBareLocalDiskImageStaysRaw() throws {
+		var options = try BuildOptions.parse(["vm", "/tmp/disk.img"])
+
+		try options.validateImageSource(remote: false)
+
+		XCTAssertNil(options.imageSource)
+		XCTAssertEqual(options.diskFormat, .raw)
+	}
 }

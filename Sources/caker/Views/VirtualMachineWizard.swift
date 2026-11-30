@@ -768,7 +768,7 @@ struct VirtualMachineWizard: View {
 
 	func generalSettings() -> some View {
 		var showSizeView: Bool = true
-		
+
 		if self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly {
 			showSizeView = false
 		}
@@ -1023,7 +1023,7 @@ struct VirtualMachineWizard: View {
 
 				Toggle("SSH with password", isOn: $config.clearPassword).disabled(self.model.createVM)
 
-				if self.missingProvisioningPassword(config: self.config) {
+				if self.missingMandatoryPassword(config: self.config) {
 					Text("Automatic installation logs in over SSH with this password: set a password and turn on SSH with password.")
 						.font(.callout)
 						.foregroundStyle(Color.red)
@@ -1728,20 +1728,17 @@ struct VirtualMachineWizard: View {
 		}.formStyle(.grouped)
 	}
 
-	/// An ISO installed with autoinstall is provisioned over SSH with the account's password (`post_boot_command`, the agent
-	/// install), so it needs one, and password logins on. Windows is installed by `WindowsInstaller`, which doesn't log in
-	/// over SSH and falls back to a default password.
-	func missingProvisioningPassword(config: VirtualMachineConfig) -> Bool {
-		guard model.imageSource == .iso, config.autoinstall, SupportedPlatform(rawValue: self.config.imageName) != .windows else {
+	func missingMandatoryPassword(config: VirtualMachineConfig) -> Bool {
+		guard model.imageSource.supportProvisionning else {
 			return false
 		}
 
-		return config.configuredPassword?.isEmpty != false || config.clearPassword == false
+		return (config.configuredPassword ?? String.empty).isEmpty || config.clearPassword == false
 	}
 
 	func validateConfig(config: VirtualMachineConfig) {
 		var valid = model.mountPoints.first(where: { $0.validate() == false }) == nil
-		let platform = SupportedPlatform(rawValue: self.config.imageName)
+		let platform = SupportedPlatform(rawValue: config.imageName)
 
 		if valid {
 			if config.os == .linux {
@@ -1762,7 +1759,7 @@ struct VirtualMachineWizard: View {
 			valid = FileManager.default.fileExists(atPath: model.rootDisk)
 		}
 
-		if valid && self.missingProvisioningPassword(config: config) {
+		if valid && self.missingMandatoryPassword(config: config) {
 			valid = false
 		}
 
