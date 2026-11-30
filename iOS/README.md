@@ -90,5 +90,5 @@ three ways caked can be reached:
 | TLS + client certificate | TLS, no password | import `client.pem`, `client.key` and `ca.pem` from the service's `certs` folder |
 | No TLS | `--disable-tls` | password if the service has one; it travels in clear |
 
-Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
+To change a saved server, tap its ⓘ button (in Edit mode too), or swipe it, or long-press it. Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
 security mode already chosen (from its TXT record). Passwords and certificates are kept in the device keychain, never in iCloud.

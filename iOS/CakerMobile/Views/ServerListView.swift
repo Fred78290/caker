@@ -31,7 +31,9 @@ struct ServerListView: View {
 				}
 
 				ForEach(model.servers) { server in
-					ServerRow(server: server, isConnected: model.session?.profile.id == server.id ? model.session?.state : nil)
+					ServerRow(server: server, isConnected: model.session?.profile.id == server.id ? model.session?.state : nil) {
+						edit(server)
+					}
 						.tag(server.id)
 						.contextMenu {
 							Button("Edit", systemImage: "pencil") {
@@ -54,6 +56,10 @@ struct ServerListView: View {
 						}
 				}
 				.onMove { model.move(fromOffsets: $0, toOffset: $1) }
+				// The red delete control of Edit mode; asks first, like the other ways to remove a server.
+				.onDelete { offsets in
+					pendingRemoval = offsets.first.map { model.servers[$0] }
+				}
 			}
 
 			let nearby = browser.servers.filter { found in
@@ -142,19 +148,35 @@ struct ServerListView: View {
 private struct ServerRow: View {
 	let server: ServerProfile
 	let isConnected: ServerSession.ConnectionState?
+	let onEdit: () -> Void
 
 	var body: some View {
-		Label {
-			VStack(alignment: .leading, spacing: 2) {
-				Text(server.name.isEmpty ? server.host : server.name)
+		HStack {
+			Label {
+				VStack(alignment: .leading, spacing: 2) {
+					Text(server.name.isEmpty ? server.host : server.name)
 
-				Text(server.displayAddress)
-					.font(.caption)
-					.foregroundStyle(.secondary)
+					Text(server.displayAddress)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+			} icon: {
+				Image(systemName: server.security.usesTLS ? "lock.shield" : "server.rack")
+					.foregroundStyle(iconColor)
 			}
-		} icon: {
-			Image(systemName: server.security.usesTLS ? "lock.shield" : "server.rack")
-				.foregroundStyle(iconColor)
+
+			Spacer(minLength: 8)
+
+			// Always visible, in Edit mode too (where swipe actions and the row's own tap don't apply). Borderless, so a
+			// tap on it edits instead of selecting the row.
+			Button {
+				onEdit()
+			} label: {
+				Image(systemName: "info.circle")
+					.imageScale(.large)
+			}
+			.buttonStyle(.borderless)
+			.accessibilityLabel("Edit \(server.name.isEmpty ? server.host : server.name)")
 		}
 	}
 
