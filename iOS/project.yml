@@ -41,6 +41,10 @@ targets:
     platform: iOS
     sources:
       - path: CakerMobile
+      # The compose template library of the Mac app, bundled as a folder (ComposeLibraryView reads it).
+      - path: ../Sources/cakedlib/Resources/compose-library
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: CakerMobileKit
         product: CakerMobileKit

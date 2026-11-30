@@ -500,16 +500,20 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		func key(_ title: String, _ key: VNCKeyCode) -> UIBarButtonItem {
 			UIBarButtonItem(title: title, primaryAction: UIAction { [weak self] _ in
 				guard let self else { return }
-				self.vnc.press(key, modifiers: self.stickyModifiers)
-				self.clearStickyModifiers()
+				MainActor.assumeIsolated {
+					self.vnc.press(key, modifiers: self.stickyModifiers)
+					self.clearStickyModifiers()
+				}
 			})
 		}
 
 		func image(_ systemName: String, _ key: VNCKeyCode) -> UIBarButtonItem {
 			UIBarButtonItem(image: UIImage(systemName: systemName), primaryAction: UIAction { [weak self] _ in
 				guard let self else { return }
-				self.vnc.press(key, modifiers: self.stickyModifiers)
-				self.clearStickyModifiers()
+				MainActor.assumeIsolated {
+					self.vnc.press(key, modifiers: self.stickyModifiers)
+					self.clearStickyModifiers()
+				}
 			})
 		}
 

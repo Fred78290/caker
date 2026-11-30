@@ -2,7 +2,8 @@
 //  RootView.swift
 //  CakerMobile
 //
-//  Servers | virtual machines | details. Three columns on iPad, a navigation stack on iPhone.
+//  Servers | a server's VMs, compose projects, networks or image cache | details. Three columns on iPad, a navigation
+//  stack on iPhone.
 //
 import CakerMobileKit
 import SwiftUI
@@ -10,6 +11,8 @@ import SwiftUI
 struct RootView: View {
 	@Environment(AppModel.self) private var model
 	@State private var selectedVirtualMachine: String?
+	@State private var selectedCompose: String?
+	@State private var section: ServerSection = .virtualMachines
 	@State private var columnVisibility: NavigationSplitViewVisibility = .all
 
 	var body: some View {
@@ -19,7 +22,7 @@ struct RootView: View {
 			ServerListView()
 		} content: {
 			if let session = model.session {
-				VirtualMachineListView(session: session, selection: $selectedVirtualMachine)
+				ServerHomeView(session: session, section: $section, virtualMachine: $selectedVirtualMachine, compose: $selectedCompose)
 			} else {
 				ContentUnavailableView(
 					"No Server Selected",
@@ -28,15 +31,32 @@ struct RootView: View {
 				)
 			}
 		} detail: {
-			if let session = model.session, let name = selectedVirtualMachine {
-				VirtualMachineDetailView(session: session, name: name)
-					.id("\(session.profile.id)-\(name)")
+			if let session = model.session {
+				switch section {
+				case .virtualMachines:
+					if let name = selectedVirtualMachine {
+						VirtualMachineDetailView(session: session, name: name)
+							.id("\(session.profile.id)-\(name)")
+					} else {
+						ContentUnavailableView("No Virtual Machine Selected", systemImage: "desktopcomputer")
+					}
+				case .compose:
+					if let name = selectedCompose {
+						ComposeDetailView(session: session, name: name)
+							.id("\(session.profile.id)-compose-\(name)")
+					} else {
+						ContentUnavailableView("No Project Selected", systemImage: "square.stack.3d.up")
+					}
+				case .networks, .images:
+					ContentUnavailableView(section.title, systemImage: section.systemImage, description: Text("Swipe or long-press an item for its actions."))
+				}
 			} else {
 				ContentUnavailableView("No Virtual Machine Selected", systemImage: "desktopcomputer")
 			}
 		}
 		.onChange(of: model.selectedServerID) {
 			selectedVirtualMachine = nil
+			selectedCompose = nil
 		}
 		.alert(
 			"Error",

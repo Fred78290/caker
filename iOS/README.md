@@ -9,7 +9,16 @@ A SwiftUI client that connects to a remote `caked` service (`caked service liste
 - see what the VM's agent reports (system, addresses, uptime, disks) and its CPU/memory activity;
 - use the VM's screen live (VNC console), with touch, a trackpad/mouse and the keyboard;
 - open a shell in the VM (like `cakectl sh`);
-- look at the service's networks and running tasks, and cancel a task.
+- create a VM: an image from caked's catalog, a URL or the image cache, its resources and account, with live progress
+  (unattended install for ISO/IPSW installers);
+- compose projects: list, start, stop, delete, edit their `compose.yml`, or start one from the template library (the Mac's
+  `compose-library` folder, bundled with the app);
+- networks: list, create, start, stop, delete;
+- image cache: list, delete an image, create a VM from one;
+- running tasks: list and cancel.
+
+A server's VMs, compose projects, networks and image cache are the four sections at the top of its column, like the
+categories of Caker.app's home window.
 
 It is a remote control: VMs keep running on the Mac, nothing runs on the iPhone/iPad.
 

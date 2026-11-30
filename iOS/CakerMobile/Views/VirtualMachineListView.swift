@@ -7,7 +7,7 @@ import SwiftUI
 
 struct VirtualMachineListView: View {
 	private enum Sheet: String, Identifiable {
-		case networks
+		case create
 		case tasks
 
 		var id: String { rawValue }
@@ -93,11 +93,13 @@ struct VirtualMachineListView: View {
 			}
 
 			ToolbarItem(placement: .primaryAction) {
-				Menu {
-					Button("Networks", systemImage: "network") {
-						sheet = .networks
-					}
+				Button("New Virtual Machine", systemImage: "plus") {
+					sheet = .create
+				}
+			}
 
+			ToolbarItem(placement: .primaryAction) {
+				Menu {
 					Button("Running Tasks", systemImage: "list.bullet.rectangle") {
 						sheet = .tasks
 					}
@@ -113,11 +115,13 @@ struct VirtualMachineListView: View {
 			}
 		}
 		.sheet(item: $sheet) { sheet in
-			NavigationStack {
-				switch sheet {
-				case .networks:
-					NetworksView(session: session)
-				case .tasks:
+			switch sheet {
+			case .create:
+				CreateVirtualMachineView(session: session) { name in
+					selection = name
+				}
+			case .tasks:
+				NavigationStack {
 					TasksView(session: session)
 				}
 			}

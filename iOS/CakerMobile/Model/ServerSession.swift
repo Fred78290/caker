@@ -311,6 +311,49 @@ final class ServerSession {
 		try await connection.cancelTask(id: id)
 	}
 
+	// MARK: - Compose, networks, image cache, catalog
+
+	private(set) var composeProjects: [ComposeProject] = []
+	private(set) var networkList: [NetworkSummary] = []
+	private(set) var cachedImages: [CachedImage] = []
+	private(set) var catalog: [CatalogImage] = []
+
+	/// Runs a call on the connection; a gRPC failure becomes a readable `CakedClientError`.
+	func call<T>(_ body: (CakedConnection) async throws -> T) async throws -> T {
+		guard let connection else {
+			throw CakedClientError.failed(String(localized: "Not connected"))
+		}
+
+		do {
+			return try await body(connection)
+		} catch let error as CakedClientError {
+			throw error
+		} catch {
+			throw CakedClientError.failed(connection.describe(error))
+		}
+	}
+
+	func reloadComposeProjects() async throws {
+		composeProjects = try await call { try await $0.composeProjects() }
+	}
+
+	func reloadNetworks() async throws {
+		networkList = try await call { try await $0.networks() }
+	}
+
+	func reloadCachedImages() async throws {
+		cachedImages = try await call { try await $0.cachedImages() }
+	}
+
+	/// caked's image catalog, fetched once per connection.
+	func loadCatalog() async throws -> [CatalogImage] {
+		if catalog.isEmpty {
+			catalog = try await call { try await $0.imageCatalog() }
+		}
+
+		return catalog
+	}
+
 	func vncEndpoint(of name: String) async throws -> VNCEndpoint {
 		guard let connection else {
 			throw CakedClientError.failed(String(localized: "Not connected"))

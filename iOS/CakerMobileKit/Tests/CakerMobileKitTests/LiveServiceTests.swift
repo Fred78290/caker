@@ -44,6 +44,12 @@ final class LiveServiceTests: XCTestCase {
 		_ = try await connection.listVirtualMachines()
 		_ = try await connection.networks()
 		_ = try await connection.tasks()
+		_ = try await connection.cachedImages()
+		_ = try await connection.composeProjects()
+
+		let catalog = try await connection.imageCatalog()
+
+		XCTAssertFalse(catalog.isEmpty, "caked's catalog has images")
 
 		await connection.close()
 	}
