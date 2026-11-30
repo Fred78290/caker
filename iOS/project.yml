@@ -30,11 +30,10 @@ packages:
     url: https://github.com/Fred78290/SwiftTerm.git
     revision: f153512964bc92b278d1d422d6f317cdeee8a3e3
   royalvnc:
-    # VNC client of the console. The root Package.swift's revision (9d88e35) doesn't compile for iOS (NSRect in
-    # SetDesktopSize.swift); this is its fix, Fred78290/royalvnc#1 (branch fix/ios-set-desktop-size, on top of `caker`).
-    # Move both to the merged revision once that pull request is merged.
+    # VNC client of the console; same fork and revision as the root Package.swift (branch `caker`, which builds for iOS
+    # since Fred78290/royalvnc#1).
     url: https://github.com/Fred78290/royalvnc.git
-    revision: 5d662e1ea755e0ef60f78297ef4a6b4e2745a239
+    revision: 6e43c3faacad16ce41bc9ce67a8b17ccf1b287b8
 
 targets:
   CakerMobile:

@@ -426,7 +426,7 @@
 			repositoryURL = "https://github.com/Fred78290/royalvnc.git";
 			requirement = {
 				kind = revision;
-				revision = 5d662e1ea755e0ef60f78297ef4a6b4e2745a239;
+				revision = 6e43c3faacad16ce41bc9ce67a8b17ccf1b287b8;
 			};
 		};
 		7DD031296596B793D4B2CDD8 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
