@@ -854,8 +854,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			if reply.success {
 				let ssh = try SSH(host: reply.ip)
+				let (user, privateKey, publicKey) = (config.configuredUser, home.sshPrivateKey.path(percentEncoded: false), home.sshPublicKey.path(percentEncoded: false))
 
-				try ssh.authenticate(username: config.configuredUser, privateKey: home.sshPrivateKey.path(percentEncoded: false), publicKey: home.sshPublicKey.path(percentEncoded: false), passphrase: String.empty)
+				try authenticate(ssh, timeout: Self.sshAuthenticationTimeout) {
+					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey, passphrase: String.empty)
+				}
 				try self.restartURL.writePID()
 				try ssh.execute("sudo reboot")
 
@@ -939,7 +942,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			if reply.success {
 				let ssh = try SSH(host: reply.ip)
-				try ssh.authenticate(username: config.configuredUser, privateKey: home.sshPrivateKey.path(percentEncoded: false), publicKey: home.sshPublicKey.path(percentEncoded: false), passphrase: String.empty)
+				let (user, privateKey, publicKey) = (config.configuredUser, home.sshPrivateKey.path(percentEncoded: false), home.sshPublicKey.path(percentEncoded: false))
+
+				try authenticate(ssh, timeout: Self.sshAuthenticationTimeout) {
+					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey, passphrase: String.empty)
+				}
 				try ssh.execute("sudo shutdown now")
 			} else {
 				try killVMRun()
@@ -1171,11 +1178,16 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		var error: Error?
 	}
 
+	/// How long one SSH login may take. A guest on its first boot can be slow to accept a password (PAM, entropy), so this is
+	/// not the few seconds a healthy login takes.
+	static let sshAuthenticationTimeout: UInt = 30
+
 	/// Runs a blocking authentication attempt and gives up after `timeout` seconds.
 	///
 	/// Shout exposes no libssh2 session timeout, so a guest that accepts the TCP connection but stalls the
 	/// authentication exchange (sshd still starting, host overloaded) would block the caller forever. libssh2 can't be
-	/// interrupted, so on timeout the attempt is abandoned: it ends by itself once the connection is dropped.
+	/// interrupted, so on timeout the attempt is abandoned: its thread keeps the session, and so the socket, open until the
+	/// guest's sshd drops the unauthenticated connection (its `LoginGraceTime`, 120 s by default) or answers.
 	internal func authenticate(_ ssh: SSH, timeout: UInt, _ attempt: @escaping @Sendable (SSH) throws -> Void) throws {
 		let state = SSHAuthenticationState()
 		nonisolated(unsafe) let session = ssh
@@ -1265,7 +1277,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		let user = config.configuredUser
 		let password = config.configuredPassword ?? config.configuredUser
-		let authTimeout = min(timeout, 10)
+		let authTimeout = min(timeout, Self.sshAuthenticationTimeout)
 
 		if imageSource.isMacOS {
 			try authenticate(ssh, timeout: authTimeout) {
@@ -1287,8 +1299,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 				try authenticate(ssh, timeout: authTimeout) {
 					try $0.authenticate(username: user, privateKey: privateKey, publicKey: publicKey)
 				}
-			} catch is SSHAuthenticationTimeout {
-				throw SSHAuthenticationTimeout()
+			} catch let error as SSHAuthenticationTimeout {
+				// The guest didn't answer: a password attempt would wait as long again
+				throw error
 			} catch {
 				Logger(self).debug("SSH key authentication rejected on \(self.name), falling back to password: \(error)")
 
@@ -1522,11 +1535,18 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
+		let user = config.configuredUser
+		let authTimeout = min(timeout, Self.sshAuthenticationTimeout)
+
 		if let sshPrivateKeyPath = config.sshPrivateKeyPath {
-			try ssh.authenticate(
-				username: config.configuredUser, privateKey: URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false), passphrase: config.sshPrivateKeyPassphrase)
+			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
+			let passphrase = config.sshPrivateKeyPassphrase
+
+			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
 		} else {
-			try ssh.authenticate(username: config.configuredUser, password: config.configuredPassword ?? config.configuredUser)
+			let password = config.configuredPassword ?? config.configuredUser
+
+			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		}
 
 		let directory = WindowsInstallResources.agentUpdateDirectory
@@ -1563,16 +1583,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		let user = config.configuredUser
 		let password = config.configuredPassword ?? config.configuredUser
+		let authTimeout = min(timeout, Self.sshAuthenticationTimeout)
 
 		if imageSource.isMacOS {
-			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, password: password) }
+			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		} else if let sshPrivateKeyPath = config.sshPrivateKeyPath, commands.useSshKey {
 			let privateKey = URL(fileURLWithPath: sshPrivateKeyPath.expandingTildeInPath, relativeTo: self.configURL).absoluteURL.path(percentEncoded: false)
 			let passphrase = config.sshPrivateKeyPassphrase
 
-			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
+			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, privateKey: privateKey, passphrase: passphrase) }
 		} else {
-			try authenticate(ssh, timeout: timeout) { try $0.authenticate(username: user, password: password) }
+			try authenticate(ssh, timeout: authTimeout) { try $0.authenticate(username: user, password: password) }
 		}
 
 		// Commands/output are only logged at .debug — post_boot_command entries are author-supplied
