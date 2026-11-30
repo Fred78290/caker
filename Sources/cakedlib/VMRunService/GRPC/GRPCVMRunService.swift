@@ -163,15 +163,26 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 		return GRPCVMRunServiceClient(location: location, client: Vmrun_ServiceNIOClient(channel: ClientConnection(configuration: clientConfiguration)))
 	}
 
+	/// For the quick calls (VNC end point, screen size): they run in `withAsyncResult`, which blocks the caller's thread,
+	/// often a cooperative one serving an RPC (`List` asks every running VM). Without a time limit, a `vmrun` that
+	/// doesn't answer held those threads until none was left and caked stopped serving anything.
+	static let quickCallOptions = CallOptions(timeLimit: .timeout(.seconds(5)))
+
 	private init(location: VMLocation, client: Vmrun_ServiceNIOClient) {
 		self.location = location
 		self.client = client
 	}
 
+	deinit {
+		// Each client has its own connection to the VM's vmrun, and `List` makes one per running VM on every call:
+		// left open, they pile up for as long as caked runs.
+		_ = self.client.channel.close()
+	}
+
 	var vncInfos: VNCInfos {
 		do {
 			let result = try withAsyncResult {
-				try await self.client.vncEndPoint(Vmrun_Empty()).response.get()
+				try await self.client.vncEndPoint(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.get()
 			}
 
 			return VNCInfos(result)
@@ -186,7 +197,7 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 		get {
 			do {
 				let result = try withAsyncResult {
-					try await self.client.getScreenSize(Vmrun_Empty()).response.get()
+					try await self.client.getScreenSize(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.get()
 				}
 
 				return (Int(result.width), Int(result.height))
@@ -203,7 +214,7 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 						Vmrun_ScreenSize.with {
 							$0.width = Int32(newValue.width)
 							$0.height = Int32(newValue.height)
-						}
+						}, callOptions: Self.quickCallOptions
 					).response.get()
 				}
 			} catch {
@@ -229,7 +240,7 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 			Vmrun_ScreenSize.with {
 				$0.width = Int32(width)
 				$0.height = Int32(height)
-			}
+			}, callOptions: Self.quickCallOptions
 		).response.wait()
 	}
 

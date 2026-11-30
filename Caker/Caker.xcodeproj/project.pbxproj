@@ -740,6 +740,7 @@
 		9BDD14AC306A58820091E8DC /* VNCVirtualMachineViewCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A8306A58820091E8DC /* VNCVirtualMachineViewCaptureTests.swift */; };
 		9BDD14AD306A58820091E8DC /* ComposeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149D306A58820091E8DC /* ComposeTest.swift */; };
 		9BDD14AE306A58820091E8DC /* CachedImageKindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149A306A58820091E8DC /* CachedImageKindTests.swift */; };
+		D4E522F081604C779F4ED78F /* CacheAndNetworkCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */; };
 		9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A6306A58820091E8DC /* VMImageCatalogURLTests.swift */; };
 		9BDD14B0306A58820091E8DC /* VMImageCatalogResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A5306A58820091E8DC /* VMImageCatalogResolutionTests.swift */; };
 		9BDD14B1306A58820091E8DC /* LXDIdentityStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149F306A58820091E8DC /* LXDIdentityStoreTests.swift */; };
@@ -1991,6 +1992,7 @@
 		9BDD1498306A58820091E8DC /* ActionRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionRecorderTests.swift; sourceTree = "<group>"; };
 		9BDD1499306A58820091E8DC /* BuildOptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildOptionsTests.swift; sourceTree = "<group>"; };
 		9BDD149A306A58820091E8DC /* CachedImageKindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedImageKindTests.swift; sourceTree = "<group>"; };
+		1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheAndNetworkCleanupTests.swift; sourceTree = "<group>"; };
 		9BDD149B306A58820091E8DC /* CakedProviderCancellationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakedProviderCancellationTests.swift; sourceTree = "<group>"; };
 		9BDD149C306A58820091E8DC /* ComposeProjectStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeProjectStatusTests.swift; sourceTree = "<group>"; };
 		9BDD149D306A58820091E8DC /* ComposeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeTest.swift; sourceTree = "<group>"; };
@@ -2749,6 +2751,7 @@
 				9BDD1498306A58820091E8DC /* ActionRecorderTests.swift */,
 				9BDD1499306A58820091E8DC /* BuildOptionsTests.swift */,
 				9BDD149A306A58820091E8DC /* CachedImageKindTests.swift */,
+				1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */,
 				671D5302DFC9A3D2FBD581D8 /* CakedKeyConfigTests.swift */,
 				9BDD149B306A58820091E8DC /* CakedProviderCancellationTests.swift */,
 				0F0FA43D0D41CEB953302854 /* CakerEnvTests.swift */,
@@ -4960,6 +4963,7 @@
 				9BDD14AC306A58820091E8DC /* VNCVirtualMachineViewCaptureTests.swift in Sources */,
 				9BDD14AD306A58820091E8DC /* ComposeTest.swift in Sources */,
 				9BDD14AE306A58820091E8DC /* CachedImageKindTests.swift in Sources */,
+				D4E522F081604C779F4ED78F /* CacheAndNetworkCleanupTests.swift in Sources */,
 				9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */,
 				9BA4A2F0307837D5005EEA30 /* ComposeDNSTests.swift in Sources */,
 				B0FA48482153E21134CAA6C9 /* AgentHandlerTests.swift in Sources */,

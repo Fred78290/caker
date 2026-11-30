@@ -41,22 +41,18 @@ public struct DeleteHandler {
 	}
 
 	public static func delete(names: [String], runMode: Utils.RunMode) throws -> [DeletedObject] {
-		func listRemotes() throws -> [String: SimpleStreamsImageCache] {
-			let remoteDb = try Home(runMode: runMode).remoteDatabase()
-			var imageCaches: [String: SimpleStreamsImageCache] = [:]
-
-			try remoteDb.remote.forEach { (key, value) in
-				if let url = URL(string: value), let name = url.host(percentEncoded: false) {
-					imageCaches[key] = try SimpleStreamsImageCache(name: name, runMode: runMode)
-				}
+		/// The image cache of one remote. Only the one asked for: opening a cache creates its folder, so building them
+		/// all left an empty folder for every remote.
+		func remoteCache(_ scheme: String) throws -> SimpleStreamsImageCache? {
+			guard let value = try Home(runMode: runMode).remoteDatabase().remote[scheme], let url = URL(string: value), let name = url.host(percentEncoded: false) else {
+				return nil
 			}
 
-			return imageCaches
+			return try SimpleStreamsImageCache(name: name, runMode: runMode)
 		}
 
 		return try names.compactMap { name in
 			if let u = URL(spaced: name), let scheme = u.scheme, VMLocation.supportedSchemes.contains(scheme) == false && u.isFileURL == false {
-				let remotes = try listRemotes()
 				var purgeableStorages: [String: CommonCacheImageCache] = [
 					CloudImageCache.scheme: try CloudImageCache(runMode: runMode),
 					RawImageCache.scheme: try RawImageCache(runMode: runMode),
@@ -90,9 +86,15 @@ public struct DeleteHandler {
 						return DeletedObject(source: cache.location, name: purgeable.name, deleted: true, reason: String.empty)
 					}
 
-				} else if let cache = remotes[scheme] {
+				} else if let cache = try remoteCache(scheme) {
 					if let entry = cache.findCache(fingerprintOrAlias: u.vmName) {
-						try cache.deleteCache(fingerprint: entry.fingerprint)
+						// An image's purgeable removes its folder (`<fingerprint>/disk.img`) with the entry; `deleteCache`
+						// alone only drops the entry and left the image on disk.
+						if let image = try cache.purgeables(remote: scheme).first(where: { $0.fingerprint == entry.fingerprint }) {
+							try image.delete()
+						} else {
+							try cache.deleteCache(fingerprint: entry.fingerprint)
+						}
 
 						return DeletedObject(source: cache.location, name: name, deleted: true, reason: String.empty)
 					}
