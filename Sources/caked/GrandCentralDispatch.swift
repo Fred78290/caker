@@ -40,6 +40,9 @@ final class GrandCentralDispatch {
 	var stream: AsyncThrowingStreamCakedStatus?
 	var filesWatcher: DirWatcher? = nil
 	var lock = NSLock()
+	/// Start and stop requests to the VMs' updaters run here, one at a time and in order: on separate event loops,
+	/// the stop sent when the last listener left could reach a VM after the start sent for the next listener.
+	let updaterControlQueue = DispatchQueue(label: "com.caker.GrandCentralDispatch.updaters")
 	var haveListeners: Bool {
 		self.listeners.withLock { dict in
 			dict.isEmpty == false
@@ -195,9 +198,9 @@ final class GrandCentralDispatch {
 	func stopGrandCentralUpdate(location: VMLocation) -> EventLoopFuture<(success: Bool, reason: String)> {
 		self.logger.info("Stop Grand Central Update for \(location.name)")
 
-		let future = self.group.next().submit {
+		let future = self.submitToUpdaters {
 			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
-				return (success: false, reason: String(localized: "No client for \(location.name)"))
+				return (success: false, reason: String(format: String(localized: "No client for %@"), location.name))
 			}
 
 			return try client.stopGrandCentralUpdate()
@@ -239,12 +242,22 @@ final class GrandCentralDispatch {
 		return EventLoopFuture.andAllComplete(futures, on: self.group.next())
 	}
 
+	private func submitToUpdaters(_ body: @escaping () throws -> (success: Bool, reason: String)) -> EventLoopFuture<(success: Bool, reason: String)> {
+		let promise = self.group.next().makePromise(of: (success: Bool, reason: String).self)
+
+		self.updaterControlQueue.async {
+			promise.completeWith(Result { try body() })
+		}
+
+		return promise.futureResult
+	}
+
 	func startGrandCentralUpdate(location: VMLocation) {
 		self.logger.info("Start Grand Central Update for \(location.name)")
 
-		let future = self.group.next().submit {
+		let future = self.submitToUpdaters {
 			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
-				return (success: false, reason: String(localized: "No client for \(location.name)"))
+				return (success: false, reason: String(format: String(localized: "No client for %@"), location.name))
 			}
 
 			return try client.startGrandCentralUpdate(frequency: 1)
@@ -338,25 +351,58 @@ final class GrandCentralDispatch {
 			self.removeListener(id)
 		}
 
-		let vms = try self.storage.list()
-
-		let initialStatus = vms.map { (name: String, location: VMLocation) in
-			return Caked_CurrentStatus.with {
-				$0.name = name
-				$0.status = .init(location.status)
-			}
+		let vms = try self.storage.list().map { (name: String, location: VMLocation) in
+			(name: name, status: location.status, screenshotURL: location.screenshotURL)
 		}
 
-		try await responseStream.send(
-			Caked_Reply.with {
-				$0.status = .with {
-					$0.statuses = initialStatus
-				}
-			})
+		for reply in Self.connectReplies(vms) {
+			try await responseStream.send(reply)
+		}
 
 		for try await reply in stream {
 			try await responseStream.send(reply)
 		}
+	}
+
+	/// What a client gets when it subscribes: the status of every VM, then the last screenshot of each running VM.
+	/// A VM's updater only sends a screenshot when the picture changes, so a client connecting to a VM with a still
+	/// screen would otherwise wait for one forever. The updater keeps the last one in the VM's `screenshot.png`.
+	static func connectReplies(_ vms: [(name: String, status: VMLocation.Status, screenshotURL: URL)]) -> [Caked_Reply] {
+		let sorted = vms.sorted { $0.name < $1.name }
+		let statuses = sorted.map { vm in
+			Caked_CurrentStatus.with {
+				$0.name = vm.name
+				$0.status = .init(vm.status)
+			}
+		}
+		let screenshots = sorted.compactMap { vm -> Caked_CurrentStatus? in
+			guard case .running = vm.status, let png = try? Data(contentsOf: vm.screenshotURL), png.isEmpty == false else {
+				return nil
+			}
+
+			return Caked_CurrentStatus.with {
+				$0.name = vm.name
+				$0.screenshot = png
+			}
+		}
+		var replies = [
+			Caked_Reply.with {
+				$0.status = .with {
+					$0.statuses = statuses
+				}
+			}
+		]
+
+		if screenshots.isEmpty == false {
+			replies.append(
+				Caked_Reply.with {
+					$0.status = .with {
+						$0.statuses = screenshots
+					}
+				})
+		}
+
+		return replies
 	}
 
 	func processUpdate(requestStream: GRPCAsyncRequestStream<Caked_CurrentStatus>) async throws -> Caked_Empty {
@@ -364,10 +410,10 @@ final class GrandCentralDispatch {
 			throw ServiceError(String(localized: "Service is shutting down"))
 		}
 
-		if self.haveListeners {
-			for try await status in requestStream {
-				try self.updateStatus((status))
-			}
+		// Consume the VM's stream for as long as the VM keeps it open, even while nobody listens: ending the call
+		// stops the VM's updater, which then sends nothing until it is restarted. Without listeners the updates are dropped.
+		for try await status in requestStream {
+			try self.updateStatus(status)
 		}
 
 		return Caked_Empty()

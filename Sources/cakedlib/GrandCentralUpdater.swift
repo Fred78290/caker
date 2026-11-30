@@ -63,6 +63,8 @@ public class GrandCentralUpdater: VirtualMachineDelegate {
 					asyncStream.continuation.finish(throwing: status)
 					logger.info("Grand Central Updater completed for VM: \(vmName), with status: \(status)")
 				} else {
+					// The service ended the call: stop now rather than at the next message, which would fail.
+					asyncStream.continuation.finish()
 					logger.info("Grand Central Updater completed for VM: \(vmName)")
 				}
 			}

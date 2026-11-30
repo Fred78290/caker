@@ -130,7 +130,7 @@ Some operations need root: running a vmnet network (`caked networks run`, with i
 
 ### GrandCentral Pattern
 
-Caker.app subscribes to the `GrandCentralDispatcher` gRPC streaming call to receive live VM status (CPU, memory, screenshots, state changes). Each running VM calls `GrandCentralUpdate` to push its status to `caked`, which then fans out to connected GUI clients. This is how the desktop app stays in sync without polling.
+Caker.app subscribes to the `GrandCentralDispatcher` gRPC streaming call to receive live VM status (CPU, memory, screenshots, state changes). Each running VM calls `GrandCentralUpdate` to push its status to `caked`, which then fans out to connected GUI clients. This is how the desktop app stays in sync without polling. `GrandCentralDispatch.processUpdate` consumes a VM's update stream for as long as the VM keeps it open, listeners or not (updates are dropped while nobody listens): it used to return at once without listeners, which stopped the VM's `GrandCentralUpdater` for good. `VirtualMachine.startGrandCentralUpdate` registers the updater before starting it and `onclose` only clears that same updater, otherwise an updater that died during `start` stayed registered and every later start was a no-op. A newly subscribed client gets every VM's status, then the last `screenshot.png` of each running VM (`GrandCentralDispatch.connectReplies`), since the updater only pushes a screenshot when the picture changes. Start/stop requests to the VMs' updaters (first listener added, last one removed) run in order on one serial queue.
 
 ### SwiftUI front-app activation from a terminal launch
 
