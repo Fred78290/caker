@@ -61,6 +61,31 @@ local `CakerMobileKit` package twice, as a package and as a folder in a "Package
 ("already opened from another project or workspace") and the build fails with "Missing package product 'CakerMobileKit'"
 (`xcodebuild` doesn't mind). If you see that error, regenerate, then close and reopen the project in Xcode.
 
+## App Store build
+
+```bash
+./Scripts/build-signed-ios-appstore.sh
+```
+
+The iOS counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
+App Store build) and exports `build/appstore-ios/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
+the first run registers the App ID `com.aldunelabs.caker.mobile` and creates its App Store profile. With
+`APP_STORE_CONNECT_API_KEY_ID`/`_ISSUER_ID` set and the key in `~/.appstoreconnect/private_keys/`, it signs with that key
+(no Xcode account needed, as on CI). `IOS_PROVISIONING_PROFILE=<name>` signs manually with an installed profile;
+`NO_SIGN=1` only checks the archive. An optional argument is the keychain to sign from.
+
+Upload and submit it with the macOS scripts, choosing iOS:
+
+```bash
+PKG_PATH=build/appstore-ios/Caker.ipa APPSTORE_PLATFORM=ios .ci/upload-appstore.sh
+```
+
+```bash
+APPSTORE_PLATFORM=ios VERSION=<the version> python3 .ci/submit-appstore-review.py
+```
+
+The app `com.aldunelabs.caker.mobile` must exist in App Store Connect first.
+
 ## Tests
 
 ```bash

@@ -4,7 +4,22 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-PKG_PATH="${PKG_PATH:-${PROJECT_ROOT}/build/appstore/Caker.pkg}"
+# APPSTORE_PLATFORM: macos (Caker.pkg, the default) or ios (build/appstore-ios/Caker.ipa from
+# Scripts/build-signed-ios-appstore.sh).
+APPSTORE_PLATFORM="${APPSTORE_PLATFORM:-macos}"
+
+case "${APPSTORE_PLATFORM}" in
+macos)
+	PKG_PATH="${PKG_PATH:-${PROJECT_ROOT}/build/appstore/Caker.pkg}"
+	;;
+ios)
+	PKG_PATH="${PKG_PATH:-${PROJECT_ROOT}/build/appstore-ios/Caker.ipa}"
+	;;
+*)
+	echo "Error: APPSTORE_PLATFORM must be macos or ios, not ${APPSTORE_PLATFORM}"
+	exit 1
+	;;
+esac
 
 if [ ! -f "${PKG_PATH}" ]; then
 	echo "Error: package not found at ${PKG_PATH}"
@@ -17,7 +32,7 @@ if [ -n "${APP_STORE_CONNECT_API_KEY_ID}" ] && [ -n "${APP_STORE_CONNECT_API_KEY
 	# Preferred: App Store Connect API key authentication
 	xcrun altool --upload-app \
 		--file "${PKG_PATH}" \
-		--type macos \
+		--type "${APPSTORE_PLATFORM}" \
 		--apiKey "${APP_STORE_CONNECT_API_KEY_ID}" \
 		--apiIssuer "${APP_STORE_CONNECT_API_KEY_ISSUER_ID}" \
 		--verbose
@@ -25,7 +40,7 @@ elif [ -n "${APPLE_ID}" ] && [ -n "${APP_PASSWORD}" ]; then
 	# Fallback: Apple ID with app-specific password
 	xcrun altool --upload-app \
 		--file "${PKG_PATH}" \
-		--type macos \
+		--type "${APPSTORE_PLATFORM}" \
 		--username "${APPLE_ID}" \
 		--password "${APP_PASSWORD}" \
 		--verbose
