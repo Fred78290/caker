@@ -195,15 +195,9 @@ final class GrandCentralDispatch {
 	func stopGrandCentralUpdate(location: VMLocation) -> EventLoopFuture<(success: Bool, reason: String)> {
 		self.logger.info("Stop Grand Central Update for \(location.name)")
 
-		let future = self.group.next().submit {
-			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
-				return (success: false, reason: String(localized: "No client for \(location.name)"))
-			}
+		let promise = self.group.next().makePromise(of: (success: Bool, reason: String).self)
 
-			return try client.stopGrandCentralUpdate()
-		}
-
-		future.whenComplete { result in
+		promise.futureResult.whenComplete { result in
 			switch result {
 			case .success((let success, let reason)):
 				if success {
@@ -216,7 +210,15 @@ final class GrandCentralDispatch {
 			}
 		}
 
-		return future
+		promise.completeWithTask {
+			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
+				return (success: false, reason: String(localized: "No client for \(location.name)"))
+			}
+
+			return try client.stopGrandCentralUpdate()
+		}
+
+		return promise.futureResult
 	}
 
 	func stopGrandCentralUpdate() -> EventLoopFuture<Void>? {
@@ -242,15 +244,9 @@ final class GrandCentralDispatch {
 	func startGrandCentralUpdate(location: VMLocation) {
 		self.logger.info("Start Grand Central Update for \(location.name)")
 
-		let future = self.group.next().submit {
-			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
-				return (success: false, reason: String(localized: "No client for \(location.name)"))
-			}
+		let promise = self.group.next().makePromise(of: (success: Bool, reason: String).self)
 
-			return try client.startGrandCentralUpdate(frequency: 1)
-		}
-
-		future.whenComplete { result in
+		promise.futureResult.whenComplete { result in
 			switch result {
 			case .success((let success, let reason)):
 				if success {
@@ -261,6 +257,14 @@ final class GrandCentralDispatch {
 			case .failure(let error):
 				self.logger.error("Failed to start Grand Central Update for \(location.name): \(error)")
 			}
+		}
+
+		promise.completeWithTask {
+			guard let client = try VMRunHandler.serviceMode.client(location: location, runMode: self.runMode) else {
+				return (success: false, reason: String(localized: "No client for \(location.name)"))
+			}
+
+			return try client.startGrandCentralUpdate(frequency: 1)
 		}
 	}
 
