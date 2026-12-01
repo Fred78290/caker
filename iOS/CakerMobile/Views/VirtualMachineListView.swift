@@ -198,8 +198,8 @@ struct VirtualMachineRow: View {
 
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 6) {
-					OSIconView(name: OSIcon.name(for: vm))
-						.frame(width: 18, height: 18)
+					/*OSIconView(name: OSIcon.name(for: vm))
+						.frame(width: 18, height: 18)*/
 
 					Text(vm.name)
 						.font(.headline)
@@ -237,6 +237,7 @@ struct ScreenshotThumbnail: View {
 	let image: UIImage?
 	/// The picture of the VM's system (`OSIcon`), shown while there is no screen.
 	let osIcon: String
+	var isDetail: Bool = false
 	let isRunning: Bool
 	/// The screen is being fetched: a spinner instead of the placeholder icon.
 	var isLoading = false
@@ -244,17 +245,21 @@ struct ScreenshotThumbnail: View {
 	var body: some View {
 		ZStack {
 			RoundedRectangle(cornerRadius: 6)
-				.fill(Color.black.opacity(isRunning ? 0.85 : 0.08))
+				.fill(Color(red: 0.11, green: 0.09, blue: 0.08))
 
 			if let image, isRunning {
 				Image(uiImage: image)
 					.resizable()
 					.aspectRatio(contentMode: .fit)
-			} else if isRunning, isLoading {
-				ProgressView()
-					.tint(.white)
+			}
+
+			// At most 56 pt, as in Caker's VM page: the icons are 128 px and blur when stretched over a large preview.
+			if isDetail {
+				if isRunning, isLoading {
+					ProgressView()
+						.tint(.white)
+				}
 			} else {
-				// At most 56 pt, as in Caker's VM page: the icons are 128 px and blur when stretched over a large preview.
 				OSIconView(name: osIcon)
 					.frame(maxWidth: 56, maxHeight: 56)
 					.padding(6)
@@ -292,6 +297,9 @@ struct OSIconView: View {
 		}
 
 		guard let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "icons"), let image = UIImage(contentsOfFile: url.path) else {
+			#if DEBUG
+			print("Missing icon for \(name) in Bundle.main \(Bundle.main.bundleURL.path)")
+			#endif
 			return nil
 		}
 

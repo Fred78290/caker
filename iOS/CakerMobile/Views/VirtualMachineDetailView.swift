@@ -26,26 +26,22 @@ struct VirtualMachineDetailView: View {
 	private func content(_ vm: VirtualMachineSummary) -> some View {
 		List {
 			Section {
-				Button {
-					showConsole = true
-				} label: {
-					ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
-						.aspectRatio(16 / 10, contentMode: .fit)
-						.frame(maxWidth: .infinity)
-						.overlay(alignment: .bottomTrailing) {
-							if vm.state.isRunning {
-								Label("Console", systemImage: "play.display")
-									.font(.caption.weight(.semibold))
-									.padding(.horizontal, 8)
-									.padding(.vertical, 4)
-									.background(.ultraThinMaterial, in: Capsule())
-									.padding(8)
-							}
+				ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isDetail: true, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
+					.aspectRatio(16 / 10, contentMode: .fit)
+					.frame(maxWidth: .infinity)
+					.overlay(alignment: .bottomTrailing) {
+						if vm.state.isRunning {
+							Label("Console", systemImage: "play.display")
+								.font(.caption.weight(.semibold))
+								.padding(.horizontal, 8)
+								.padding(.vertical, 4)
+								.background(.ultraThinMaterial, in: Capsule())
+								.padding(8)
 						}
-				}
-				.buttonStyle(.plain)
-				.disabled(vm.state.isRunning == false)
-				.listRowInsets(EdgeInsets())
+					}.onTapGesture {
+						showConsole = vm.state.isRunning
+					}
+					.listRowInsets(EdgeInsets())
 
 				HStack {
 					OSIconView(name: OSIcon.name(for: vm))
@@ -146,7 +142,7 @@ struct VirtualMachineDetailView: View {
 		}
 		// The last screen of a running VM, refreshed every 10 seconds while this page shows (not while the console,
 		// which has the live one, is open).
-		.task(id: "\(vm.state.isRunning)-\(showConsole)") {
+		/*.task(id: "\(vm.state.isRunning)-\(showConsole)") {
 			guard vm.state.isRunning, showConsole == false else {
 				return
 			}
@@ -155,7 +151,7 @@ struct VirtualMachineDetailView: View {
 				await session.refreshScreenshot(of: vm.name)
 				try? await Task.sleep(for: .seconds(10))
 			}
-		}
+		}*/
 		.confirmationDialog(
 			confirm.map { "\($0.title) \(vm.name)?" } ?? "",
 			isPresented: Binding(get: { confirm != nil }, set: { if $0 == false { confirm = nil } }),
