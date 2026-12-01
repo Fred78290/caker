@@ -82,7 +82,9 @@ struct ImageCacheView: View {
 		.searchable(text: $search, prompt: "Name or kind")
 		.navigationTitle("Image Cache")
 		.refreshable { await load() }
-		.task { await load() }
+		// Not `.task`: pushing a server's page can send this view a disappear while it stays on screen, which cancels a
+		// `.task` for good and leaves the spinner up. The load is short and only fills the session.
+		.onAppear { Task { await load() } }
 		.sheet(item: $createFrom) { image in
 			CreateVirtualMachineView(session: session, preset: image)
 		}

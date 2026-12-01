@@ -63,6 +63,9 @@ struct RootView: View {
 			}
 		}
 		.onChange(of: model.selectedServerID) {
+			// A server opens on its VMs: a Compose, Networks or Images list pushed with the page gets a stray disappear
+			// from SwiftUI that cancels its `.task` (load or polling) and leaves it on a spinner.
+			section = .virtualMachines
 			selectedVirtualMachine = nil
 			selectedCompose = nil
 			selectedNetwork = nil

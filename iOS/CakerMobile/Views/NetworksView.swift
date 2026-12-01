@@ -85,7 +85,8 @@ struct NetworksView: View {
 			}
 		}
 		.refreshable { await load() }
-		.task { await load() }
+		// Not `.task`: see ImageCacheView, a stray disappear while the page is pushed would cancel the load for good.
+		.onAppear { Task { await load() } }
 		.sheet(isPresented: $showCreate) {
 			CreateNetworkView(session: session) {
 				Task { await load() }
