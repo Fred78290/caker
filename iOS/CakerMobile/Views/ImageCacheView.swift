@@ -87,6 +87,7 @@ struct ImageCacheView: View {
 		.onAppear { Task { await load() } }
 		.sheet(item: $createFrom) { image in
 			CreateVirtualMachineView(session: session, preset: image)
+				.presentationSizing(.page)
 		}
 		.confirmationDialog(
 			"Delete \(pendingDelete?.name ?? "")?",

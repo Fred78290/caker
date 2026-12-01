@@ -122,6 +122,8 @@ struct ServerListView: View {
 					model.selectedServerID = profile.id
 				}
 			}
+			// The default form size on iPad needs scrolling to reach the certificates.
+			.presentationSizing(.page)
 		}
 		.confirmationDialog(
 			"Remove \(pendingRemoval?.name ?? "")?",

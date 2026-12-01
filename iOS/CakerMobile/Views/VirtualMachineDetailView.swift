@@ -179,7 +179,8 @@ struct VirtualMachineDetailView: View {
 		.fullScreenCover(isPresented: $showConsole) {
 			ConsoleView(session: session, name: vm.name)
 		}
-		.sheet(isPresented: $showShell) {
+		// Full screen like the console: a sheet on iPad is a small box, too small for a terminal.
+		.fullScreenCover(isPresented: $showShell) {
 			ShellView(session: session, name: vm.name)
 		}
 	}

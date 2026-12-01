@@ -123,18 +123,21 @@ struct ComposeListView: View {
 			}
 		}
 		.sheet(item: $sheet) { sheet in
-			switch sheet {
-			case .library:
-				ComposeLibraryView(session: session) { name in
-					selection = name
-					Task { await load() }
-				}
-			case .editor(let text):
-				ComposeEditorView(session: session, text: text) { name in
-					selection = name
-					Task { await load() }
+			Group {
+				switch sheet {
+				case .library:
+					ComposeLibraryView(session: session) { name in
+						selection = name
+						Task { await load() }
+					}
+				case .editor(let text):
+					ComposeEditorView(session: session, text: text) { name in
+						selection = name
+						Task { await load() }
+					}
 				}
 			}
+			.presentationSizing(.page)
 		}
 		.confirmationDialog(
 			"Delete \(pendingDelete?.name ?? "")?",
@@ -308,6 +311,7 @@ struct ComposeDetailView: View {
 			.refreshable { try? await session.reloadComposeProjects() }
 			.sheet(item: Binding(get: { editing.map { EditorText(text: $0) } }, set: { editing = $0?.text })) { item in
 				ComposeEditorView(session: session, text: item.text) { _ in }
+					.presentationSizing(.page)
 			}
 			.confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
 				Button("Delete Project and VMs", role: .destructive) {
@@ -623,6 +627,7 @@ private struct ComposeTemplateView: View {
 			ComposeEditorView(session: session, text: item.text) { name in
 				onStarted(name)
 			}
+			.presentationSizing(.page)
 		}
 	}
 

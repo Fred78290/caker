@@ -115,16 +115,19 @@ struct VirtualMachineListView: View {
 			}
 		}
 		.sheet(item: $sheet) { sheet in
-			switch sheet {
-			case .create:
-				CreateVirtualMachineView(session: session) { name in
-					selection = name
-				}
-			case .tasks:
-				NavigationStack {
-					TasksView(session: session)
+			Group {
+				switch sheet {
+				case .create:
+					CreateVirtualMachineView(session: session) { name in
+						selection = name
+					}
+				case .tasks:
+					NavigationStack {
+						TasksView(session: session)
+					}
 				}
 			}
+			.presentationSizing(.page)
 		}
 	}
 

@@ -91,6 +91,7 @@ struct NetworksView: View {
 			CreateNetworkView(session: session) {
 				Task { await load() }
 			}
+			.presentationSizing(.page)
 		}
 		.confirmationDialog(
 			"Delete \(pendingDelete?.name ?? "")?",
