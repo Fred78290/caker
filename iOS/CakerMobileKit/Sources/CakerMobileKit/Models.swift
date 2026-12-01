@@ -201,21 +201,89 @@ public struct NetworkSummary: Identifiable, Hashable, Sendable {
 	public var name: String
 	public var mode: String
 	public var description: String
+	/// The host's address with its prefix (`192.168.105.1/24`), sometimes without it.
 	public var gateway: String
+	/// The end of the DHCP range, sometimes with the prefix too.
+	public var dhcpEnd: String
 	public var netmask: String
 	public var running: Bool
 	public var managed: Bool
+	public var dns: Bool
+	/// VMs whose configuration names the network.
 	public var usedBy: Int32
+	/// Running VMs attached to it.
+	public var activeUsers: Int32
+
+	public init(
+		name: String, mode: String = "shared", description: String = "", gateway: String = "", dhcpEnd: String = "", netmask: String = "", running: Bool = false,
+		managed: Bool = true, dns: Bool = false, usedBy: Int32 = 0, activeUsers: Int32 = 0
+	) {
+		self.name = name
+		self.mode = mode
+		self.description = description
+		self.gateway = gateway
+		self.dhcpEnd = dhcpEnd
+		self.netmask = netmask
+		self.running = running
+		self.managed = managed
+		self.dns = dns
+		self.usedBy = usedBy
+		self.activeUsers = activeUsers
+	}
 
 	public init(_ info: Caked_Caked.Reply.NetworksReply.NetworkInfo) {
-		self.name = info.name
-		self.mode = info.mode
-		self.description = info.description_p
-		self.gateway = info.gateway
-		self.netmask = info.netmask
-		self.running = info.running
-		self.managed = info.managed
-		self.usedBy = info.used
+		self.init(
+			name: info.name, mode: info.mode, description: info.description_p, gateway: info.gateway, dhcpEnd: info.dhcpEnd, netmask: info.netmask, running: info.running,
+			managed: info.managed, dns: info.dns, usedBy: info.used, activeUsers: info.active)
+	}
+
+	/// The gateway without its prefix: the start of the DHCP range.
+	public var dhcpStart: String {
+		String(gateway.split(separator: "/").first ?? "")
+	}
+
+	/// The end of the DHCP range without the prefix caked may add (`192.168.105.254/24`).
+	public var dhcpEndAddress: String {
+		String(dhcpEnd.split(separator: "/").first ?? "")
+	}
+
+	/// The netmask caked sent, else the one of the gateway's prefix.
+	public var effectiveNetmask: String {
+		if netmask.isEmpty == false {
+			return netmask
+		}
+
+		let parts = gateway.split(separator: "/")
+
+		guard parts.count == 2, let prefix = Int(parts[1]), (0...32).contains(prefix) else {
+			return ""
+		}
+
+		let mask: UInt32 = prefix == 0 ? 0 : UInt32.max << (32 - prefix)
+
+		return NetworkSettings.ipv4String(mask)
+	}
+
+	/// What Caker.app lets you edit: a caked-managed shared or host network, not the default one, that no running VM uses.
+	public var canBeEdited: Bool {
+		managed && ["shared", "host"].contains(mode) && name != "default" && activeUsers == 0
+	}
+
+	/// Why the network can't be edited, nil when it can.
+	public var editBlocker: String? {
+		if name == "default" {
+			return String(localized: "The default network is set in Caker's settings on the Mac.")
+		}
+
+		if managed == false || ["shared", "host"].contains(mode) == false {
+			return String(localized: "Only networks created by caked can be changed.")
+		}
+
+		if activeUsers > 0 {
+			return String(localized: "Stop the VMs using this network to change it.")
+		}
+
+		return nil
 	}
 }
 

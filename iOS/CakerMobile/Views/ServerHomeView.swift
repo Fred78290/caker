@@ -47,6 +47,7 @@ struct ServerHomeView: View {
 	@Binding var section: ServerSection
 	@Binding var virtualMachine: String?
 	@Binding var compose: String?
+	@Binding var network: String?
 
 	var body: some View {
 		Group {
@@ -56,7 +57,7 @@ struct ServerHomeView: View {
 			case .compose:
 				ComposeListView(session: session, selection: $compose)
 			case .networks:
-				NetworksView(session: session)
+				NetworksView(session: session, selection: $network)
 			case .images:
 				ImageCacheView(session: session)
 			}

@@ -153,3 +153,76 @@ final class ComposeLibraryTests: XCTestCase {
 		XCTAssertThrowsError(try ComposeTemplate.parse("name: x\nservices: {}\n"))
 	}
 }
+
+final class NetworkSettingsTests: XCTestCase {
+	private let network = NetworkSummary(name: "lab", mode: "shared", gateway: "192.168.105.1/24", dhcpEnd: "192.168.105.254/24", dns: true)
+
+	func testReadsTheNetworkCakedReports() {
+		let settings = NetworkSettings(network)
+
+		XCTAssertEqual(settings.gateway, "192.168.105.1")
+		XCTAssertEqual(settings.netmask, "255.255.255.0")
+		XCTAssertEqual(settings.dhcpEnd, "192.168.105.254")
+		XCTAssertNil(settings.dhcpLease)
+		XCTAssertTrue(settings.dns)
+		XCTAssertNil(settings.problem)
+	}
+
+	func testRequestCarriesOnlyWhatChanged() throws {
+		let previous = NetworkSettings(network)
+		var settings = previous
+
+		XCTAssertNil(settings.request(name: "lab", previous: previous))
+
+		settings.dhcpEnd = "192.168.105.200"
+		settings.dns = false
+
+		let request = try XCTUnwrap(settings.request(name: "lab", previous: previous))
+
+		XCTAssertEqual(request.command, .set)
+		XCTAssertEqual(request.configure.name, "lab")
+		XCTAssertEqual(request.configure.dhcpEnd, "192.168.105.200")
+		XCTAssertTrue(request.configure.hasDns)
+		XCTAssertFalse(request.configure.dns)
+		XCTAssertFalse(request.configure.hasGateway)
+		XCTAssertFalse(request.configure.hasNetmask)
+		XCTAssertFalse(request.configure.hasDhcpLease)
+	}
+
+	func testProblems() {
+		var settings = NetworkSettings(network)
+
+		settings.dhcpEnd = "192.168.105.1"
+		XCTAssertNotNil(settings.problem, "end before the start")
+
+		settings.dhcpEnd = "192.168.106.20"
+		XCTAssertNotNil(settings.problem, "end outside the network")
+
+		settings.dhcpEnd = "192.168.105.20"
+		settings.netmask = "255.0.255.0"
+		XCTAssertNotNil(settings.problem, "not a mask")
+
+		settings.netmask = "255.255.255.0"
+		settings.dhcpLease = 0
+		XCTAssertNotNil(settings.problem, "lease")
+
+		settings.dhcpLease = 3600
+		XCTAssertNil(settings.problem)
+	}
+
+	func testDefaultDhcpEndIsTheLastUsableAddress() {
+		XCTAssertEqual(NetworkSettings.defaultDhcpEnd(gateway: "10.0.4.1", netmask: "255.255.255.0"), "10.0.4.254")
+		XCTAssertEqual(NetworkSettings.defaultDhcpEnd(gateway: "172.16.0.1", netmask: "255.255.0.0"), "172.16.255.254")
+		XCTAssertNil(NetworkSettings.defaultDhcpEnd(gateway: "10.0.4.1", netmask: "255.255.255.255"))
+	}
+
+	func testWhichNetworksCanBeEdited() {
+		XCTAssertTrue(network.canBeEdited)
+		XCTAssertFalse(NetworkSummary(name: "default", mode: "shared").canBeEdited)
+		XCTAssertFalse(NetworkSummary(name: "en0", mode: "bridged", managed: false).canBeEdited)
+		XCTAssertFalse(NetworkSummary(name: "lab", mode: "host", activeUsers: 1).canBeEdited)
+		XCTAssertNotNil(NetworkSummary(name: "lab", mode: "host", activeUsers: 1).editBlocker)
+		XCTAssertEqual(NetworkSummary(name: "default", mode: "nat").editBlocker, NetworkSummary(name: "default", mode: "shared").editBlocker, "the default network says why, whatever its mode")
+		XCTAssertNil(network.editBlocker)
+	}
+}

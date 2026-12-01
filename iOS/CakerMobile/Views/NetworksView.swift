@@ -7,6 +7,8 @@ import SwiftUI
 
 struct NetworksView: View {
 	let session: ServerSession
+	/// The network shown in the detail column (`NetworkDetailView`).
+	@Binding var selection: String?
 
 	@State private var loading = true
 	@State private var error: String?
@@ -15,7 +17,7 @@ struct NetworksView: View {
 	@State private var showCreate = false
 
 	var body: some View {
-		List {
+		List(selection: $selection) {
 			if let error {
 				Text(error)
 					.foregroundStyle(.secondary)
@@ -23,6 +25,7 @@ struct NetworksView: View {
 
 			ForEach(session.networkList) { network in
 				NetworkRow(network: network, isBusy: busy.contains(network.name))
+					.tag(network.name)
 					.swipeActions(edge: .trailing) {
 						if network.managed && network.name != "default" {
 							Button("Delete", systemImage: "trash", role: .destructive) {
@@ -95,6 +98,10 @@ struct NetworksView: View {
 		) {
 			if let network = pendingDelete {
 				Button("Delete", role: .destructive) {
+					if selection == network.name {
+						selection = nil
+					}
+
 					run(network.name) { try await $0.deleteNetwork(network.name) }
 				}
 			}

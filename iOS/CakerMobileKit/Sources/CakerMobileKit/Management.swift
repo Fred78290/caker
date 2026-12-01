@@ -380,6 +380,116 @@ public struct NetworkDraft: Sendable, Equatable {
 	}
 }
 
+/// The settings of an existing network that `caked networks configure` changes. Name and mode can't change.
+public struct NetworkSettings: Sendable, Equatable {
+	/// The host's address on the network, the start of the DHCP range.
+	public var gateway: String
+	public var dhcpEnd: String
+	public var netmask: String
+	/// Lease time in seconds; nil keeps the network's (caked doesn't report it).
+	public var dhcpLease: Int32?
+	public var dns: Bool
+
+	public init(gateway: String, dhcpEnd: String, netmask: String, dhcpLease: Int32? = nil, dns: Bool) {
+		self.gateway = gateway
+		self.dhcpEnd = dhcpEnd
+		self.netmask = netmask
+		self.dhcpLease = dhcpLease
+		self.dns = dns
+	}
+
+	public init(_ network: NetworkSummary) {
+		self.init(gateway: network.dhcpStart, dhcpEnd: network.dhcpEndAddress, netmask: network.effectiveNetmask, dns: network.dns)
+	}
+
+	static func ipv4Value(_ text: String) -> UInt32? {
+		guard NetworkDraft.isIPv4(text) else {
+			return nil
+		}
+
+		return text.split(separator: ".").reduce(UInt32(0)) { ($0 << 8) | UInt32($1)! }
+	}
+
+	static func ipv4String(_ value: UInt32) -> String {
+		"\(value >> 24 & 0xFF).\(value >> 16 & 0xFF).\(value >> 8 & 0xFF).\(value & 0xFF)"
+	}
+
+	/// The last usable address of the gateway's network (broadcast - 1), what caked uses when the start moves without an end.
+	public static func defaultDhcpEnd(gateway: String, netmask: String) -> String? {
+		guard let address = ipv4Value(gateway), let mask = ipv4Value(netmask), mask != UInt32.max else {
+			return nil
+		}
+
+		let end = ((address & mask) | ~mask) &- 1
+
+		return end > address ? ipv4String(end) : nil
+	}
+
+	public var problem: String? {
+		for (label, value) in [(String(localized: "Gateway"), gateway), (String(localized: "DHCP end"), dhcpEnd), (String(localized: "Netmask"), netmask)] where NetworkDraft.isIPv4(value) == false {
+			return String(localized: "\(label) is not an IPv4 address")
+		}
+
+		guard let start = Self.ipv4Value(gateway), let end = Self.ipv4Value(dhcpEnd), let mask = Self.ipv4Value(netmask) else {
+			return nil
+		}
+
+		// A netmask is ones then zeros.
+		if mask != 0 && (~mask &+ 1) & ~mask != 0 {
+			return String(localized: "Netmask is not a valid mask")
+		}
+
+		if end <= start {
+			return String(localized: "The DHCP end must come after the gateway")
+		}
+
+		if start & mask != end & mask {
+			return String(localized: "The DHCP end must be in the gateway's network")
+		}
+
+		if let dhcpLease, dhcpLease <= 0 {
+			return String(localized: "The DHCP lease must be a positive number of seconds")
+		}
+
+		return nil
+	}
+
+	/// The configure request for the fields that differ from `previous`; nil when nothing changed.
+	public func request(name: String, previous: NetworkSettings) -> Caked_Caked.NetworkRequest? {
+		guard self != previous else {
+			return nil
+		}
+
+		return .with {
+			$0.command = .set
+			// `name` and `configure` share a oneof: caked reads `configure.name`.
+			$0.configure = .with {
+				$0.name = name
+
+				if gateway != previous.gateway {
+					$0.gateway = gateway
+				}
+
+				if dhcpEnd != previous.dhcpEnd {
+					$0.dhcpEnd = dhcpEnd
+				}
+
+				if netmask != previous.netmask {
+					$0.netmask = netmask
+				}
+
+				if let dhcpLease, dhcpLease != previous.dhcpLease {
+					$0.dhcpLease = dhcpLease
+				}
+
+				if dns != previous.dns {
+					$0.dns = dns
+				}
+			}
+		}
+	}
+}
+
 // MARK: - Compose
 
 public struct ComposeServiceSummary: Identifiable, Hashable, Sendable {
@@ -586,6 +696,23 @@ extension CakedConnection {
 
 		guard stopped.stopped else {
 			throw Self.failure(stopped.reason, fallback: String(localized: "Unable to stop \(name)"))
+		}
+	}
+
+	/// Changes a network's settings (`caked networks configure`); caked restarts it when it runs.
+	public func configureNetwork(_ name: String, settings: NetworkSettings, previous: NetworkSettings) async throws {
+		if let problem = settings.problem {
+			throw CakedClientError.configuration(problem)
+		}
+
+		guard let request = settings.request(name: name, previous: previous) else {
+			return
+		}
+
+		let configured = try await client.networks(request, callOptions: callOptions(timeLimit: .timeout(.seconds(120)))).networks.configured
+
+		guard configured.configured else {
+			throw Self.failure(configured.reason, fallback: String(localized: "Unable to change \(name)"))
 		}
 	}
 

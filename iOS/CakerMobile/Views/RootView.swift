@@ -12,6 +12,7 @@ struct RootView: View {
 	@Environment(AppModel.self) private var model
 	@State private var selectedVirtualMachine: String?
 	@State private var selectedCompose: String?
+	@State private var selectedNetwork: String?
 	@State private var section: ServerSection = .virtualMachines
 	@State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -22,7 +23,7 @@ struct RootView: View {
 			ServerListView()
 		} content: {
 			if let session = model.session {
-				ServerHomeView(session: session, section: $section, virtualMachine: $selectedVirtualMachine, compose: $selectedCompose)
+				ServerHomeView(session: session, section: $section, virtualMachine: $selectedVirtualMachine, compose: $selectedCompose, network: $selectedNetwork)
 			} else {
 				ContentUnavailableView(
 					"No Server Selected",
@@ -47,7 +48,14 @@ struct RootView: View {
 					} else {
 						ContentUnavailableView("No Project Selected", systemImage: "square.stack.3d.up")
 					}
-				case .networks, .images:
+				case .networks:
+					if let name = selectedNetwork {
+						NetworkDetailView(session: session, name: name)
+							.id("\(session.profile.id)-network-\(name)")
+					} else {
+						ContentUnavailableView("No Network Selected", systemImage: "network")
+					}
+				case .images:
 					ContentUnavailableView(section.title, systemImage: section.systemImage, description: Text("Swipe or long-press an item for its actions."))
 				}
 			} else {
@@ -57,6 +65,7 @@ struct RootView: View {
 		.onChange(of: model.selectedServerID) {
 			selectedVirtualMachine = nil
 			selectedCompose = nil
+			selectedNetwork = nil
 		}
 		.alert(
 			"Error",
