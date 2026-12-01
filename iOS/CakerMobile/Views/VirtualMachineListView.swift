@@ -190,13 +190,18 @@ struct VirtualMachineRow: View {
 
 	var body: some View {
 		HStack(spacing: 12) {
-			ScreenshotThumbnail(image: screenshot, isMacOS: vm.isMacOS, isRunning: vm.state.isRunning, isLoading: isCapturing)
+			ScreenshotThumbnail(image: screenshot, osIcon: OSIcon.name(for: vm), isRunning: vm.state.isRunning, isLoading: isCapturing)
 				.frame(width: 72, height: 48)
 
 			VStack(alignment: .leading, spacing: 3) {
-				Text(vm.name)
-					.font(.headline)
-					.lineLimit(1)
+				HStack(spacing: 6) {
+					OSIconView(name: OSIcon.name(for: vm))
+						.frame(width: 18, height: 18)
+
+					Text(vm.name)
+						.font(.headline)
+						.lineLimit(1)
+				}
 
 				HStack(spacing: 6) {
 					StateBadge(state: vm.state)
@@ -227,7 +232,8 @@ struct VirtualMachineRow: View {
 
 struct ScreenshotThumbnail: View {
 	let image: UIImage?
-	let isMacOS: Bool
+	/// The picture of the VM's system (`OSIcon`), shown while there is no screen.
+	let osIcon: String
 	let isRunning: Bool
 	/// The screen is being fetched: a spinner instead of the placeholder icon.
 	var isLoading = false
@@ -245,12 +251,49 @@ struct ScreenshotThumbnail: View {
 				ProgressView()
 					.tint(.white)
 			} else {
-				Image(systemName: isMacOS ? "apple.logo" : "pc")
-					.font(.title3)
-					.foregroundStyle(isRunning ? Color.white.opacity(0.7) : Color.secondary)
+				// At most 56 pt, as in Caker's VM page: the icons are 128 px and blur when stretched over a large preview.
+				OSIconView(name: osIcon)
+					.frame(maxWidth: 56, maxHeight: 56)
+					.padding(6)
+					.opacity(isRunning ? 0.8 : 1)
 			}
 		}
 		.clipShape(RoundedRectangle(cornerRadius: 6))
+	}
+}
+
+/// One of the system icons bundled from the Mac app's `Resources/icons`, like Caker.app's home window shows for each VM.
+struct OSIconView: View {
+	let name: String
+
+	var body: some View {
+		if let image = Self.image(named: name) {
+			Image(uiImage: image)
+				.resizable()
+				.aspectRatio(contentMode: .fit)
+				.accessibilityHidden(true)
+		} else {
+			Image(systemName: name == "mac" ? "apple.logo" : "pc")
+				.resizable()
+				.aspectRatio(contentMode: .fit)
+				.foregroundStyle(.secondary)
+				.accessibilityHidden(true)
+		}
+	}
+
+	@MainActor private static var cache: [String: UIImage] = [:]
+
+	@MainActor private static func image(named name: String) -> UIImage? {
+		if let image = cache[name] {
+			return image
+		}
+
+		guard let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "icons"), let image = UIImage(contentsOfFile: url.path) else {
+			return nil
+		}
+
+		cache[name] = image
+		return image
 	}
 }
 

@@ -24,6 +24,7 @@
 		B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */; };
 		B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */; };
 		C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8317040F76022FC4D6117F88 /* AppModel.swift */; };
+		C7418172AC2A2C97CD33EFAD /* icons in Resources */ = {isa = PBXBuildFile; fileRef = E9D8989776EABE6BE08DB39F /* icons */; };
 		CBC58973812A928004B2DD32 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C528B4CF98A538D666868FC2 /* RootView.swift */; };
 		D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */; };
 		DBDCEF55B7B18113E1CC64E8 /* ServerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A575885B20FCA3962CDEEDA /* ServerSession.swift */; };
@@ -52,6 +53,7 @@
 		A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineDetailView.swift; sourceTree = "<group>"; };
 		C528B4CF98A538D666868FC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CF3381F6572B8BF1EA28D773 /* ServerHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerHomeView.swift; sourceTree = "<group>"; };
+		E9D8989776EABE6BE08DB39F /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; name = icons; path = ../Resources/icons; sourceTree = SOURCE_ROOT; };
 		FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourBrowser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -69,9 +71,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		14B49A46265741A6634CFC2D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				E9D8989776EABE6BE08DB39F /* icons */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		654F69AB0F2FCC0D228F39D8 /* caker */ = {
 			isa = PBXGroup;
 			children = (
+				14B49A46265741A6634CFC2D /* Resources */,
 				C669B75B5C49350C8BEEEE2F /* Sources */,
 			);
 			name = caker;
@@ -243,6 +254,7 @@
 			files = (
 				90A370C840F091B6FF4BC4AB /* Assets.xcassets in Resources */,
 				A194BB8B0E84736C61B88424 /* compose-library in Resources */,
+				C7418172AC2A2C97CD33EFAD /* icons in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

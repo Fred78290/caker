@@ -45,6 +45,10 @@ targets:
       - path: ../Sources/cakedlib/Resources/compose-library
         type: folder
         buildPhase: resources
+      # The system icons of the Mac app (Caker shows them for each VM), bundled as an `icons` folder (OSIconView reads it).
+      - path: ../Resources/icons
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: CakerMobileKit
         product: CakerMobileKit

@@ -29,7 +29,7 @@ struct VirtualMachineDetailView: View {
 				Button {
 					showConsole = true
 				} label: {
-					ScreenshotThumbnail(image: session.screenshots[vm.name], isMacOS: vm.isMacOS, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
+					ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
 						.aspectRatio(16 / 10, contentMode: .fit)
 						.frame(maxWidth: .infinity)
 						.overlay(alignment: .bottomTrailing) {
@@ -48,6 +48,9 @@ struct VirtualMachineDetailView: View {
 				.listRowInsets(EdgeInsets())
 
 				HStack {
+					OSIconView(name: OSIcon.name(for: vm))
+						.frame(width: 28, height: 28)
+
 					StateBadge(state: vm.state)
 
 					if session.busy.contains(vm.name) {

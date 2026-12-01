@@ -242,3 +242,29 @@ final class ErrorTextTests: XCTestCase {
 		XCTAssertEqual(ErrorText.describe(CakedClientError.failed("nope")), "nope")
 	}
 }
+
+final class OSIconTests: XCTestCase {
+	func testNamesFollowCakerApp() {
+		XCTAssertEqual(OSIcon.name(for: "ubuntu"), "ubuntu")
+		XCTAssertEqual(OSIcon.name(for: "Ubuntu-Server"), "ubuntu")
+		XCTAssertEqual(OSIcon.name(for: "redhat"), "red-hat")
+		XCTAssertEqual(OSIcon.name(for: "popos"), "pop-os")
+		XCTAssertEqual(OSIcon.name(for: "darwin"), "mac")
+		XCTAssertEqual(OSIcon.name(for: "openSUSE"), "suse")
+		XCTAssertEqual(OSIcon.name(for: "plan9"), "linux")
+	}
+
+	func testVirtualMachineIcon() {
+		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "m", state: .stopped, osName: "macos26", isMacOS: true)), "mac")
+		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "f", state: .stopped, osName: "fedora")), "fedora")
+		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "x", state: .stopped)), "linux")
+	}
+
+	func testEveryIconIsBundled() throws {
+		let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Resources/icons").standardizedFileURL
+
+		for name in OSIcon.knownNames {
+			XCTAssertTrue(FileManager.default.fileExists(atPath: icons.appendingPathComponent("\(name).png").path), name)
+		}
+	}
+}
