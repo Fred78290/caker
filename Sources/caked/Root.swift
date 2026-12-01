@@ -96,6 +96,7 @@ struct Root: ParsableCommand {
 				Build.self,
 				Provision.self,
 				Certificates.self,
+				ClientAuth.self,
 				Configure.self,
 				Delete.self,
 				Down.self,

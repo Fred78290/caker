@@ -33,6 +33,19 @@ Référence rapide des commandes pour les opérations quotidiennes courantes.
 - Supprimer un certificat :
   - `cakectl certificate delete <fingerprint-or-name>`
 
+## Certificats clients gRPC (`cakectl auth` / `caked auth`)
+
+Certificats signés par l'autorité de certification de `caked`, pour connecter `cakectl` (ou Caker.app, ou l'app iOS) à un service distant en TLS mutuel. Un service qui écoute en TLS avec ses propres certificats et sans phrase de passe n'accepte que son certificat client (`certs/client.pem`) et ces certificats, tant qu'ils ne sont ni supprimés ni expirés.
+
+- Créer un certificat (écrit `<name>.pem`, `<name>.key` et `ca.pem` dans le répertoire courant ou `--output`) :
+  - `cakectl auth create <name> [--days 365] [--output <dir>] [--force]`
+  - `caked auth create <name> ...` (sur la machine du service, sans passer par lui)
+- Se connecter avec :
+  - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert <name>.pem --tls-key <name>.key list`
+- Lister / supprimer :
+  - `cakectl auth list`
+  - `cakectl auth delete <name-or-fingerprint>` (les nouvelles connexions sont refusées, celles déjà ouvertes restent ouvertes)
+
 ## Accès invité (`cakectl`)
 
 - Exécuter une commande dans l'invité :
@@ -275,6 +288,19 @@ Quick command reference for common daily operations.
   - `cakectl certificate get <fingerprint-or-name>`
 - Remove a certificate:
   - `cakectl certificate delete <fingerprint-or-name>`
+
+## gRPC client certificates (`cakectl auth` / `caked auth`)
+
+Certificates signed by `caked`'s CA, to connect `cakectl` (or Caker.app, or the iOS app) to a remote service with mutual TLS. A service listening with TLS, its own certificates and no pass phrase accepts only its own client certificate (`certs/client.pem`) and these certificates, as long as they are neither deleted nor expired.
+
+- Create a certificate (writes `<name>.pem`, `<name>.key` and `ca.pem` in the current directory or `--output`):
+  - `cakectl auth create <name> [--days 365] [--output <dir>] [--force]`
+  - `caked auth create <name> ...` (on the service's host, without going through it)
+- Connect with:
+  - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert <name>.pem --tls-key <name>.key list`
+- List / delete:
+  - `cakectl auth list`
+  - `cakectl auth delete <name-or-fingerprint>` (new connections are refused, open ones stay open)
 
 ## Guest access (`cakectl`)
 

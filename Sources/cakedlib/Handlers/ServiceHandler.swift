@@ -113,6 +113,19 @@ public struct ServiceHandler {
 		return url.path(percentEncoded: false)
 	}
 
+	/// With caked's own CA, only its own client certificate and the ones issued by `auth create` (and
+	/// not deleted or expired) are accepted. With another CA, any certificate it signed is accepted, as before.
+	static func clientCertificateVerification(caCert: String, runMode: Utils.RunMode) throws -> NIOSSLCustomVerificationCallback? {
+		let certificates = try CertificatesLocation.getCertificats(runMode: runMode)
+		let ownCA = certificates.caCertURL.resolvingSymlinksInPath().path(percentEncoded: false)
+
+		guard URL(fileURLWithPath: caCert).resolvingSymlinksInPath().path(percentEncoded: false) == ownCA else {
+			return nil
+		}
+
+		return try ClientCertificateVerifier(store: ClientCertificateStore(certificates: certificates)).callback
+	}
+
 	public static func createServer(
 		eventLoopGroup: EventLoopGroup,
 		runMode: Utils.RunMode,
@@ -155,7 +168,9 @@ public struct ServiceHandler {
 					guard let caCert = caCert else {
 						throw ServiceError(String(localized: "a CA certificate is required when TLS is enabled without a password"))
 					}
-					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .noHostnameVerification)
+					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
+						caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .noHostnameVerification,
+						customVerificationCallback: try Self.clientCertificateVerification(caCert: caCert, runMode: runMode))
 				} else {
 					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(caCert: nil, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .none)
 				}

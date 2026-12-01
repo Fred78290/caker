@@ -77,7 +77,7 @@ extension Caked {
 }
 
 extension GRPCTLSConfiguration {
-	static public func makeServerConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .none, requireALPN: Bool = false) throws -> GRPCTLSConfiguration {
+	static public func makeServerConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .none, requireALPN: Bool = false, customVerificationCallback: NIOSSLCustomVerificationCallback? = nil) throws -> GRPCTLSConfiguration {
 		
 		let tlsCert = try NIOSSLCertificate.fromPEMFile(tlsCert)
 		let tlsKey = try NIOSSLPrivateKey(file: tlsKey, format: .pem)
@@ -95,7 +95,8 @@ extension GRPCTLSConfiguration {
 			privateKey: .privateKey(tlsKey),
 			trustRoots: trustRoots,
 			certificateVerification: certificateVerification,
-			requireALPN: requireALPN)
+			requireALPN: requireALPN,
+			customVerificationCallback: customVerificationCallback)
 	}
 	
 	static public func makeClientConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .noHostnameVerification) throws -> GRPCTLSConfiguration {

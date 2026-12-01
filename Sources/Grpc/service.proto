@@ -1457,13 +1457,38 @@ message Caked {
         repeated string pem = 1;
       }
 
+      // A gRPC client certificate issued by `auth create`, signed by caked's CA.
+      message ClientCertificate {
+        string name        = 1;
+        string fingerprint = 2;
+        string serial      = 3;
+        int64  createdAt   = 4; // seconds since 1970
+        int64  expiresAt   = 5; // seconds since 1970
+      }
+
+      // The issued certificate with its private key and the CA to trust the server with.
+      // The private key is never stored by caked: it is only sent once, in this reply.
+      message ClientCertificateCreated {
+        ClientCertificate certificate = 1;
+        string            clientCert  = 2;
+        string            clientKey   = 3;
+        string            caCert      = 4;
+      }
+
+      message ListClientCertificatesReply {
+        repeated ClientCertificate certificates = 1;
+      }
+
       optional string reason  = 1;
       bool            success = 2;
 
       oneof response {
-        Certificate           added = 3;
-        ListCertificatesReply list  = 4;
-        PEMDocument           get   = 5;
+        Certificate                 added       = 3;
+        ListCertificatesReply       list        = 4;
+        PEMDocument                 get         = 5;
+        ClientCertificateCreated    authCreated = 6;
+        ListClientCertificatesReply authList    = 7;
+        ClientCertificate           authDeleted = 8;
       }
     }
 
@@ -1632,6 +1657,10 @@ message Caked {
       delete = 2;
       list   = 3;
       get    = 4;
+      // gRPC client certificates (`auth` command)
+      authCreate = 5;
+      authList   = 6;
+      authDelete = 7;
     }
 
     message CertificateAddRequest {
@@ -1647,11 +1676,17 @@ message Caked {
       string name = 1;
     }
 
+    message CertificateAuthCreateRequest {
+      string name = 1;
+      int32  days = 2; // validity in days, 0 = default
+    }
+
     CertificateCommand command = 1;
     oneof request {
       CertificateAddRequest    addRequest    = 2;
       CertificateDeleteRequest deleteRequest = 3;
       CertificateGetRequest    getRequest    = 4;
+      CertificateAuthCreateRequest authCreateRequest = 5;
     }
   }
 }

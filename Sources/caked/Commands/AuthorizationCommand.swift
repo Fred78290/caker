@@ -17,8 +17,8 @@
 			commandName: "authorization",
 			abstract: String(localized: "Enable or disable privileged operations for Caker"),
 			discussion: String(localized: "Allows enabling or disabling privileged operations for Caker."),
-			subcommands: [Enable.self, Disable.self, CheckConnectivity.self],
-			aliases: ["auth"])
+			// No `auth` alias: `caked auth` manages the gRPC client certificates.
+			subcommands: [Enable.self, Disable.self, CheckConnectivity.self])
 
 		private static func cakerPathExecutable() -> FilePath {
 			let executableURL = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])

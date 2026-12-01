@@ -31,6 +31,11 @@ public struct CertificatesLocation: Codable {
 		self.serverCertURL = URL(fileURLWithPath: "server.pem", relativeTo: certHome).absoluteURL
 	}
 
+	/// Registry of the client certificates issued with this CA (`ClientCertificateStore`).
+	public var clientsRegistryURL: URL {
+		URL(fileURLWithPath: "clients.json", relativeTo: self.certHome).absoluteURL
+	}
+
 	public func isValid() -> Bool {
 		self.files.allSatisfy {
 			FileManager.default.fileExists(atPath: $0.path(percentEncoded: false))
@@ -45,6 +50,9 @@ public struct CertificatesLocation: Codable {
 				caKeyURL: self.caKeyURL, caCertURL: self.caCertURL,
 				serverKeyURL: self.serverKeyURL, serverCertURL: self.serverCertURL,
 				clientKeyURL: self.clientKeyURL, clientCertURL: self.clientCertURL)
+
+			// Certificates issued with the previous CA can no longer be verified.
+			try? FileManager.default.removeItem(at: self.clientsRegistryURL)
 		}
 
 		return self
