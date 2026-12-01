@@ -14,6 +14,7 @@ public enum OSIcon {
 		"arch-linux",
 		"backtrack",
 		"centos",
+		"darwin",
 		"debian",
 		"elementary-os",
 		"fedora",
@@ -49,15 +50,11 @@ public enum OSIcon {
 			return "pop-os"
 		}
 
-		if osName == "darwin" {
-			return "mac"
-		}
-
 		return knownNames.first { osName.contains($0) } ?? "linux"
 	}
 
 	/// The icon of a VM: macOS for a macOS guest, else its configured system, else the generic Linux one.
 	public static func name(for vm: VirtualMachineSummary) -> String {
-		vm.isMacOS ? "mac" : name(for: vm.osName ?? "linux")
+		vm.isMacOS ? "darwin" : name(for: vm.osName ?? "linux")
 	}
 }
