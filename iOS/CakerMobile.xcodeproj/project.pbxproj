@@ -19,20 +19,144 @@
 		6EE674F35320C9E94EBBC513 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39538B544E485110F370A3BA /* ConsoleView.swift */; };
 		835052BFCD2FEC0DF1F7B968 /* CreateVirtualMachineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49DABE531E7C4B61CB273CD9 /* CreateVirtualMachineView.swift */; };
 		90A370C840F091B6FF4BC4AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 47E3F12F78F1FD31054C36FE /* Assets.xcassets */; };
-		A194BB8B0E84736C61B88424 /* compose-library in Resources */ = {isa = PBXBuildFile; fileRef = 83680922D86F19AC8868E053 /* compose-library */; };
+		9B341EFD30BF1545003E2616 /* almalinux.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE130BF14EA003E2616 /* almalinux.png */; };
+		9B341EFE30BF1545003E2616 /* alpine.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE230BF14EA003E2616 /* alpine.png */; };
+		9B341EFF30BF1545003E2616 /* arch-linux.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE330BF14EA003E2616 /* arch-linux.png */; };
+		9B341F0030BF1545003E2616 /* backtrack.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE430BF14EA003E2616 /* backtrack.png */; };
+		9B341F0130BF1545003E2616 /* centos.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE530BF14EA003E2616 /* centos.png */; };
+		9B341F0230BF1545003E2616 /* debian.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE630BF14EA003E2616 /* debian.png */; };
+		9B341F0330BF1545003E2616 /* elementary-os.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE730BF14EA003E2616 /* elementary-os.png */; };
+		9B341F0430BF1545003E2616 /* fedora.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE830BF14EA003E2616 /* fedora.png */; };
+		9B341F0530BF1545003E2616 /* gentoo.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EE930BF14EA003E2616 /* gentoo.png */; };
+		9B341F0630BF1545003E2616 /* knoppix.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EEA30BF14EA003E2616 /* knoppix.png */; };
+		9B341F0730BF1545003E2616 /* kubuntu.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EEB30BF14EA003E2616 /* kubuntu.png */; };
+		9B341F0830BF1545003E2616 /* linux.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EEC30BF14EA003E2616 /* linux.png */; };
+		9B341F0930BF1545003E2616 /* lubuntu.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EED30BF14EA003E2616 /* lubuntu.png */; };
+		9B341F0A30BF1545003E2616 /* mac.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EEE30BF14EA003E2616 /* mac.png */; };
+		9B341F0B30BF1545003E2616 /* mandriva.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EEF30BF14EA003E2616 /* mandriva.png */; };
+		9B341F0C30BF1545003E2616 /* mint.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF030BF14EA003E2616 /* mint.png */; };
+		9B341F0D30BF1545003E2616 /* openwrt.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF130BF14EA003E2616 /* openwrt.png */; };
+		9B341F0E30BF1545003E2616 /* pop-os.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF230BF14EA003E2616 /* pop-os.png */; };
+		9B341F0F30BF1545003E2616 /* red-hat.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF330BF14EA003E2616 /* red-hat.png */; };
+		9B341F1030BF1545003E2616 /* slackware.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF430BF14EA003E2616 /* slackware.png */; };
+		9B341F1130BF1545003E2616 /* suse.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF530BF14EA003E2616 /* suse.png */; };
+		9B341F1230BF1545003E2616 /* syllable.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF630BF14EA003E2616 /* syllable.png */; };
+		9B341F1330BF1545003E2616 /* ubuntu.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF730BF14EA003E2616 /* ubuntu.png */; };
+		9B341F1430BF1545003E2616 /* webos.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF830BF14EA003E2616 /* webos.png */; };
+		9B341F1530BF1545003E2616 /* windows.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EF930BF14EA003E2616 /* windows.png */; };
+		9B341F1630BF1545003E2616 /* xubuntu.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341EFA30BF14EA003E2616 /* xubuntu.png */; };
+		9B341F3330BF15DF003E2616 /* alpine-dev.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1730BF15B5003E2616 /* alpine-dev.yml */; };
+		9B341F3430BF15DF003E2616 /* ansible-lab.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1830BF15B5003E2616 /* ansible-lab.yml */; };
+		9B341F3530BF15DF003E2616 /* docker-host.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1930BF15B5003E2616 /* docker-host.yml */; };
+		9B341F3630BF15DF003E2616 /* docker-host-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1A30BF15B5003E2616 /* docker-host-alpine.yml */; };
+		9B341F3730BF15DF003E2616 /* garage.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1B30BF15B5003E2616 /* garage.yml */; };
+		9B341F3830BF15DF003E2616 /* gitea.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1C30BF15B5003E2616 /* gitea.yml */; };
+		9B341F3930BF15DF003E2616 /* index.json in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1D30BF15B5003E2616 /* index.json */; };
+		9B341F3A30BF15DF003E2616 /* k3s.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1E30BF15B5003E2616 /* k3s.yml */; };
+		9B341F3B30BF15DF003E2616 /* k3s-cluster.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F1F30BF15B5003E2616 /* k3s-cluster.yml */; };
+		9B341F3C30BF15DF003E2616 /* lamp.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2030BF15B5003E2616 /* lamp.yml */; };
+		9B341F3D30BF15DF003E2616 /* lemp.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2130BF15B5003E2616 /* lemp.yml */; };
+		9B341F3E30BF15DF003E2616 /* lemp-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2230BF15B5003E2616 /* lemp-alpine.yml */; };
+		9B341F3F30BF15DF003E2616 /* mariadb-phpmyadmin.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2330BF15B5003E2616 /* mariadb-phpmyadmin.yml */; };
+		9B341F4030BF15DF003E2616 /* nextcloud.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2430BF15B5003E2616 /* nextcloud.yml */; };
+		9B341F4130BF15DF003E2616 /* nodejs-redis.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2530BF15B5003E2616 /* nodejs-redis.yml */; };
+		9B341F4230BF15DF003E2616 /* postgres.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2630BF15B5003E2616 /* postgres.yml */; };
+		9B341F4330BF15DF003E2616 /* postgres-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2730BF15B5003E2616 /* postgres-alpine.yml */; };
+		9B341F4430BF15DF003E2616 /* postgres-patroni.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2830BF15B5003E2616 /* postgres-patroni.yml */; };
+		9B341F4530BF15DF003E2616 /* prometheus-grafana.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2930BF15B5003E2616 /* prometheus-grafana.yml */; };
+		9B341F4630BF15DF003E2616 /* prometheus-grafana-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2A30BF15B5003E2616 /* prometheus-grafana-alpine.yml */; };
+		9B341F4730BF15DF003E2616 /* python-postgres.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2B30BF15B5003E2616 /* python-postgres.yml */; };
+		9B341F4830BF15DF003E2616 /* rabbitmq.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2C30BF15B5003E2616 /* rabbitmq.yml */; };
+		9B341F4930BF15DF003E2616 /* redis.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2D30BF15B5003E2616 /* redis.yml */; };
+		9B341F4A30BF15DF003E2616 /* redis-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2E30BF15B5003E2616 /* redis-alpine.yml */; };
+		9B341F4B30BF15DF003E2616 /* ubuntu-dev.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2F30BF15B5003E2616 /* ubuntu-dev.yml */; };
+		9B341F4C30BF15DF003E2616 /* vaultwarden-caddy.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F3030BF15B5003E2616 /* vaultwarden-caddy.yml */; };
 		A88BB4F337ECDEA1319AF494 /* ImageCacheView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1613447E9F083AF48AF76575 /* ImageCacheView.swift */; };
 		A9A59C88A567C0D2B3933DEE /* RoyalVNCKitStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */; };
 		B4C4174290B695170946A058 /* ShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28089A96DEECF10E2CDCBC24 /* ShellView.swift */; };
 		B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */; };
 		B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */; };
 		C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8317040F76022FC4D6117F88 /* AppModel.swift */; };
-		C7418172AC2A2C97CD33EFAD /* icons in Resources */ = {isa = PBXBuildFile; fileRef = E9D8989776EABE6BE08DB39F /* icons */; };
 		CBC58973812A928004B2DD32 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C528B4CF98A538D666868FC2 /* RootView.swift */; };
 		D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */; };
 		DBDCEF55B7B18113E1CC64E8 /* ServerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A575885B20FCA3962CDEEDA /* ServerSession.swift */; };
 		DC7FEC079EF3087F42C56CB9 /* ServerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439A428ECFCE03484BE72947 /* ServerListView.swift */; };
 		F0B499809D6C3DC596A83DC6 /* NetworksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD04ECA281750BE921FE3D0 /* NetworksView.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9B341EFC30BF1534003E2616 /* Icons */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = icons;
+			dstSubfolderSpec = 7;
+			files = (
+				9B341EFD30BF1545003E2616 /* almalinux.png in Icons */,
+				9B341EFE30BF1545003E2616 /* alpine.png in Icons */,
+				9B341EFF30BF1545003E2616 /* arch-linux.png in Icons */,
+				9B341F0030BF1545003E2616 /* backtrack.png in Icons */,
+				9B341F0130BF1545003E2616 /* centos.png in Icons */,
+				9B341F0230BF1545003E2616 /* debian.png in Icons */,
+				9B341F0330BF1545003E2616 /* elementary-os.png in Icons */,
+				9B341F0430BF1545003E2616 /* fedora.png in Icons */,
+				9B341F0530BF1545003E2616 /* gentoo.png in Icons */,
+				9B341F0630BF1545003E2616 /* knoppix.png in Icons */,
+				9B341F0730BF1545003E2616 /* kubuntu.png in Icons */,
+				9B341F0830BF1545003E2616 /* linux.png in Icons */,
+				9B341F0930BF1545003E2616 /* lubuntu.png in Icons */,
+				9B341F0A30BF1545003E2616 /* mac.png in Icons */,
+				9B341F0B30BF1545003E2616 /* mandriva.png in Icons */,
+				9B341F0C30BF1545003E2616 /* mint.png in Icons */,
+				9B341F0D30BF1545003E2616 /* openwrt.png in Icons */,
+				9B341F0E30BF1545003E2616 /* pop-os.png in Icons */,
+				9B341F0F30BF1545003E2616 /* red-hat.png in Icons */,
+				9B341F1030BF1545003E2616 /* slackware.png in Icons */,
+				9B341F1130BF1545003E2616 /* suse.png in Icons */,
+				9B341F1230BF1545003E2616 /* syllable.png in Icons */,
+				9B341F1330BF1545003E2616 /* ubuntu.png in Icons */,
+				9B341F1430BF1545003E2616 /* webos.png in Icons */,
+				9B341F1530BF1545003E2616 /* windows.png in Icons */,
+				9B341F1630BF1545003E2616 /* xubuntu.png in Icons */,
+			);
+			name = Icons;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9B341F3230BF15C1003E2616 /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "compose-library";
+			dstSubfolderSpec = 7;
+			files = (
+				9B341F3330BF15DF003E2616 /* alpine-dev.yml in CopyFiles */,
+				9B341F3430BF15DF003E2616 /* ansible-lab.yml in CopyFiles */,
+				9B341F3530BF15DF003E2616 /* docker-host.yml in CopyFiles */,
+				9B341F3630BF15DF003E2616 /* docker-host-alpine.yml in CopyFiles */,
+				9B341F3730BF15DF003E2616 /* garage.yml in CopyFiles */,
+				9B341F3830BF15DF003E2616 /* gitea.yml in CopyFiles */,
+				9B341F3930BF15DF003E2616 /* index.json in CopyFiles */,
+				9B341F3A30BF15DF003E2616 /* k3s.yml in CopyFiles */,
+				9B341F3B30BF15DF003E2616 /* k3s-cluster.yml in CopyFiles */,
+				9B341F3C30BF15DF003E2616 /* lamp.yml in CopyFiles */,
+				9B341F3D30BF15DF003E2616 /* lemp.yml in CopyFiles */,
+				9B341F3E30BF15DF003E2616 /* lemp-alpine.yml in CopyFiles */,
+				9B341F3F30BF15DF003E2616 /* mariadb-phpmyadmin.yml in CopyFiles */,
+				9B341F4030BF15DF003E2616 /* nextcloud.yml in CopyFiles */,
+				9B341F4130BF15DF003E2616 /* nodejs-redis.yml in CopyFiles */,
+				9B341F4230BF15DF003E2616 /* postgres.yml in CopyFiles */,
+				9B341F4330BF15DF003E2616 /* postgres-alpine.yml in CopyFiles */,
+				9B341F4430BF15DF003E2616 /* postgres-patroni.yml in CopyFiles */,
+				9B341F4530BF15DF003E2616 /* prometheus-grafana.yml in CopyFiles */,
+				9B341F4630BF15DF003E2616 /* prometheus-grafana-alpine.yml in CopyFiles */,
+				9B341F4730BF15DF003E2616 /* python-postgres.yml in CopyFiles */,
+				9B341F4830BF15DF003E2616 /* rabbitmq.yml in CopyFiles */,
+				9B341F4930BF15DF003E2616 /* redis.yml in CopyFiles */,
+				9B341F4A30BF15DF003E2616 /* redis-alpine.yml in CopyFiles */,
+				9B341F4B30BF15DF003E2616 /* ubuntu-dev.yml in CopyFiles */,
+				9B341F4C30BF15DF003E2616 /* vaultwarden-caddy.yml in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		141D15C3813C585EB528AEAF /* ComposeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeViews.swift; sourceTree = "<group>"; };
@@ -51,13 +175,63 @@
 		7BD04ECA281750BE921FE3D0 /* NetworksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworksView.swift; sourceTree = "<group>"; };
 		7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakerMobileApp.swift; sourceTree = "<group>"; };
 		8317040F76022FC4D6117F88 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
-		83680922D86F19AC8868E053 /* compose-library */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "compose-library"; path = "../Sources/cakedlib/Resources/compose-library"; sourceTree = SOURCE_ROOT; };
-		9BCD3427F6678AA203076E0E /* CakerMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CakerMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9B341EE130BF14EA003E2616 /* almalinux.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = almalinux.png; sourceTree = "<group>"; };
+		9B341EE230BF14EA003E2616 /* alpine.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = alpine.png; sourceTree = "<group>"; };
+		9B341EE330BF14EA003E2616 /* arch-linux.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "arch-linux.png"; sourceTree = "<group>"; };
+		9B341EE430BF14EA003E2616 /* backtrack.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = backtrack.png; sourceTree = "<group>"; };
+		9B341EE530BF14EA003E2616 /* centos.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = centos.png; sourceTree = "<group>"; };
+		9B341EE630BF14EA003E2616 /* debian.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = debian.png; sourceTree = "<group>"; };
+		9B341EE730BF14EA003E2616 /* elementary-os.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "elementary-os.png"; sourceTree = "<group>"; };
+		9B341EE830BF14EA003E2616 /* fedora.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = fedora.png; sourceTree = "<group>"; };
+		9B341EE930BF14EA003E2616 /* gentoo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = gentoo.png; sourceTree = "<group>"; };
+		9B341EEA30BF14EA003E2616 /* knoppix.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = knoppix.png; sourceTree = "<group>"; };
+		9B341EEB30BF14EA003E2616 /* kubuntu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = kubuntu.png; sourceTree = "<group>"; };
+		9B341EEC30BF14EA003E2616 /* linux.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = linux.png; sourceTree = "<group>"; };
+		9B341EED30BF14EA003E2616 /* lubuntu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = lubuntu.png; sourceTree = "<group>"; };
+		9B341EEE30BF14EA003E2616 /* mac.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = mac.png; sourceTree = "<group>"; };
+		9B341EEF30BF14EA003E2616 /* mandriva.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = mandriva.png; sourceTree = "<group>"; };
+		9B341EF030BF14EA003E2616 /* mint.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = mint.png; sourceTree = "<group>"; };
+		9B341EF130BF14EA003E2616 /* openwrt.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = openwrt.png; sourceTree = "<group>"; };
+		9B341EF230BF14EA003E2616 /* pop-os.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "pop-os.png"; sourceTree = "<group>"; };
+		9B341EF330BF14EA003E2616 /* red-hat.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "red-hat.png"; sourceTree = "<group>"; };
+		9B341EF430BF14EA003E2616 /* slackware.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = slackware.png; sourceTree = "<group>"; };
+		9B341EF530BF14EA003E2616 /* suse.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = suse.png; sourceTree = "<group>"; };
+		9B341EF630BF14EA003E2616 /* syllable.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = syllable.png; sourceTree = "<group>"; };
+		9B341EF730BF14EA003E2616 /* ubuntu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ubuntu.png; sourceTree = "<group>"; };
+		9B341EF830BF14EA003E2616 /* webos.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = webos.png; sourceTree = "<group>"; };
+		9B341EF930BF14EA003E2616 /* windows.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = windows.png; sourceTree = "<group>"; };
+		9B341EFA30BF14EA003E2616 /* xubuntu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = xubuntu.png; sourceTree = "<group>"; };
+		9B341F1730BF15B5003E2616 /* alpine-dev.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "alpine-dev.yml"; sourceTree = "<group>"; };
+		9B341F1830BF15B5003E2616 /* ansible-lab.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "ansible-lab.yml"; sourceTree = "<group>"; };
+		9B341F1930BF15B5003E2616 /* docker-host.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "docker-host.yml"; sourceTree = "<group>"; };
+		9B341F1A30BF15B5003E2616 /* docker-host-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "docker-host-alpine.yml"; sourceTree = "<group>"; };
+		9B341F1B30BF15B5003E2616 /* garage.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = garage.yml; sourceTree = "<group>"; };
+		9B341F1C30BF15B5003E2616 /* gitea.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = gitea.yml; sourceTree = "<group>"; };
+		9B341F1D30BF15B5003E2616 /* index.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = index.json; sourceTree = "<group>"; };
+		9B341F1E30BF15B5003E2616 /* k3s.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = k3s.yml; sourceTree = "<group>"; };
+		9B341F1F30BF15B5003E2616 /* k3s-cluster.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "k3s-cluster.yml"; sourceTree = "<group>"; };
+		9B341F2030BF15B5003E2616 /* lamp.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = lamp.yml; sourceTree = "<group>"; };
+		9B341F2130BF15B5003E2616 /* lemp.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = lemp.yml; sourceTree = "<group>"; };
+		9B341F2230BF15B5003E2616 /* lemp-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "lemp-alpine.yml"; sourceTree = "<group>"; };
+		9B341F2330BF15B5003E2616 /* mariadb-phpmyadmin.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "mariadb-phpmyadmin.yml"; sourceTree = "<group>"; };
+		9B341F2430BF15B5003E2616 /* nextcloud.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = nextcloud.yml; sourceTree = "<group>"; };
+		9B341F2530BF15B5003E2616 /* nodejs-redis.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "nodejs-redis.yml"; sourceTree = "<group>"; };
+		9B341F2630BF15B5003E2616 /* postgres.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = postgres.yml; sourceTree = "<group>"; };
+		9B341F2730BF15B5003E2616 /* postgres-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "postgres-alpine.yml"; sourceTree = "<group>"; };
+		9B341F2830BF15B5003E2616 /* postgres-patroni.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "postgres-patroni.yml"; sourceTree = "<group>"; };
+		9B341F2930BF15B5003E2616 /* prometheus-grafana.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "prometheus-grafana.yml"; sourceTree = "<group>"; };
+		9B341F2A30BF15B5003E2616 /* prometheus-grafana-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "prometheus-grafana-alpine.yml"; sourceTree = "<group>"; };
+		9B341F2B30BF15B5003E2616 /* python-postgres.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "python-postgres.yml"; sourceTree = "<group>"; };
+		9B341F2C30BF15B5003E2616 /* rabbitmq.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = rabbitmq.yml; sourceTree = "<group>"; };
+		9B341F2D30BF15B5003E2616 /* redis.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = redis.yml; sourceTree = "<group>"; };
+		9B341F2E30BF15B5003E2616 /* redis-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "redis-alpine.yml"; sourceTree = "<group>"; };
+		9B341F2F30BF15B5003E2616 /* ubuntu-dev.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "ubuntu-dev.yml"; sourceTree = "<group>"; };
+		9B341F3030BF15B5003E2616 /* vaultwarden-caddy.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "vaultwarden-caddy.yml"; sourceTree = "<group>"; };
+		9BCD3427F6678AA203076E0E /* Caker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9EF031C60A73E18810EAF7E6 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineDetailView.swift; sourceTree = "<group>"; };
 		C528B4CF98A538D666868FC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CF3381F6572B8BF1EA28D773 /* ServerHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerHomeView.swift; sourceTree = "<group>"; };
-		E9D8989776EABE6BE08DB39F /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; name = icons; path = ../Resources/icons; sourceTree = SOURCE_ROOT; };
 		FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourBrowser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -78,7 +252,7 @@
 		14B49A46265741A6634CFC2D /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				E9D8989776EABE6BE08DB39F /* icons */,
+				9B341EFB30BF14EA003E2616 /* Icons */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -104,6 +278,74 @@
 			path = Model;
 			sourceTree = "<group>";
 		};
+		9B341EFB30BF14EA003E2616 /* Icons */ = {
+			isa = PBXGroup;
+			children = (
+				9B341EE130BF14EA003E2616 /* almalinux.png */,
+				9B341EE230BF14EA003E2616 /* alpine.png */,
+				9B341EE330BF14EA003E2616 /* arch-linux.png */,
+				9B341EE430BF14EA003E2616 /* backtrack.png */,
+				9B341EE530BF14EA003E2616 /* centos.png */,
+				9B341EE630BF14EA003E2616 /* debian.png */,
+				9B341EE730BF14EA003E2616 /* elementary-os.png */,
+				9B341EE830BF14EA003E2616 /* fedora.png */,
+				9B341EE930BF14EA003E2616 /* gentoo.png */,
+				9B341EEA30BF14EA003E2616 /* knoppix.png */,
+				9B341EEB30BF14EA003E2616 /* kubuntu.png */,
+				9B341EEC30BF14EA003E2616 /* linux.png */,
+				9B341EED30BF14EA003E2616 /* lubuntu.png */,
+				9B341EEE30BF14EA003E2616 /* mac.png */,
+				9B341EEF30BF14EA003E2616 /* mandriva.png */,
+				9B341EF030BF14EA003E2616 /* mint.png */,
+				9B341EF130BF14EA003E2616 /* openwrt.png */,
+				9B341EF230BF14EA003E2616 /* pop-os.png */,
+				9B341EF330BF14EA003E2616 /* red-hat.png */,
+				9B341EF430BF14EA003E2616 /* slackware.png */,
+				9B341EF530BF14EA003E2616 /* suse.png */,
+				9B341EF630BF14EA003E2616 /* syllable.png */,
+				9B341EF730BF14EA003E2616 /* ubuntu.png */,
+				9B341EF830BF14EA003E2616 /* webos.png */,
+				9B341EF930BF14EA003E2616 /* windows.png */,
+				9B341EFA30BF14EA003E2616 /* xubuntu.png */,
+			);
+			name = Icons;
+			path = ../Resources/Icons;
+			sourceTree = SOURCE_ROOT;
+		};
+		9B341F3130BF15B5003E2616 /* compose-library */ = {
+			isa = PBXGroup;
+			children = (
+				9B341F1730BF15B5003E2616 /* alpine-dev.yml */,
+				9B341F1830BF15B5003E2616 /* ansible-lab.yml */,
+				9B341F1930BF15B5003E2616 /* docker-host.yml */,
+				9B341F1A30BF15B5003E2616 /* docker-host-alpine.yml */,
+				9B341F1B30BF15B5003E2616 /* garage.yml */,
+				9B341F1C30BF15B5003E2616 /* gitea.yml */,
+				9B341F1D30BF15B5003E2616 /* index.json */,
+				9B341F1E30BF15B5003E2616 /* k3s.yml */,
+				9B341F1F30BF15B5003E2616 /* k3s-cluster.yml */,
+				9B341F2030BF15B5003E2616 /* lamp.yml */,
+				9B341F2130BF15B5003E2616 /* lemp.yml */,
+				9B341F2230BF15B5003E2616 /* lemp-alpine.yml */,
+				9B341F2330BF15B5003E2616 /* mariadb-phpmyadmin.yml */,
+				9B341F2430BF15B5003E2616 /* nextcloud.yml */,
+				9B341F2530BF15B5003E2616 /* nodejs-redis.yml */,
+				9B341F2630BF15B5003E2616 /* postgres.yml */,
+				9B341F2730BF15B5003E2616 /* postgres-alpine.yml */,
+				9B341F2830BF15B5003E2616 /* postgres-patroni.yml */,
+				9B341F2930BF15B5003E2616 /* prometheus-grafana.yml */,
+				9B341F2A30BF15B5003E2616 /* prometheus-grafana-alpine.yml */,
+				9B341F2B30BF15B5003E2616 /* python-postgres.yml */,
+				9B341F2C30BF15B5003E2616 /* rabbitmq.yml */,
+				9B341F2D30BF15B5003E2616 /* redis.yml */,
+				9B341F2E30BF15B5003E2616 /* redis-alpine.yml */,
+				9B341F2F30BF15B5003E2616 /* ubuntu-dev.yml */,
+				9B341F3030BF15B5003E2616 /* vaultwarden-caddy.yml */,
+			);
+			name = "compose-library";
+			path = "../Sources/cakedlib/Resources/compose-library";
+			sourceTree = SOURCE_ROOT;
+		};
 		A288E0AB891F41BBB5668F58 /* CakerMobile */ = {
 			isa = PBXGroup;
 			children = (
@@ -119,7 +361,7 @@
 		AF88817E6F5D614C621189D9 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				83680922D86F19AC8868E053 /* compose-library */,
+				9B341F3130BF15B5003E2616 /* compose-library */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -139,7 +381,7 @@
 		BB5F66D461D5C1325A7B79C9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				9BCD3427F6678AA203076E0E /* CakerMobile.app */,
+				9BCD3427F6678AA203076E0E /* Caker.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -199,6 +441,8 @@
 				D7E0032A0EB00ABA12E92755 /* Sources */,
 				6D840B7897115FC8EEF0C6E8 /* Resources */,
 				A2DCBF4CE12B06E6F6B34459 /* Frameworks */,
+				9B341EFC30BF1534003E2616 /* Icons */,
+				9B341F3230BF15C1003E2616 /* CopyFiles */,
 			);
 			buildRules = (
 			);
@@ -211,7 +455,7 @@
 				63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */,
 			);
 			productName = CakerMobile;
-			productReference = 9BCD3427F6678AA203076E0E /* CakerMobile.app */;
+			productReference = 9BCD3427F6678AA203076E0E /* Caker.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -221,7 +465,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					DC55A5B9282CE2297EC673D5 = {
 						DevelopmentTeam = LE7988HTRN;
@@ -259,8 +503,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				90A370C840F091B6FF4BC4AB /* Assets.xcassets in Resources */,
-				A194BB8B0E84736C61B88424 /* compose-library in Resources */,
-				C7418172AC2A2C97CD33EFAD /* icons in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -356,6 +598,7 @@
 				DEVELOPMENT_TEAM = LE7988HTRN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -377,6 +620,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -443,6 +687,7 @@
 				DEVELOPMENT_TEAM = LE7988HTRN;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -457,6 +702,7 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
