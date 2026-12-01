@@ -18,6 +18,17 @@ struct ConsoleView: View {
 	@State private var showKeyboard = false
 	@State private var resetZoomToken = 0
 	@State private var viewSize: CGSize = .zero
+	/// Like Caker.app's window: the VM's display follows the console's size (and rotation), so the picture fills it.
+	@AppStorage("ConsoleFitsVMDisplay") private var fitsVMDisplay = true
+	/// The last size asked for: asked once per console size, even if the guest settles on another one.
+	@State private var requestedDisplaySize: CGSize?
+
+	/// What decides the VM display size; a change restarts the (debounced) request.
+	private struct FitRequest: Equatable {
+		var viewSize: CGSize
+		var connected: Bool
+		var enabled: Bool
+	}
 
 	init(session: ServerSession, name: String) {
 		self.session = session
@@ -58,10 +69,8 @@ struct ConsoleView: View {
 							vnc.press(.forwardDelete, modifiers: [.control, .option])
 						}
 
-						Button("Fit VM Display to This Screen", systemImage: "arrow.up.left.and.arrow.down.right") {
-							let scale = UIScreen.main.scale
-
-							vnc.resizeDisplay(to: CGSize(width: viewSize.width * scale, height: viewSize.height * scale))
+						Toggle(isOn: $fitsVMDisplay) {
+							Label("Fit VM Display to the Screen", systemImage: "arrow.up.left.and.arrow.down.right")
 						}
 
 						Button("Reset Zoom", systemImage: "1.magnifyingglass") {
@@ -86,9 +95,31 @@ struct ConsoleView: View {
 		.task {
 			await vnc.start(with: session)
 		}
+		.task(id: FitRequest(viewSize: viewSize, connected: vnc.state == .connected, enabled: fitsVMDisplay)) {
+			await fitVMDisplay()
+		}
+		.onChange(of: fitsVMDisplay) {
+			requestedDisplaySize = nil
+		}
 		.onDisappear {
 			vnc.stop()
 		}
+	}
+
+	/// Resizes the VM's display to the console once its size has settled (a rotation goes through several sizes).
+	private func fitVMDisplay() async {
+		guard fitsVMDisplay, vnc.state == .connected, let target = ConsoleDisplayFit.size(for: viewSize, screenScale: UIScreen.main.scale) else {
+			return
+		}
+
+		try? await Task.sleep(for: .milliseconds(500))
+
+		guard Task.isCancelled == false, target != vnc.framebufferSize, target != requestedDisplaySize else {
+			return
+		}
+
+		requestedDisplaySize = target
+		vnc.resizeDisplay(to: target)
 	}
 
 	@ViewBuilder

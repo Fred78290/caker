@@ -268,3 +268,38 @@ final class OSIconTests: XCTestCase {
 		}
 	}
 }
+
+final class ConsoleDisplayFitTests: XCTestCase {
+	func testKeepsTheShapeOfTheViewAndGrowsItForADesktop() throws {
+		// An iPhone in landscape, under its navigation bar.
+		let landscape = try XCTUnwrap(ConsoleDisplayFit.size(for: CGSize(width: 852, height: 330), screenScale: 3))
+
+		XCTAssertEqual(landscape.height, 600, accuracy: 2)
+		XCTAssertEqual(landscape.width / landscape.height, 852 / 330, accuracy: 0.01)
+
+		// In portrait: the short side reaches 600 (the long one then passes 1024).
+		let portrait = try XCTUnwrap(ConsoleDisplayFit.size(for: CGSize(width: 393, height: 700), screenScale: 3))
+
+		XCTAssertEqual(portrait.width, 600, accuracy: 4)
+		XCTAssertGreaterThanOrEqual(portrait.height, 1024)
+		XCTAssertEqual(portrait.width / portrait.height, 393 / 700, accuracy: 0.01)
+	}
+
+	func testALargeViewIsOnePixelPerPoint() {
+		XCTAssertEqual(ConsoleDisplayFit.size(for: CGSize(width: 1366, height: 980), screenScale: 2), CGSize(width: 1364, height: 980))
+	}
+
+	func testNeverMoreThanTheScreenScale() throws {
+		let size = try XCTUnwrap(ConsoleDisplayFit.size(for: CGSize(width: 300, height: 120), screenScale: 2))
+
+		XCTAssertEqual(size, CGSize(width: 600, height: 240))
+	}
+
+	func testAlignedForEveryGuestAndNilWhileLaidOut() throws {
+		let size = try XCTUnwrap(ConsoleDisplayFit.size(for: CGSize(width: 851, height: 331), screenScale: 3))
+
+		XCTAssertEqual(Int(size.width) % 4, 0)
+		XCTAssertEqual(Int(size.height) % 2, 0)
+		XCTAssertNil(ConsoleDisplayFit.size(for: .zero, screenScale: 3))
+	}
+}
