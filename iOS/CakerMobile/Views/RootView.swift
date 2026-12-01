@@ -22,7 +22,7 @@ struct RootView: View {
 		NavigationSplitView(columnVisibility: $columnVisibility) {
 			ServerListView()
 		} content: {
-			if let session = model.session {
+			if let session = model.selectedSession {
 				ServerHomeView(session: session, section: $section, virtualMachine: $selectedVirtualMachine, compose: $selectedCompose, network: $selectedNetwork)
 			} else {
 				ContentUnavailableView(
@@ -32,7 +32,7 @@ struct RootView: View {
 				)
 			}
 		} detail: {
-			if let session = model.session {
+			if let session = model.selectedSession {
 				switch section {
 				case .virtualMachines:
 					if let name = selectedVirtualMachine {

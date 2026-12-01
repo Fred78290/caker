@@ -13,18 +13,40 @@ final class AppModel {
 	private let store: ServerStore
 
 	private(set) var servers: [ServerProfile] = []
-	/// The session of the selected server. Only one server is connected at a time.
+	/// The session of the last server opened. Only one server is connected at a time, and it stays connected when the
+	/// user goes back to the list (on iPhone that deselects it): the list keeps showing it connected and reopening it
+	/// is instant. Opening another server replaces it; editing or removing its server ends it.
 	private(set) var session: ServerSession?
 	var lastError: String?
 
 	var selectedServerID: UUID? {
 		didSet {
-			guard selectedServerID != oldValue else {
+			guard selectedServerID != oldValue, let selectedServerID else {
 				return
 			}
 
-			openSession()
+			guard let session, session.profile.id == selectedServerID else {
+				openSession(selectedServer)
+				return
+			}
+
+			// The same server again: keep its connection, unless it failed or dropped (reopening is how to retry).
+			switch session.state {
+			case .failed, .disconnected:
+				session.connect()
+			case .connecting, .connected:
+				break
+			}
 		}
+	}
+
+	/// The session of the selected server, nil while none is selected (the session itself may still be up).
+	var selectedSession: ServerSession? {
+		guard let session, session.profile.id == selectedServerID else {
+			return nil
+		}
+
+		return session
 	}
 
 	init(store: ServerStore = ServerStore()) {
@@ -46,8 +68,8 @@ final class AppModel {
 			servers = store.profiles()
 
 			// A changed server reconnects with its new settings.
-			if profile.id == selectedServerID {
-				openSession()
+			if profile.id == session?.profile.id {
+				openSession(servers.first { $0.id == profile.id })
 			}
 		} catch {
 			lastError = error.localizedDescription
@@ -58,6 +80,10 @@ final class AppModel {
 		do {
 			if id == selectedServerID {
 				selectedServerID = nil
+			}
+
+			if id == session?.profile.id {
+				openSession(nil)
 			}
 
 			try store.remove(id)
@@ -76,11 +102,12 @@ final class AppModel {
 		}
 	}
 
-	private func openSession() {
+	/// Ends the current session and connects to `profile`, or stays disconnected when it is nil.
+	private func openSession(_ profile: ServerProfile?) {
 		session?.disconnect()
 		session = nil
 
-		guard let profile = selectedServer else {
+		guard let profile else {
 			return
 		}
 
