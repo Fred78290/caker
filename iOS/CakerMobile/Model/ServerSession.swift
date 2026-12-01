@@ -7,6 +7,7 @@
 import CakerMobileKit
 import Foundation
 import Observation
+import Synchronization
 import UIKit
 
 enum VirtualMachineAction: String, CaseIterable, Identifiable {
@@ -88,6 +89,7 @@ final class ServerSession {
 	private var connection: CakedConnection?
 	private var eventsTask: Task<Void, Never>?
 	private var paused = false
+	private let isRefreshing: Mutex<Bool> = .init(false)
 
 	private(set) var state: ConnectionState = .disconnected
 	private(set) var virtualMachines: [VirtualMachineSummary] = []
@@ -130,10 +132,6 @@ final class ServerSession {
 		state = .connecting
 		paused = false
 
-		Task {
-			await refresh()
-		}
-
 		startEvents()
 	}
 
@@ -171,10 +169,6 @@ final class ServerSession {
 		if connection == nil {
 			connect()
 		} else {
-			Task {
-				await refresh()
-			}
-
 			startEvents()
 		}
 	}
@@ -189,6 +183,8 @@ final class ServerSession {
 
 		eventsTask = Task { [weak self] in
 			while Task.isCancelled == false {
+				await self?.refresh()
+
 				do {
 					self?.isLive = true
 
@@ -212,8 +208,6 @@ final class ServerSession {
 				if Task.isCancelled {
 					break
 				}
-
-				await self?.refresh()
 			}
 		}
 	}
@@ -261,6 +255,28 @@ final class ServerSession {
 		guard let connection else {
 			return
 		}
+
+		// Prevents concurrent refreshes from racing and overwriting each other.
+		guard
+			isRefreshing.withLock({
+				if $0 == false {
+					$0 = true
+					return true
+				}
+
+				return false
+			})
+		else {
+			return
+		}
+
+		defer {
+			isRefreshing.withLock {
+				$0 = false
+			}
+		}
+
+		print("Refreshing \(profile.name)")
 
 		do {
 			let list = try await connection.listVirtualMachines()
