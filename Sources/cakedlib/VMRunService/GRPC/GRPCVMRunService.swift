@@ -263,7 +263,7 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 	func setScreenSize(width: Int, height: Int) throws {
 		#if USE_ASYNC_RESULT
 			_ = try withAsyncResult {
-				try client.setScreenSize(
+				try await self.client.setScreenSize(
 					Vmrun_ScreenSize.with {
 						$0.width = Int32(width)
 						$0.height = Int32(height)
