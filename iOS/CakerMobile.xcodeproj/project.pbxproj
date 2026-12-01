@@ -71,6 +71,8 @@
 		9B341F4A30BF15DF003E2616 /* redis-alpine.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2E30BF15B5003E2616 /* redis-alpine.yml */; };
 		9B341F4B30BF15DF003E2616 /* ubuntu-dev.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F2F30BF15B5003E2616 /* ubuntu-dev.yml */; };
 		9B341F4C30BF15DF003E2616 /* vaultwarden-caddy.yml in CopyFiles */ = {isa = PBXBuildFile; fileRef = 9B341F3030BF15B5003E2616 /* vaultwarden-caddy.yml */; };
+		9B341FBA30BF2FB0003E2616 /* darwin.png in Resources */ = {isa = PBXBuildFile; fileRef = 9B341FB930BF2FB0003E2616 /* darwin.png */; };
+		9B341FBB30BF3179003E2616 /* darwin.png in Icons */ = {isa = PBXBuildFile; fileRef = 9B341FB930BF2FB0003E2616 /* darwin.png */; };
 		A88BB4F337ECDEA1319AF494 /* ImageCacheView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1613447E9F083AF48AF76575 /* ImageCacheView.swift */; };
 		A9A59C88A567C0D2B3933DEE /* RoyalVNCKitStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 63E04C57F4D3E80AC21470DB /* RoyalVNCKitStatic */; };
 		B4C4174290B695170946A058 /* ShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28089A96DEECF10E2CDCBC24 /* ShellView.swift */; };
@@ -91,6 +93,7 @@
 			dstPath = icons;
 			dstSubfolderSpec = 7;
 			files = (
+				9B341FBB30BF3179003E2616 /* darwin.png in Icons */,
 				9B341EFD30BF1545003E2616 /* almalinux.png in Icons */,
 				9B341EFE30BF1545003E2616 /* alpine.png in Icons */,
 				9B341EFF30BF1545003E2616 /* arch-linux.png in Icons */,
@@ -227,6 +230,7 @@
 		9B341F2E30BF15B5003E2616 /* redis-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "redis-alpine.yml"; sourceTree = "<group>"; };
 		9B341F2F30BF15B5003E2616 /* ubuntu-dev.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "ubuntu-dev.yml"; sourceTree = "<group>"; };
 		9B341F3030BF15B5003E2616 /* vaultwarden-caddy.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "vaultwarden-caddy.yml"; sourceTree = "<group>"; };
+		9B341FB930BF2FB0003E2616 /* darwin.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = darwin.png; sourceTree = "<group>"; };
 		9BCD3427F6678AA203076E0E /* Caker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9EF031C60A73E18810EAF7E6 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineDetailView.swift; sourceTree = "<group>"; };
@@ -286,6 +290,7 @@
 				9B341EE330BF14EA003E2616 /* arch-linux.png */,
 				9B341EE430BF14EA003E2616 /* backtrack.png */,
 				9B341EE530BF14EA003E2616 /* centos.png */,
+				9B341FB930BF2FB0003E2616 /* darwin.png */,
 				9B341EE630BF14EA003E2616 /* debian.png */,
 				9B341EE730BF14EA003E2616 /* elementary-os.png */,
 				9B341EE830BF14EA003E2616 /* fedora.png */,
@@ -502,6 +507,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9B341FBA30BF2FB0003E2616 /* darwin.png in Resources */,
 				90A370C840F091B6FF4BC4AB /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
