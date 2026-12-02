@@ -75,44 +75,64 @@ done
 
 mkdir -p /usr/local/bin ${SSHDIR}
 
+# SAME_VERSION: the installed executable already is the requested one, so an update that only changes the certificates or
+# the service flags has nothing to download (and must not need the network)
+SAME_VERSION=0
+
 if test -f /usr/local/bin/cakeagent
 then
-	if test -n "$(/usr/local/bin/cakeagent version|grep -F "is: ${CAKEAGENT_VERSION},")" && test ${FLAGS_CHANGED} -eq 0 && test ${CERTS_CHANGED} -eq 0
+	if test -n "$(/usr/local/bin/cakeagent version|grep -F "is: ${CAKEAGENT_VERSION},")"
+	then
+		SAME_VERSION=1
+	fi
+
+	if test ${SAME_VERSION} -eq 1 && test ${FLAGS_CHANGED} -eq 0 && test ${CERTS_CHANGED} -eq 0
 	then
 		echo "CakeAgent already installed, skipping"
 		exit 0
 	else
 		echo "CakeAgent already installed, updating"
-		/usr/local/bin/cakeagent service stop || true
 		UPDATE=1
 	fi
 fi
 
-if test ! -f /tmp/cakeagent
+if test ${SAME_VERSION} -eq 0
 then
-	AGENT_URL="https://github.com/Fred78290/cakeagent/releases/download/${CAKEAGENT_VERSION}/cakeagent-${OSDISTRO}-${ARCH}"
-
-	echo "Downloading CakeAgent from ${AGENT_URL}"
-
-	if test -n "$(command -v curl)"; then
-		curl -L "${AGENT_URL}" -o /tmp/cakeagent
-	elif test -n "$(command -v wget)"
+	# Downloaded before the running agent is stopped: a failed download leaves the agent as it was
+	if test ! -f /tmp/cakeagent
 	then
-		wget "${AGENT_URL}" -O /tmp/cakeagent
-	else
-		echo "No curl or wget found, cannot download CakeAgent"
+		AGENT_URL="https://github.com/Fred78290/cakeagent/releases/download/${CAKEAGENT_VERSION}/cakeagent-${OSDISTRO}-${ARCH}"
+
+		echo "Downloading CakeAgent from ${AGENT_URL}"
+
+		if test -n "$(command -v curl)"; then
+			curl -L "${AGENT_URL}" -o /tmp/cakeagent
+		elif test -n "$(command -v wget)"
+		then
+			wget "${AGENT_URL}" -O /tmp/cakeagent
+		else
+			echo "No curl or wget found, cannot download CakeAgent"
+			exit 1
+		fi
+	fi
+
+	if test ! -f /tmp/cakeagent
+	then
+		echo "Failed to download CakeAgent, exiting"
 		exit 1
 	fi
 fi
 
-if test ! -f /tmp/cakeagent
+if test ${UPDATE} -eq 1
 then
-	echo "Failed to download CakeAgent, exiting"
-	exit 1
+	/usr/local/bin/cakeagent service stop || true
 fi
 
-echo "Install CakeAgent, setting permissions"
-mv /tmp/cakeagent /usr/local/bin/cakeagent
+if test ${SAME_VERSION} -eq 0
+then
+	echo "Install CakeAgent, setting permissions"
+	mv /tmp/cakeagent /usr/local/bin/cakeagent
+fi
 
 touch ${SSHDIR}/authorized_keys
 

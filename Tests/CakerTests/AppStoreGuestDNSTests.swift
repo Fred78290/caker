@@ -133,6 +133,24 @@ final class AppStoreGuestDNSTests: XCTestCase {
 		XCTAssertTrue(script[key.upperBound..<start.lowerBound].contains("UPDATE -eq 1") && script[key.upperBound..<start.lowerBound].contains("FLAGS_CHANGED -eq 0"), "same flags: the stopped agent is started again once the files are written")
 	}
 
+	/// A failed download must not leave the agent stopped, and an update that keeps the same executable needs no download.
+	func testUpdateDownloadsBeforeStoppingTheAgentAndOnlyWhenTheVersionChanges() throws {
+		let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/cakedlib/Resources")
+		let script = String(
+			format: try String(contentsOf: directory.appendingPathComponent("ssh-install-cakeagent.sh"), encoding: .utf8), "admin", "snapshot", "5000", "", "ssh-rsa AAAA", "ca", "pem", "key", "")
+
+		let guardEnd = try XCTUnwrap(script.range(of: "CakeAgent already installed, updating"))
+		let download = try XCTUnwrap(script.range(of: "Downloading CakeAgent from", range: guardEnd.upperBound..<script.endIndex))
+		let failed = try XCTUnwrap(script.range(of: "Failed to download CakeAgent", range: download.upperBound..<script.endIndex))
+		let stop = try XCTUnwrap(script.range(of: "cakeagent service stop", range: failed.upperBound..<script.endIndex))
+		let move = try XCTUnwrap(script.range(of: "mv /tmp/cakeagent /usr/local/bin/cakeagent", range: stop.upperBound..<script.endIndex))
+
+		XCTAssertNil(script[guardEnd.upperBound..<download.lowerBound].range(of: "service stop"), "the agent keeps running until the new executable is there")
+		XCTAssertTrue(script[guardEnd.upperBound..<download.lowerBound].contains("SAME_VERSION} -eq 0"), "the same executable is not downloaded again")
+		XCTAssertTrue(script[stop.upperBound..<move.lowerBound].contains("SAME_VERSION} -eq 0"), "the same executable is not replaced")
+		XCTAssertTrue(try syntaxIsValid(script))
+	}
+
 	func testInstallScriptReinstallsWhenTheGuestHoldsAnotherCA() throws {
 		let same = (ca: "CA PEM\n", server: "SERVER PEM\n", key: "KEY PEM\n")
 
