@@ -59,6 +59,23 @@ Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fal
 - Outcome decides the default: container when entitled and reachable, otherwise Drive folder. The code (phase 2b) keeps
   both behind one `ICloudAuthLocation` type, so the spike only changes which one is tried first.
 
+### Phase 0 results (2026-12-02, this Mac, iCloud Drive signed in)
+
+- **Drive folder works with no entitlement and no signing.** An unsigned binary wrote a file into
+  `~/Library/Mobile Documents/com~apple~CloudDocs/<folder>/`; one second later `URLResourceValues` reported
+  `isUbiquitousItem` true and `ubiquitousItemIsUploaded` true. The test file and folder were removed afterwards.
+- **The app container is not reachable without the entitlement.** From an unsigned binary
+  `url(forUbiquityContainerIdentifier: "iCloud.com.aldunelabs.caker")` returns nil, and creating
+  `~/Library/Mobile Documents/iCloud~com~aldunelabs~caker` directly fails with "Permission denied". So the Mac side of
+  the container mode needs the signed entitlement; a plain write cannot stand in for it.
+- **Existing profiles carry no iCloud entitlement**: `Resources/caked.provisionprofile` and `cakectl.provisionprofile`
+  (Developer ID, valid to 2044) list no `icloud-*` or `ubiquity-*` keys. The container needs new profiles from the portal.
+- Not tested yet (needs the portal setup above): a signed `caked` writing into the container, and the iOS app seeing the
+  file on a real device. The iOS simulator was not tried for iCloud sync.
+- **Consequence for the build order**: implement the Drive-folder mode first (works today, `--icloud` writes into
+  `iCloud Drive/Caker/`, the app reads the folder through a one-time folder picker), and add the container mode as soon
+  as the profiles exist. `ICloudAuthLocation` hides the difference; the bundle format is the same.
+
 ## Phase 1 — Kit: parse, classify and check credentials (CakerMobileKit, unit-testable on the Mac)
 
 New file `iOS/CakerMobileKit/Sources/CakerMobileKit/ClientCredentials.swift`:
