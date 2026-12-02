@@ -1,0 +1,246 @@
+# iOS client: mutual TLS with `caked auth` client certificates — plan
+
+Repo copy: `IOS_CLIENT_CERTIFICATES_PLAN.md` (repo root, next to `GRPC_CLIENT_CERTIFICATES_PLAN.md` and
+`SEAMLESS_WINDOWS_PLAN.md`). Status: plan only, nothing implemented. Work happens on branch `feat/ios-client-certificates`
+(worktree `.claude/worktrees/ios-client-certificates`), cut from `origin/feat/ios-client` — the iOS client is **not in
+`main` yet** (PR #203 is open); that branch already contains `main` with PR #205. Retarget the PR to `main` once #203 merges.
+
+## Context
+
+PR #205 added per-client gRPC certificates: `caked auth create <name> [--days N]`, `list`, `delete`, with a registry in
+`certs/clients.json` and a verifier that only accepts caked's own `client.pem` plus registered, unexpired certificates
+(only when the service runs in mTLS mode and its `--ca-cert` is exactly caked's own CA). `auth create` writes
+`<name>.pem`, `<name>.key` and `ca.pem`; the private key is never kept by caked.
+
+The iOS client (`CakerMobile`) already speaks mTLS: `ServerSecrets` holds `caCertificatePEM`, `clientCertificatePEM`,
+`clientKeyPEM` in the keychain, `CakedConnection.tlsConfiguration` builds the NIOSSL config, and `ServerEditorView`
+imports the three PEM files one by one. It was written for the single shared `client.pem`. What it lacks for the new
+per-client certificates:
+
+1. Importing is clumsy: three separate file pickers, no check that the key matches the certificate or that the CA signed it.
+2. Certificates now **expire and can be revoked**, and the app shows neither. A revoked or expired certificate gives a
+   generic "TLS handshake failed" error (`ErrorText.describeTLS`).
+3. Nothing in the app can create, list or delete certificates, although the `Certificate` RPC (`authCreate`, `authList`,
+   `authDelete`) is reachable through the existing `Caked_ServiceAsyncClient`.
+
+Goal: make `caked auth create` → phone a short, checked, self-explanatory flow, show certificate state in the app, and let
+the Mac hand a certificate to the phone through **iCloud**:
+
+```
+cakectl auth create my-auth --icloud [--dir <cert dir>]   # prints a pairing code
+# on the phone: select the service → "Import from iCloud" → pick my-auth → type the code → connected
+```
+
+## Out of scope
+
+- Secure Enclave / non-exportable keys: NIOSSL needs PEM bytes, so the key stays in a keychain item
+  (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, already the case).
+- QR code transfer: key + certificate + RSA CA are about 3 KB of PEM, over the practical QR capacity.
+- iCloud Keychain (synchronizable keychain items) as the transport: needs keychain access groups shared between a Mac
+  command-line tool and the iOS app and gives no pick-a-certificate step. A document in iCloud is simpler and inspectable.
+- CloudKit: a file in an iCloud container is enough.
+- Any server-side change. Everything needed is in PR #205. (One optional server addition is listed under phase 4.)
+
+## Phase 0 — Spike: can a Mac command-line tool write into the app's iCloud container? (before any iCloud code)
+
+Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fallback**. Prove it on this machine first:
+
+- Developer-portal side (needs the account owner): add the iCloud (iCloud Documents) capability and the container
+  `iCloud.com.aldunelabs.caker` to the App ID `com.aldunelabs.caker.mobile` (iOS app, automatic signing with
+  `-allowProvisioningUpdates` may do it), and to the App IDs/provisioning profiles of `caked` and `cakectl`
+  (`caked.provisionprofile`; `Resources/{debug,release}/caked.entitlements` and `cakectl.entitlements` get
+  `com.apple.developer.icloud-container-identifiers`, `com.apple.developer.icloud-services` = `CloudDocuments`,
+  `com.apple.developer.ubiquity-container-identifiers`). Today none of them has any iCloud entitlement.
+- Spike 1: a signed `caked` calls `FileManager.default.url(forUbiquityContainerIdentifier:)`, writes a file in
+  `Documents/Auth/`, and the iOS simulator/device sees it (simulators sync iCloud only when signed in; a real device is the
+  reliable check).
+- Spike 2 (fallback): plain file write to `~/Library/Mobile Documents/com~apple~CloudDocs/Caker/` from an unsigned binary,
+  read on iOS through a folder picker + security-scoped bookmark.
+- Outcome decides the default: container when entitled and reachable, otherwise Drive folder. The code (phase 2b) keeps
+  both behind one `ICloudAuthLocation` type, so the spike only changes which one is tried first.
+
+## Phase 1 — Kit: parse, classify and check credentials (CakerMobileKit, unit-testable on the Mac)
+
+New file `iOS/CakerMobileKit/Sources/CakerMobileKit/ClientCredentials.swift`:
+
+- `PEMBlock` splitter: cut a text or a file into `-----BEGIN X-----…-----END X-----` blocks (a bundle or a `fullchain.pem`
+  can hold several).
+- `ClientCredentials.classify(_ blocks:)` → assigns each block to CA / client certificate / key:
+  - a `PRIVATE KEY` block is the key (PKCS#8 or `EC PRIVATE KEY`);
+  - among certificate blocks, the CA is the one whose subject equals its issuer (self-signed) or that signed the other
+    one; the file name `ca.pem` is only a hint. Several leaf certificates or two keys → return an ambiguity error the UI
+    can show, never guess.
+- `ClientCredentials.validate(_:)` using NIOSSL (already a dependency, 2.37.0):
+  - certificate parses (`NIOSSLCertificate.fromPEMBytes`), key parses (`NIOSSLPrivateKey(bytes:format:.pem)`);
+  - **key matches certificate**: compare the certificate's public key with the key's (`NIOSSLCertificate.extractPublicKey()`
+    vs `NIOSSLPrivateKey.extractPublicKey()` and compare `toSPKIBytes()`);
+  - `notValidBefore`/`notValidAfter` (both exist in swift-nio-ssl 2.37.0 `SSLCertificate.swift`) → expiry date, state
+    `valid` / `expiresSoon` (< 14 days) / `expired` / `notYetValid`;
+  - CA consistency: the client certificate verifies against the CA (a throwaway `NIOSSLContext` with the CA as trust
+    root and `.noHostnameVerification`, or a Security.framework `SecTrust` evaluation with the CA as sole anchor —
+    pick the one that works on the Mac test host and iOS).
+  - display name: `commonName()` of the certificate (caked puts the `<name>` there — confirm in `ClientCertificateStore`).
+- `ServerSecrets` gets a computed `clientCredentialsInfo` (name, expiry, state); the stored JSON shape is unchanged, so
+  existing keychain items keep working.
+
+Tests (`CakerMobileKitTests`): generate fixtures with `caked auth create` in a throwaway `CAKE_HOME` once and commit
+the small PEM files as test resources (an expired one issued with a short validity cannot be committed reliably —
+build expired/not-yet-valid cases at test time with NIOSSL's certificate generation helpers, or inject a fake "now").
+Cover: split a bundle, classify all orderings, key/certificate mismatch, wrong CA, expiry states, ambiguity.
+
+## Phase 2 — Import and editor UX (`ServerEditorView`)
+
+- One **"Import credentials…"** action next to the three single-slot rows: `fileImporter` with
+  `allowsMultipleSelection: true`; feed every selected file through `ClientCredentials.classify` and fill CA, certificate
+  and key in one go; the single-slot buttons stay for odd cases.
+- **"Paste PEM…"**: read the clipboard (`UIPasteboard`) and run the same path, for text sent through Messages / Notes /
+  AirDrop-as-text.
+- **Open in Caker**: declare the `.pem` / `.key` / `.crt` document types in `iOS/project.yml` (and `Info.plist` through
+  XcodeGen) and handle `onOpenURL` in `CakerMobileApp`, so AirDrop from the Mac or "Share → Caker" in Files lands in the
+  editor of the server being edited (or asks which server). Optional, can ship after the rest.
+- Show what was imported under the rows: certificate name, expiry date, state badge (green / orange "expires in N days" /
+  red "expired"), and a mismatch message from `validate`. `canSave` stays strict: no save in mutual-TLS mode while the key
+  does not match the certificate; an expired certificate is a warning, not a block (the user may renew right after).
+- Footer text updated: `caked auth create <name>` on the Mac writes the three files to import; say that deleting the
+  certificate on the Mac stops new connections with it.
+- Localization: new strings go through `String(localized:)`; French entries added to the iOS string catalog if one exists
+  (check first — the iOS target currently has none besides the Mac `Localizable.xcstrings`).
+
+## Phase 2b — iCloud sharing (`--icloud`)
+
+**Bundle format** `<name>.cakerauth` (UTI `com.aldunelabs.caker.auth`, conforms to `public.json`), one file so iCloud
+syncs it atomically and one document type covers it:
+
+```
+{ "version": 1, "name": "my-auth", "createdAt": …, "expiresAt": …,
+  "service": { "host": "mac.local", "port": 5101, "caFingerprint": "sha256:…" },   // hint, optional
+  "encryption": { "kdf": "pbkdf2-sha256", "iterations": 600000, "salt": "<b64>", "nonce": "<b64>" } | null,
+  "payload": "<b64 AES-GCM(JSON {ca, certificate, key}) | plain JSON when encryption is null>" }
+```
+
+- Encryption (decision taken): AES-256-GCM, key from PBKDF2-HMAC-SHA256 of a **pairing code**. The code is generated by
+  `auth create` (e.g. `4F7K-9QX2-M8TD`, ~60 bits), printed once, never stored. `--passphrase <value>` uses your own;
+  `--no-encryption` writes the payload in clear and warns that the private key is then readable in iCloud. The header
+  (name, expiry, service hint) stays readable so the app can list bundles before asking for the code.
+- One source file, `ClientAuthBundle.swift` (Foundation + CryptoKit + CommonCrypto only, no other dependency), written once
+  in `Sources/Grpc/` and symlinked into `iOS/CakerMobileKit/Sources/CakerMobileKit/` like `CakedProtocol` does for the
+  generated protocol files, so both sides use the very same codec. Round-trip, wrong code, tampered payload, version
+  mismatch and unknown-field tests live in the root package tests and in the kit tests.
+- Service hint: `cakectl` knows the address it connected to (`Client.Options`), so it fills host/port; local `caked` fills
+  the machine's Bonjour host name and the default port. The CA fingerprint is computed from the CA in the bundle. The app
+  uses the hint to pre-select the matching server profile (same CA fingerprint, else same host); the user can still choose.
+
+**Mac side** (`caked auth create` and `cakectl auth create`, one shared implementation in CakedLib):
+
+- New flags: `--icloud`, `--icloud-dir <path>` (override the destination, used by tests and the Drive fallback),
+  `--passphrase`, `--no-encryption`; `--dir` accepted as an alias of the existing `-o/--output` (the user-facing name in
+  this request), `--output` kept.
+- `ICloudAuthLocation.resolve()`: ubiquity container first (`url(forUbiquityContainerIdentifier:)`), else
+  `~/Library/Mobile Documents/com~apple~CloudDocs/Caker/`, else a clear error ("iCloud Drive is not available").
+  File is written atomically, mode 0600 is meaningless in iCloud so the encryption is the protection; print where it went.
+- With `--icloud`, the three PEM files are only written when `--dir`/`-o` is given explicitly (today the default is the
+  current directory); without it the key exists only inside the encrypted bundle.
+- Failure rollback stays: if writing the iCloud file fails, the just-issued certificate is deleted, like the PEM write path.
+- `auth delete <name>` also removes `<name>.cakerauth` from the iCloud location when it exists, and says so; `--icloud`
+  on `delete` is not needed. `auth list` marks certificates that have a pending iCloud bundle.
+- Docs: `wiki/cheat-sheet.md`, `wiki/command-summary.md` (+ regenerated `docs/`), `CLAUDE.md`, French strings for every new
+  message in `Resources/Localizable.xcstrings`.
+
+**iOS side**:
+
+- `iOS/project.yml`: entitlements file with the same container, `NSUbiquitousContainers` in `Info.plist` (so the folder
+  shows in Files and in Finder's iCloud Drive as "Caker"), exported/imported UTType for `.cakerauth`.
+- `CakerMobileKit/ICloudAuthLibrary.swift`: lists bundles with `NSMetadataQuery` (ubiquitous documents scope) in the
+  container's `Documents/Auth/`, starts downloading items still in the cloud (`startDownloadingUbiquitousItem`), exposes
+  header information (name, expiry, hint, encrypted or not) without decrypting. Fallback: a folder picker once, remembered
+  as a security-scoped bookmark, reading the same files with `NSFileCoordinator`.
+- UI in `ServerEditorView` (and the failure view): **"Import from iCloud…"** opens a list of the available certificates
+  with the pull-to-refresh the request asks for, an "expires in N days" badge, and the service hint; choosing one asks for
+  the pairing code (unless not encrypted), decrypts, runs `ClientCredentials.validate` (phase 1), fills CA, certificate
+  and key, switches the profile to mutual TLS, and offers **"Remove from iCloud after import"** (default on: once the key
+  is in the keychain it should not stay in the cloud). Wrong code → retry, no lockout (the code has 60 bits and PBKDF2 cost).
+- A `.cakerauth` file opened from Files or AirDrop (open-in, same handler as the PEM files) goes through the same sheet.
+
+## Phase 3 — Show certificate state and fail clearly
+
+- `CakedConnection.tlsConfiguration`: before building the NIOSSL config, check the client certificate dates and throw a
+  `CakedClientError.configuration` with the date ("The client certificate expired on …") instead of attempting a doomed
+  handshake. A not-yet-valid certificate gets its own message (clock skew on the device).
+- `ErrorText.describeTLS`: split the generic client-certificate message. With TLS 1.3 the client finishes the handshake
+  before the server rejects its certificate, so a revoked or unregistered certificate shows up on the first call as
+  `unavailable` with an alert such as `certificate_unknown` / `bad_certificate` / `certificate_revoked`; map those to
+  "the service refused this client certificate (deleted, expired or issued by another CA): create a new one with
+  `caked auth create`". Verify the exact error text against a real service before writing the strings (phase 5).
+- `ServerListView` / server page: a small badge when the stored client certificate expires in < 14 days or has expired
+  (computed from the keychain secrets when the list loads; no network).
+- `ServerSession` failure state keeps `Try Again`; add a "Edit server" shortcut when the failure is a certificate error.
+
+## Phase 4 — Optional: manage certificates from the app
+
+Only useful when the app is connected through an accepted client certificate (an mTLS service), since a passphrase
+service does not check client certificates.
+
+- `CakerMobileKit/Management.swift`: `listClientCertificates()`, `createClientCertificate(name:days:)`,
+  `deleteClientCertificate(_:)` over `Caked_CertificateRequest` (`authList` / `authCreate` / `authDelete`), mirroring how
+  `cakectl auth` calls them (`Sources/cakectl/Commands/ClientAuth.swift`) and reusing `CertificateReply` handling.
+  Reject an `authCreated` reply without a certificate ("caked may be too old for `auth create`") like cakectl does.
+- New `ClientCertificatesView` in the server's More menu: list (name, expiry, fingerprint prefix), swipe to delete with a
+  confirmation ("new connections with it are refused; open ones survive"), "New certificate…" with name + days (default
+  from the server), and a result sheet that offers `ShareLink` for the three files (`<name>.pem`, `<name>.key`, `ca.pem`
+  written to a temporary directory with mode 0600, removed after sharing) — the private key is shown once, as on the Mac.
+- "Renew this device's certificate": create `<name>-<yyyymmdd>`, replace the keychain secrets, reconnect, then offer to
+  delete the old one. Keep the old certificate until the new connection succeeded.
+- Optional server tweak, only if the app needs it: none required today; do not add RPCs for this phase.
+
+## Phase 5 — Verification
+
+Unit (Mac, no device): `cd iOS/CakerMobileKit && swift test` — existing 27 tests plus the new credential tests.
+
+Live, with a throwaway service (pattern already used by `LiveServiceTests`):
+1. `CAKE_HOME=$(mktemp -d) caked service listen --address tcp://127.0.0.1:<port> …` with TLS and **no** pass phrase.
+2. `CAKE_HOME=… caked auth create phone --days 1 -o <dir>`; run the live tests with `CAKER_MOBILE_TEST_CA`,
+   `CAKER_MOBILE_TEST_CLIENT_CERT=<dir>/phone.pem`, `CAKER_MOBILE_TEST_CLIENT_KEY=<dir>/phone.key`
+   (a service serves the certificates of its own home, so use that home's `certs`).
+3. `caked auth delete phone`, open a **new** connection: expect refusal, and capture the exact NIOSSL/gRPC error text to
+   finalize the strings of phase 3.
+4. Expired certificate: issue with `--days 1` and move the device/test clock, or unit-test the date check only.
+5. Revocation does not apply when the service's `--ca-cert` is a bundle with other CAs (documented in PR #205): confirm
+   the app's message does not claim a revocation in that case.
+
+App (iPhone 16e simulator and the iPad Pro 13" simulator, build command in the iOS README):
+- Create the server with TLS + client certificate, import the three files in one go, see the name and expiry, Test
+  Connection succeeds; swap the key for another one: save is blocked with the mismatch message.
+- Delete the certificate on the Mac, reopen the server: the refused-certificate message appears with the edit shortcut.
+- Phase 4: create a second certificate from the app, share the files, import them on the other simulator.
+
+iCloud (phase 2b), after the phase 0 spike:
+- `cakectl auth create test --icloud --days 1` against a throwaway service; the code is printed; the bundle appears in the
+  container; the simulator/device lists it after pull-to-refresh; import with a wrong code fails, with the right code the
+  server connects; the iCloud file is removed afterwards; `auth delete` of a still-pending bundle removes the file.
+- Without iCloud signed in (no ubiquity container): clear message on both sides, Drive-folder fallback path works.
+- Unit tests only prove the codec and the policies; the real sync delay and the device keychain are manual checks.
+
+Not verifiable here: AirDrop / Open-in from a real Mac to a real device, a physical device keychain, iCloud sync timing
+across two real devices, the portal-side capability setup.
+
+## Files
+
+New: `CakerMobileKit/Sources/CakerMobileKit/ClientCredentials.swift`, `ICloudAuthLibrary.swift`, the symlink to
+`Sources/Grpc/ClientAuthBundle.swift`, `Sources/cakedlib/ICloudAuthLocation.swift`, tests under `CakerMobileKit/Tests` and
+`Tests/CakerTests`, an iOS entitlements file, (phase 4) `CakerMobile/Views/ClientCertificatesView.swift`.
+Modified: `ServerProfile.swift` (info accessors), `CakedConnection.swift` (date check, error mapping),
+`Management.swift` (phase 4), `ServerEditorView.swift`, `ServerListView.swift`, `ServerSession.swift`,
+`CakerMobileApp.swift` + `project.yml` (open-in, iCloud entitlement), both `ClientAuth.swift` commands,
+`Resources/{debug,release}/caked.entitlements` and `cakectl.entitlements`, both `.pbxproj` for new CakedLib/GRPCLib files, `iOS/README.md` (flow and security table), `CLAUDE.md` iOS section.
+After adding app files run `cd iOS && xcodegen generate` (its post-gen script removes the local-package folder
+reference; check the scheme churn in `git status` before committing).
+
+## Order of work and commits
+
+0. Phase 0 spike — throwaway, results recorded in this file (needs the portal-side capability from the account owner).
+1. Phase 1 (kit + tests) — one commit.
+2. Phase 2 import UX — one commit.
+2b. Phase 2b iCloud: bundle codec + tests (commit), Mac commands + docs (commit), iOS library + UI (commit).
+3. Phase 3 errors and badges — one commit, after the live refusal text is captured.
+4. Phase 4 only if wanted — separate commit (or PR), it is independent.
+5. Docs (`iOS/README.md`, `CLAUDE.md`, the repo plan file updated with what was actually verified).
