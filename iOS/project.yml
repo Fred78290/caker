@@ -84,6 +84,22 @@ targets:
         NSLocalNetworkUsageDescription: Caker connects to the caked services on your network and finds them with Bonjour.
         NSBonjourServices:
           - _caked._tcp
+        # The app's iCloud container shows in Files as "Caker": `cakectl auth create --icloud` puts the client certificates there.
+        NSUbiquitousContainers:
+          iCloud.com.aldunelabs.caker:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Caker
+            NSUbiquitousContainerSupportedFolderLevels: Any
+        # `<name>.cakerauth`, the encrypted client certificate bundle.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.aldunelabs.caker.auth
+            UTTypeDescription: Caker client certificate
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - cakerauth
+              public.mime-type: application/vnd.aldunelabs.caker-auth+json
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aldunelabs.caker

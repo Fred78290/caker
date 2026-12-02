@@ -76,7 +76,7 @@ public struct ClientAuthBundle: Codable, Equatable, Sendable {
 			case .malformed:
 				String(localized: "The file is not a Caker client certificate bundle")
 			case .unsupportedVersion(let version):
-				String(format: String(localized: "This bundle was made by a newer version (format %d). Update the app"), version)
+				String(format: String(localized: "This bundle was made by a newer version (format %lld). Update the app"), version)
 			case .unsupportedEncryption:
 				String(localized: "This bundle uses an encryption this version doesn't know")
 			case .codeRequired:

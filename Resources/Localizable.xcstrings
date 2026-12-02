@@ -372,6 +372,17 @@
         }
       }
     },
+    "The file is not a Caker client certificate bundle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n'est pas un paquet de certificat client Caker"
+          }
+        }
+      }
+    },
     "The pass phrase needs at least %lld characters" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -379,6 +390,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La phrase de passe doit comporter au moins %lld caractères"
+          }
+        }
+      }
+    },
+    "This bundle is encrypted: a pairing code is needed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce paquet est chiffré : un code d'appairage est nécessaire"
+          }
+        }
+      }
+    },
+    "This bundle uses an encryption this version doesn't know" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce paquet utilise un chiffrement que cette version ne connaît pas"
+          }
+        }
+      }
+    },
+    "This bundle was made by a newer version (format %lld). Update the app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce paquet a été créé par une version plus récente (format %lld). Mettez l'app à jour"
           }
         }
       }
@@ -401,6 +445,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attention : le paquet n'est pas chiffré, quiconque peut lire vos fichiers iCloud possède la clé privée."
+          }
+        }
+      }
+    },
+    "Wrong pairing code, or the file was modified" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code d'appairage incorrect, ou le fichier a été modifié"
           }
         }
       }

@@ -122,8 +122,20 @@ three ways caked can be reached:
 | Security | Service | App |
 |---|---|---|
 | TLS + password | TLS, `--pass-phrase` | password; the server certificate is checked only if you import its CA (`ca.pem`) |
-| TLS + client certificate | TLS, no password | import `client.pem`, `client.key` and `ca.pem` from the service's `certs` folder |
+| TLS + client certificate | TLS, no password | import a certificate made with `caked auth create <name>` (`<name>.pem`, `<name>.key`, `ca.pem`, in one go), or import it from iCloud (below); the service's own `client.pem` works too |
 | No TLS | `--disable-tls` | password if the service has one; it travels in clear |
+
+### Client certificates from iCloud
+
+`caked auth create <name> --icloud` (or `cakectl auth create`, which goes through the service) puts `<name>.cakerauth` in the app's
+iCloud container (`iCloud.com.aldunelabs.caker`, shown as `Caker` in Files and iCloud Drive), else in `iCloud Drive/Caker`, and prints a
+**pairing code** such as `4F7K-9QX2-M8TD`. The file holds the CA, the certificate and the private key, encrypted with that code
+(`--passphrase` to choose your own, `--no-encryption` to leave it readable, not recommended). On the phone: edit the server, choose
+*TLS + client certificate*, tap **Import from iCloud…**, pull down to refresh the list, pick the certificate and type the code. The CA,
+certificate and key are checked (they must match and the CA must have issued the certificate), the host and port come from the file
+when the server has none, and the file is removed from iCloud afterwards unless you turn that off. Without an iCloud container (an app
+signed without the entitlement, a Mac that isn't signed in) choose the `Caker` folder of iCloud Drive once from the `…` menu; a
+`.cakerauth` file received another way (AirDrop, Files) can be picked there too.
 
 To change a saved server, tap its ⓘ button (in Edit mode too), or swipe it, or long-press it. Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
 security mode already chosen (from its TXT record). Passwords and certificates are kept in the device keychain, never in iCloud.

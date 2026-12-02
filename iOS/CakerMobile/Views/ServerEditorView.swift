@@ -40,6 +40,7 @@ struct ServerEditorView: View {
 	@State private var certificateInfo: CertificateInfo?
 	@State private var testResult: TestResult?
 	@State private var importError: String?
+	@State private var importingFromICloud = false
 
 	init(request: ServerEditorRequest, onSave: @escaping (ServerProfile, ServerSecrets) -> Void) {
 		self.request = request
@@ -139,6 +140,10 @@ struct ServerEditorView: View {
 						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key)
 						certificateStatus
 
+						Button("Import from iCloud…", systemImage: "icloud.and.arrow.down") {
+							importingFromICloud = true
+						}
+
 						Button("Import Files…", systemImage: "square.and.arrow.down") {
 							importing = .all
 						}
@@ -157,7 +162,7 @@ struct ServerEditorView: View {
 					Text("Certificates")
 				} footer: {
 					if profile.security == .mutualTLS {
-						Text("Run `caked auth create <name>` on the Mac and import the three files it writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
+						Text("Run `cakectl auth create <name> --icloud` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the three files `caked auth create <name>` writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
 					} else if profile.security == .tls {
 						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
 					}
@@ -208,6 +213,11 @@ struct ServerEditorView: View {
 				allowsMultipleSelection: importing == .all
 			) { result in
 				importPEM(result)
+			}
+			.sheet(isPresented: $importingFromICloud) {
+				ICloudImportView(host: profile.host, caFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: secrets.caCertificatePEM ?? "")) { imported in
+					applyICloud(imported)
+				}
 			}
 			.alert(
 				"Import failed",
@@ -375,6 +385,26 @@ struct ServerEditorView: View {
 		}
 
 		testResult = nil
+	}
+
+	/// What came out of a `.cakerauth` bundle: its three PEM texts go through the same path as imported files, and the bundle's
+	/// service hint fills the address of a server that has none yet.
+	private func applyICloud(_ imported: ICloudImportView.Imported) {
+		let contents = imported.contents
+
+		apply([contents.caCertificatePEM, contents.clientCertificatePEM, contents.clientKeyPEM], to: .all)
+
+		if profile.host.isEmpty, let host = imported.header.service?.host {
+			profile.host = host
+
+			if let port = imported.header.service?.port {
+				profile.port = port
+			}
+		}
+
+		if profile.name.isEmpty {
+			profile.name = imported.header.name
+		}
 	}
 
 	private func refreshCredentials() {

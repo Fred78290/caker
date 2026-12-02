@@ -30,6 +30,18 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Caker connects to the caked services on your network and finds them with Bonjour.</string>
+	<key>NSUbiquitousContainers</key>
+	<dict>
+		<key>iCloud.com.aldunelabs.caker</key>
+		<dict>
+			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
+			<true/>
+			<key>NSUbiquitousContainerName</key>
+			<string>Caker</string>
+			<key>NSUbiquitousContainerSupportedFolderLevels</key>
+			<string>Any</string>
+		</dict>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -56,6 +68,28 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Caker client certificate</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.aldunelabs.caker.auth</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cakerauth</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/vnd.aldunelabs.caker-auth+json</string>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>

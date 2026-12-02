@@ -96,6 +96,21 @@ Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fal
 - Still not tested: the iOS app seeing the file (needs a real device or a signed-in simulator), and `cakectl` (same
   profile type, expected to behave the same).
 
+### Phase 2b results (2026-12-02)
+
+- **Mac commands done** (`ClientAuthDelivery.swift`, `auth create --icloud [--icloud-dir] [--passphrase] [--no-encryption]`, `-o/--output/--dir`):
+  10 unit tests with a plain directory, and a real `caked auth create/list/delete` run against a throwaway home. The real
+  container was not written from `caked` yet.
+- **iOS side done** (`ICloudAuthLibrary` in the kit, `ICloudImportView` in the app, "Import from iCloud…" in the server editor,
+  `NSUbiquitousContainers` and the `com.aldunelabs.caker.auth` UTType in `project.yml`/`Info.plist`): the library has 8 kit tests; the
+  flow was exercised on the iPhone 16e simulator through the debug-only `CAKER_ICLOUD_AUTH_DIR` override (a directory instead of the
+  container): the list with expiry and service hint, a wrong code re-asking with the error, a pass-phrase bundle importing, the
+  three PEM parts, the name/host/port filled from the hint, the certificate validated (name and expiry), and the file removed.
+  Found and fixed on the way: the code field capitalized what was typed, which breaks a pass phrase of your own (case sensitive).
+- **Not verified**: the real container and `NSMetadataQuery` on a device or a signed-in simulator (sync timing, placeholders of files
+  still in the cloud), the Drive-folder picker and the file picker, an iPad layout. The `.cakerauth` open-in handler
+  (`onOpenURL`) is not written.
+
 ## Phase 1 — Kit: parse, classify and check credentials (CakerMobileKit, unit-testable on the Mac)
 
 New file `iOS/CakerMobileKit/Sources/CakerMobileKit/ClientCredentials.swift`:
