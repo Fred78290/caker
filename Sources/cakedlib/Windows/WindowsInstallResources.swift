@@ -439,6 +439,7 @@ enum WindowsInstallResources {
 
 		function Write-Certs {
 			New-Item -ItemType Directory -Force $certs | Out-Null
+			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 
 			foreach ($name in $pems.Keys) {
 				Write-Output "Writing $certs\$name"
