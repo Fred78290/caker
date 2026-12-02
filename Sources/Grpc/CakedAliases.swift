@@ -143,6 +143,11 @@ public typealias Caked_CertificateDeleteRequest = Caked_CertificateRequest.Certi
 public typealias Caked_Certificate = Caked.Reply.CertificateReply.Certificate
 public typealias Caked_ListCertificatesReply = Caked_Reply.CertificateReply.ListCertificatesReply
 
+public typealias Caked_CertificateAuthCreateRequest = Caked_CertificateRequest.CertificateAuthCreateRequest
+public typealias Caked_ClientCertificate = Caked.Reply.CertificateReply.ClientCertificate
+public typealias Caked_ClientCertificateCreated = Caked.Reply.CertificateReply.ClientCertificateCreated
+public typealias Caked_ListClientCertificatesReply = Caked.Reply.CertificateReply.ListClientCertificatesReply
+
 public typealias Caked_NetworkRequestNetworkMode = Caked_Caked.NetworkRequest.NetworkMode
 
 public typealias Caked_ComposeRequest = Caked_Caked.ComposeRequest

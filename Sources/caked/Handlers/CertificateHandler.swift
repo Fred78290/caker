@@ -89,6 +89,46 @@ struct CertificateHandler: CakedCommand {
 							}
 						}
 					}
+				case .authCreate:
+					let days = request.authCreateRequest.days == 0 ? ClientCertificateStore.defaultValidityDays : Int(request.authCreateRequest.days)
+					let issued = try ClientCertificateStore(runMode: runMode).create(name: request.authCreateRequest.name, days: days)
+
+					return .with {
+						$0.certificates = .with {
+							$0.success = true
+							$0.reason = ""
+							$0.authCreated = issued.caked
+						}
+					}
+
+				case .authList:
+					let certificates = try ClientCertificateStore(runMode: runMode).list()
+
+					return .with {
+						$0.certificates = .with {
+							$0.success = true
+							$0.reason = ""
+							$0.authList = .with {
+								$0.certificates = certificates.map(\.caked)
+							}
+						}
+					}
+
+				case .authDelete:
+					guard request.deleteRequest.name.isEmpty == false else {
+						return self.replyError(error: String(localized: "A certificate name or fingerprint is required"))
+					}
+
+					let deleted = try ClientCertificateStore(runMode: runMode).delete(request.deleteRequest.name)
+
+					return .with {
+						$0.certificates = .with {
+							$0.success = true
+							$0.reason = ""
+							$0.authDeleted = deleted.caked
+						}
+					}
+
 				default:
 					return self.replyError(error: String(localized: "Unknown certificate command"))
 				}

@@ -899,6 +899,17 @@
         }
       }
     },
+    "%@ already exists, use --force to replace it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existe déjà, utilisez --force pour le remplacer"
+          }
+        }
+      }
+    },
     "1 core" : {
       "localizations" : {
         "fr" : {
@@ -928,6 +939,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "un certificat CA est requis lorsque TLS est activé sans mot de passe"
+          }
+        }
+      }
+    },
+    "A client certificate named '%@' already exists" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un certificat client nommé '%@' existe déjà"
           }
         }
       }
@@ -2511,6 +2533,17 @@
         }
       }
     },
+    "CA certificate: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat d'autorité : %@"
+          }
+        }
+      }
+    },
     "CA TLS certificate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2642,6 +2675,17 @@
       },
       "shouldTranslate" : false
     },
+    "caked has no CA certificate yet, run `caked certificates generate` first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "caked n'a pas encore de certificat d'autorité, exécutez d'abord `caked certificates generate`"
+          }
+        }
+      }
+    },
     "caked is cancelling the task and cleaning up…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2672,6 +2716,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "caked introuvable dans le chemin"
+          }
+        }
+      }
+    },
+    "caked returned no certificate, it may be too old for `auth create`" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "caked n'a renvoyé aucun certificat, il est peut-être trop ancien pour `auth create`"
           }
         }
       }
@@ -3172,6 +3227,28 @@
         }
       }
     },
+    "Certificate name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du certificat"
+          }
+        }
+      }
+    },
+    "Certificate name or fingerprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom ou empreinte du certificat"
+          }
+        }
+      }
+    },
     "Certificate not found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3473,6 +3550,39 @@
         }
       }
     },
+    "Client certificate '%@' created, expires %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat client '%@' créé, expire le %@"
+          }
+        }
+      }
+    },
+    "Client certificate '%@' deleted (%@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat client '%@' supprimé (%@)"
+          }
+        }
+      }
+    },
+    "Client certificate: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat client : %@"
+          }
+        }
+      }
+    },
     "Client options" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3491,6 +3601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé privée du client"
+          }
+        }
+      }
+    },
+    "Client private key: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé privée du client : %@"
           }
         }
       }
@@ -4099,6 +4220,17 @@
         }
       }
     },
+    "Connect with: cakectl --connect <address> --ca-cert %@ --tls-cert %@ --tls-key %@ <command>" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec : cakectl --connect <adresse> --ca-cert %@ --tls-cert %@ --tls-key %@ <commande>"
+          }
+        }
+      }
+    },
     "connected" : {
       "localizations" : {
         "fr" : {
@@ -4533,6 +4665,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Créer un modèle .cakerenv dans le répertoire courant"
+          }
+        }
+      }
+    },
+    "Create a client certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un certificat client"
           }
         }
       }
@@ -5107,6 +5250,17 @@
         }
       }
     },
+    "Delete a client certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer un certificat client"
+          }
+        }
+      }
+    },
     "Delete a custom library" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5618,6 +5772,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "Directory where the certificate files are written" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répertoire où les fichiers du certificat sont écrits"
+          }
+        }
+      }
     },
     "Disable privileged operations for Caker" : {
       "comment" : "Command name for disabling privileged operations for Caker.",
@@ -6707,6 +6872,17 @@
         }
       }
     },
+    "expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "expiré"
+          }
+        }
+      }
+    },
     "Explore" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7493,6 +7669,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empreinte:"
+          }
+        }
+      }
+    },
+    "Fingerprint: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empreinte : %@"
           }
         }
       }
@@ -9115,6 +9302,28 @@
         }
       }
     },
+    "Invalid certificate name '%@': use 1 to %ld letters, digits, '.', '_' or '-', not starting with '.' or '-'" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de certificat '%@' invalide : utilisez 1 à %ld lettres, chiffres, '.', '_' ou '-', sans commencer par '.' ou '-'"
+          }
+        }
+      }
+    },
+    "Invalid certificate name '%@': it is reserved, ca.pem is the CA certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de certificat '%@' invalide : il est réservé, ca.pem est le certificat de l'autorité"
+          }
+        }
+      }
+    },
     "Invalid console URL" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9543,6 +9752,17 @@
       },
       "shouldTranslate" : false
     },
+    "Invalid validity: %ld days, it must be between 1 and %ld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validité invalide : %ld jours, elle doit être comprise entre 1 et %ld"
+          }
+        }
+      }
+    },
     "invalid value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9698,6 +9918,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Image disque ISO"
+          }
+        }
+      }
+    },
+    "Issues client certificates signed by caked's CA. A service listening with TLS and its own certificates (no pass phrase) accepts only caked's own client certificate and the certificates issued here that are not deleted or expired. Deleting a certificate refuses new connections made with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émet des certificats clients signés par l'autorité de certification de caked. Un service qui écoute en TLS avec ses propres certificats (sans phrase de passe) n'accepte que le certificat client de caked et les certificats émis ici qui ne sont ni supprimés ni expirés. Supprimer un certificat refuse les nouvelles connexions faites avec lui."
+          }
+        }
+      }
+    },
+    "Issues client certificates signed by the connected caked's CA. A service listening with TLS and its own certificates (no pass phrase) accepts only caked's own client certificate and the certificates issued here that are not deleted or expired. Deleting a certificate refuses new connections made with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émet des certificats clients signés par l'autorité de certification du caked connecté. Un service qui écoute en TLS avec ses propres certificats (sans phrase de passe) n'accepte que le certificat client de caked et les certificats émis ici qui ne sont ni supprimés ni expirés. Supprimer un certificat refuse les nouvelles connexions faites avec lui."
           }
         }
       }
@@ -10248,6 +10490,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "List the client certificates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister les certificats clients"
+          }
+        }
+      }
     },
     "List the templates of the library" : {
       "extractionState" : "stale",
@@ -10816,6 +11069,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer les sources distantes"
+          }
+        }
+      }
+    },
+    "Manage the client certificates that authenticate gRPC clients" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer les certificats clients qui authentifient les clients gRPC"
           }
         }
       }
@@ -12560,6 +12824,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune modification"
+          }
+        }
+      }
+    },
+    "No client certificate named '%@'" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat client nommé '%@'"
           }
         }
       }
@@ -16314,6 +16589,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "Replace existing files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer les fichiers existants"
+          }
+        }
+      }
     },
     "Replace the compose text with this file" : {
       "extractionState" : "stale",
@@ -20268,6 +20554,17 @@
         }
       }
     },
+    "The certificate would outlive caked's CA (it expires on %@): use at most %ld days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat expirerait après l'autorité de certification de caked (elle expire le %@) : utilisez au plus %ld jours"
+          }
+        }
+      }
+    },
     "The Compose DNS resolver (reaching VMs by name, e.g. mariadb.myapp.compose.internal) is not reliable — the sandbox can't run the DHCP server that advertises it" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22416,6 +22713,17 @@
         }
       }
     },
+    "Unable to write %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'écrire %@"
+          }
+        }
+      }
+    },
     "Unable to write a provisioning file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23536,6 +23844,17 @@
         }
       }
     },
+    "valid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "valide"
+          }
+        }
+      }
+    },
     "valid netmask is required for host/shared mode when gateway is specified" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23553,6 +23872,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modèle valide"
+          }
+        }
+      }
+    },
+    "Validity in days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validité en jours"
           }
         }
       }
@@ -25163,6 +25493,17 @@
         }
       }
     },
+    "Writes <name>.pem, <name>.key and ca.pem in the output directory. The private key is not kept by caked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrit <nom>.pem, <nom>.key et ca.pem dans le répertoire de sortie. La clé privée n'est pas conservée par caked."
+          }
+        }
+      }
+    },
     "Writes a commented .cakerenv YAML file with sensible defaults. Edit it, then run `cakectl up` to start the VM." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25446,6 +25787,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "erreur zlib"
+          }
+        }
+      }
+    },
+    "No certificate found in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat trouvé dans %@"
+          }
+        }
+      }
+    },
+    "A certificate name or fingerprint is required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nom ou une empreinte de certificat est requis"
           }
         }
       }

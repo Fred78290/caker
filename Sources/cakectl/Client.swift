@@ -256,6 +256,7 @@ struct Client: ParsableCommand {
 				SetOptions.self,
 				GetOptions.self,
 				Certificate.self,
+				ClientAuth.self,
 				Sandbox.self,
 				Compose.self,
 				Tasks.self,
