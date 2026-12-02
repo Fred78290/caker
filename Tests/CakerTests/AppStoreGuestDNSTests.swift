@@ -148,6 +148,8 @@ final class AppStoreGuestDNSTests: XCTestCase {
 		XCTAssertNil(script[guardEnd.upperBound..<download.lowerBound].range(of: "service stop"), "the agent keeps running until the new executable is there")
 		XCTAssertTrue(script[guardEnd.upperBound..<download.lowerBound].contains("SAME_VERSION} -eq 0"), "the same executable is not downloaded again")
 		XCTAssertTrue(script[stop.upperBound..<move.lowerBound].contains("SAME_VERSION} -eq 0"), "the same executable is not replaced")
+		XCTAssertTrue(script[download.upperBound..<failed.lowerBound].contains("curl -fL"), "an HTTP error is a failed download, not an agent")
+		XCTAssertTrue(script[failed.upperBound..<stop.lowerBound].contains("test ! -s /tmp/cakeagent") || script[download.upperBound..<failed.upperBound].contains("test ! -s /tmp/cakeagent"), "an empty download is a failed download")
 		XCTAssertTrue(try syntaxIsValid(script))
 	}
 

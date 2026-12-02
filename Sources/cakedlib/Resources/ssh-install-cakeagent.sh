@@ -106,18 +106,20 @@ then
 		echo "Downloading CakeAgent from ${AGENT_URL}"
 
 		if test -n "$(command -v curl)"; then
-			curl -L "${AGENT_URL}" -o /tmp/cakeagent
+			# -f: an HTTP error (a 404 for a missing release) fails instead of saving the error page as the agent
+			curl -fL "${AGENT_URL}" -o /tmp/cakeagent || { rm -f /tmp/cakeagent; echo "Failed to download CakeAgent, exiting"; exit 1; }
 		elif test -n "$(command -v wget)"
 		then
-			wget "${AGENT_URL}" -O /tmp/cakeagent
+			wget "${AGENT_URL}" -O /tmp/cakeagent || { rm -f /tmp/cakeagent; echo "Failed to download CakeAgent, exiting"; exit 1; }
 		else
 			echo "No curl or wget found, cannot download CakeAgent"
 			exit 1
 		fi
 	fi
 
-	if test ! -f /tmp/cakeagent
+	if test ! -s /tmp/cakeagent
 	then
+		rm -f /tmp/cakeagent
 		echo "Failed to download CakeAgent, exiting"
 		exit 1
 	fi
