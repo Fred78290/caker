@@ -61,11 +61,12 @@ fi
 # The agent's TLS certificates the guest holds must be the ones this host presents: an agent installed with another
 # CA (another cake home, regenerated certificates) answers "unknown ca" to every call, and nothing else would notice
 # because its version and flags still match. Compare the files with what this install carries (cksum: portable).
+# (In this String(format:) template "%%%%" is a literal "%%" once rendered: ${entry%%|*} strips from the first "|".)
 CERTS_CHANGED=0
 
 for entry in "${CA}|${CA_CERT}" "${SERVER}|${SERVER_CERT}" "${KEY}|${SERVER_KEY}"
 do
-	if test "$(cat "${entry%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
+	if test "$(cat "${entry%%%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
 	then
 		CERTS_CHANGED=1
 	fi

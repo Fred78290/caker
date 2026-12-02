@@ -428,8 +428,8 @@ enum WindowsInstallResources {
 					return $false
 				}
 
-				# Line endings don't count: the installer's first boot may have written the files with CRLF
-				if (([IO.File]::ReadAllText($path) -replace "`r`n", "`n").Trim() -ne ($pems[$name] -replace "`r`n", "`n").Trim()) {
+				# Line endings don't count (the installer's first boot may have written the files with CRLF), letter case does
+				if (([IO.File]::ReadAllText($path) -replace "`r`n", "`n").Trim() -cne ($pems[$name] -replace "`r`n", "`n").Trim()) {
 					return $false
 				}
 			}
@@ -439,6 +439,10 @@ enum WindowsInstallResources {
 
 		function Write-Certs {
 			New-Item -ItemType Directory -Force $certs | Out-Null
+			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
+
+			# Restricted before the key is written, on every path: a directory recreated by an update would otherwise
+			# leave server.key with the permissions it inherits from C:\ProgramData
 			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 
 			foreach ($name in $pems.Keys) {
@@ -456,6 +460,12 @@ enum WindowsInstallResources {
 
 				if ($sameVersion -and $sameCerts) {
 					Write-Output 'CakeAgent already installed, skipping'
+
+					# A previous run may have stopped the service and failed before starting it again
+					if ($service.Status -ne 'Running') {
+						Start-Service cakeagent
+					}
+
 					exit 0
 				}
 
@@ -484,7 +494,6 @@ enum WindowsInstallResources {
 
 				Write-Certs
 
-				icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 				Copy-Item $new $exe -Force
 
 				& $exe service install --listen=vsock://any:\#(port) --ca-cert="$certs\ca.pem" --tls-cert="$certs\server.pem" --tls-key="$certs\server.key"
