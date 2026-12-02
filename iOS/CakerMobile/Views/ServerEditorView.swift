@@ -15,6 +15,12 @@ struct ServerEditorView: View {
 		var id: String { rawValue }
 	}
 
+	/// What the file picker is used for: one slot, or everything `caked auth create` wrote.
+	private enum ImportTarget: Equatable {
+		case all
+		case slot(PEMSlot)
+	}
+
 	private enum TestResult: Equatable {
 		case running
 		case success(Int)
@@ -29,7 +35,9 @@ struct ServerEditorView: View {
 	@State private var secrets: ServerSecrets
 	@State private var address = ""
 	@State private var password: String
-	@State private var importing: PEMSlot?
+	@State private var importing: ImportTarget?
+	@State private var credentialProblems: [CredentialProblem] = []
+	@State private var certificateInfo: CertificateInfo?
 	@State private var testResult: TestResult?
 	@State private var importError: String?
 
@@ -50,7 +58,22 @@ struct ServerEditorView: View {
 	}
 
 	private var canSave: Bool {
-		profile.isValid && (profile.security != .mutualTLS || editedSecrets.hasClientCertificate)
+		profile.isValid && (profile.security != .mutualTLS || (editedSecrets.hasClientCertificate && blockingProblems.isEmpty))
+	}
+
+	/// What stops a save: parts that don't fit together. A missing part is already visible in its row, an expired
+	/// certificate is only a warning (the user may be about to replace it).
+	private var blockingProblems: [CredentialProblem] {
+		credentialProblems.filter { problem in
+			switch problem {
+			case .missingCertificate, .missingKey:
+				return false
+			case .unreadableCA:
+				return true
+			case .unreadableCertificate, .unreadableKey, .keyDoesNotMatchCertificate, .notSignedByCA:
+				return profile.security == .mutualTLS
+			}
+		}
 	}
 
 	var body: some View {
@@ -114,12 +137,27 @@ struct ServerEditorView: View {
 					if profile.security == .mutualTLS {
 						pemRow(String(localized: "Client certificate"), value: secrets.clientCertificatePEM, slot: .certificate)
 						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key)
+						certificateStatus
+
+						Button("Import Files…", systemImage: "square.and.arrow.down") {
+							importing = .all
+						}
+
+						// The system paste button reads the clipboard without the "allow paste" prompt a plain button triggers.
+						HStack {
+							Text("Paste PEM from the clipboard")
+							Spacer()
+							PasteButton(payloadType: String.self) { strings in
+								pastePEM(strings)
+							}
+							.labelStyle(.iconOnly)
+						}
 					}
 				} header: {
 					Text("Certificates")
 				} footer: {
 					if profile.security == .mutualTLS {
-						Text("PEM files from the Mac running caked (its client certificate, key and CA). They stay in this device's keychain.")
+						Text("Run `caked auth create <name>` on the Mac and import the three files it writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
 					} else if profile.security == .tls {
 						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
 					}
@@ -166,7 +204,8 @@ struct ServerEditorView: View {
 			}
 			.fileImporter(
 				isPresented: Binding(get: { importing != nil }, set: { if $0 == false { importing = nil } }),
-				allowedContentTypes: [.x509Certificate, .data, .plainText, .text]
+				allowedContentTypes: [.x509Certificate, .data, .plainText, .text],
+				allowsMultipleSelection: importing == .all
 			) { result in
 				importPEM(result)
 			}
@@ -176,6 +215,7 @@ struct ServerEditorView: View {
 				actions: { Button("OK", role: .cancel) {} },
 				message: { Text(importError ?? "") }
 			)
+			.onChange(of: secrets, initial: true) { refreshCredentials() }
 			.onChange(of: profile) { testResult = nil }
 			.onChange(of: password) { testResult = nil }
 		}
@@ -219,7 +259,7 @@ struct ServerEditorView: View {
 			}
 
 			Button("Import…") {
-				importing = slot
+				importing = .slot(slot)
 			}
 			.buttonStyle(.borderless)
 		}
@@ -238,43 +278,142 @@ struct ServerEditorView: View {
 		testResult = nil
 	}
 
-	private func importPEM(_ result: Result<URL, Error>) {
-		guard let slot = importing else {
+	private func importPEM(_ result: Result<[URL], Error>) {
+		guard let target = importing else {
 			return
 		}
 
 		importing = nil
 
 		do {
-			let url = try result.get()
-			let accessing = url.startAccessingSecurityScopedResource()
+			var texts: [String] = []
 
-			defer {
-				if accessing {
-					url.stopAccessingSecurityScopedResource()
+			for url in try result.get() {
+				let accessing = url.startAccessingSecurityScopedResource()
+
+				defer {
+					if accessing {
+						url.stopAccessingSecurityScopedResource()
+					}
 				}
+
+				guard let text = String(data: try Data(contentsOf: url), encoding: .utf8), text.contains("-----BEGIN ") else {
+					importError = String(localized: "\(url.lastPathComponent) is not a PEM file.")
+					return
+				}
+
+				texts.append(text)
 			}
 
-			let data = try Data(contentsOf: url)
-
-			guard let text = String(data: data, encoding: .utf8), text.contains("-----BEGIN ") else {
-				importError = String(localized: "\(url.lastPathComponent) is not a PEM file.")
-				return
-			}
-
-			if slot == .key, text.contains("PRIVATE KEY") == false {
-				importError = String(localized: "\(url.lastPathComponent) holds no private key.")
-				return
-			}
-
-			if slot != .key, text.contains("CERTIFICATE") == false {
-				importError = String(localized: "\(url.lastPathComponent) holds no certificate.")
-				return
-			}
-
-			set(text, for: slot)
+			apply(texts, to: target)
 		} catch {
 			importError = error.localizedDescription
+		}
+	}
+
+	private func pastePEM(_ strings: [String]) {
+		let texts = strings.filter { $0.contains("-----BEGIN ") }
+
+		guard texts.isEmpty == false else {
+			importError = String(localized: "The clipboard holds no PEM text. Copy the certificate and the key first.")
+			return
+		}
+
+		apply(texts, to: .all)
+	}
+
+	/// Sorts what was imported and fills the parts it holds. For a single slot the file must be of that kind.
+	private func apply(_ texts: [String], to target: ImportTarget) {
+		let found: ClientCredentials
+
+		do {
+			found = try ClientCredentials.classify(texts)
+		} catch {
+			importError = error.localizedDescription
+			return
+		}
+
+		switch target {
+		case .slot(let slot):
+			let value: String?
+
+			switch slot {
+			case .ca: value = found.caCertificatePEM
+			case .certificate: value = found.clientCertificatePEM
+			case .key: value = found.clientKeyPEM
+			}
+
+			guard let value else {
+				switch slot {
+				case .ca: importError = String(localized: "The file holds no CA certificate.")
+				case .certificate: importError = String(localized: "The file holds no client certificate.")
+				case .key: importError = String(localized: "The file holds no private key.")
+				}
+
+				return
+			}
+
+			set(value, for: slot)
+
+		case .all:
+			if let value = found.caCertificatePEM {
+				secrets.caCertificatePEM = value
+			}
+
+			if let value = found.clientCertificatePEM {
+				secrets.clientCertificatePEM = value
+				profile.security = .mutualTLS
+			}
+
+			if let value = found.clientKeyPEM {
+				secrets.clientKeyPEM = value
+			}
+
+			if profile.name.isEmpty, let name = ClientCredentials(secrets).certificateInfo()?.name {
+				profile.name = name
+			}
+		}
+
+		testResult = nil
+	}
+
+	private func refreshCredentials() {
+		let credentials = ClientCredentials(secrets)
+
+		certificateInfo = credentials.certificateInfo()
+		credentialProblems = credentials.isEmpty ? [] : credentials.problems()
+	}
+
+	@ViewBuilder
+	private var certificateStatus: some View {
+		if let info = certificateInfo {
+			VStack(alignment: .leading, spacing: 2) {
+				if let name = info.name {
+					Text(name)
+				}
+
+				switch info.state {
+				case .valid:
+					Label("Valid until \(info.notAfter.formatted(date: .abbreviated, time: .omitted))", systemImage: "checkmark.seal.fill")
+						.foregroundStyle(.green)
+				case .expiresSoon(let days):
+					Label("Expires in \(days) days, on \(info.notAfter.formatted(date: .abbreviated, time: .omitted))", systemImage: "exclamationmark.triangle.fill")
+						.foregroundStyle(.orange)
+				case .expired:
+					Label("Expired on \(info.notAfter.formatted(date: .abbreviated, time: .omitted)). Create a new one with `caked auth create`", systemImage: "xmark.octagon.fill")
+						.foregroundStyle(.red)
+				case .notYetValid:
+					Label("Not valid before \(info.notBefore.formatted(date: .abbreviated, time: .shortened)). Check the date of this device", systemImage: "clock.badge.exclamationmark.fill")
+						.foregroundStyle(.red)
+				}
+			}
+			.font(.caption)
+		}
+
+		ForEach(blockingProblems, id: \.self) { problem in
+			Label(problem.message, systemImage: "xmark.octagon.fill")
+				.foregroundStyle(.red)
+				.font(.caption)
 		}
 	}
 
@@ -324,6 +463,27 @@ struct ServerEditorView: View {
 			}
 
 			await connection.close()
+		}
+	}
+}
+
+extension CredentialProblem: Hashable {
+	var message: String {
+		switch self {
+		case .missingCertificate:
+			return String(localized: "There is no client certificate.")
+		case .missingKey:
+			return String(localized: "There is no private key.")
+		case .unreadableCertificate:
+			return String(localized: "The client certificate can't be read.")
+		case .unreadableKey:
+			return String(localized: "The private key can't be read.")
+		case .unreadableCA:
+			return String(localized: "The CA certificate can't be read.")
+		case .keyDoesNotMatchCertificate:
+			return String(localized: "The private key is not the one of this certificate.")
+		case .notSignedByCA:
+			return String(localized: "This certificate was not issued by the CA above.")
 		}
 	}
 }

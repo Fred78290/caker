@@ -18,6 +18,23 @@ struct ClientCredentialsTests {
 		#expect(blocks[0].text.contains("\r") == false)
 	}
 
+	@Test("Files without a final newline, as caked writes them, still split when concatenated")
+	func splitsGluedBlocks() throws {
+		let glued = F.caPEM.trimmingCharacters(in: .whitespacesAndNewlines) + F.phoneCertPEM.trimmingCharacters(in: .whitespacesAndNewlines) + F.phoneKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		#expect(glued.contains("-----END CERTIFICATE----------BEGIN CERTIFICATE-----"))
+		#expect(PEMBlock.blocks(in: glued).map(\.label) == ["CERTIFICATE", "CERTIFICATE", "PRIVATE KEY"])
+		#expect(try ClientCredentials.classify([glued]).problems().isEmpty)
+	}
+
+	@Test("Base64 pasted on a single line is cut into PEM lines")
+	func cutsOneLineBase64() throws {
+		let body = PEMBlock.blocks(in: F.phoneCertPEM)[0].text.split(separator: "\n").dropFirst().dropLast().joined()
+		let oneLine = "-----BEGIN CERTIFICATE-----\(body)-----END CERTIFICATE-----"
+
+		#expect(PEMBlock.blocks(in: oneLine) == PEMBlock.blocks(in: F.phoneCertPEM))
+	}
+
 	@Test("An unterminated block is ignored")
 	func ignoresTruncatedBlock() {
 		#expect(PEMBlock.blocks(in: "-----BEGIN CERTIFICATE-----\nAAAA\n").isEmpty)

@@ -31,29 +31,27 @@ public struct PEMBlock: Hashable, Sendable {
 	}
 
 	/// Cuts a text into its PEM blocks, in order. What is outside the blocks (comments, `openssl x509 -text` output) is ignored.
+	///
+	/// A block is found by its armor, not by lines: `caked auth create` writes files without a final newline, so
+	/// `cat ca.pem client.pem client.key` puts `-----END ...-----` and `-----BEGIN ...-----` on the same line.
 	public static func blocks(in text: String) -> [PEMBlock] {
-		var result: [PEMBlock] = []
-		var label: String?
-		var lines: [String] = []
-
-		for rawLine in text.split(whereSeparator: \.isNewline) {
-			let line = rawLine.trimmingCharacters(in: .whitespaces)
-
-			if let current = label {
-				lines.append(line)
-
-				if line == "-----END \(current)-----" {
-					result.append(PEMBlock(label: current, text: lines.joined(separator: "\n") + "\n"))
-					label = nil
-					lines = []
-				}
-			} else if line.hasPrefix("-----BEGIN "), line.hasSuffix("-----"), line.count > 16 {
-				label = String(line.dropFirst(11).dropLast(5))
-				lines = [line]
-			}
+		guard let expression = try? NSRegularExpression(pattern: "-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \\1-----", options: [.dotMatchesLineSeparators]) else {
+			return []
 		}
 
-		return result
+		let source = text as NSString
+
+		return expression.matches(in: text, range: NSRange(location: 0, length: source.length)).map { match in
+			let label = source.substring(with: match.range(at: 1))
+			var lines = source.substring(with: match.range(at: 2)).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false }
+
+			// Base64 pasted on one line: cut it the way PEM does.
+			if lines.count == 1, let line = lines.first, line.contains(":") == false, line.contains(" ") == false, line.count > 64 {
+				lines = stride(from: 0, to: line.count, by: 64).map { String(line.dropFirst($0).prefix(64)) }
+			}
+
+			return PEMBlock(label: label, text: (["-----BEGIN \(label)-----"] + lines + ["-----END \(label)-----"]).joined(separator: "\n") + "\n")
+		}
 	}
 }
 
