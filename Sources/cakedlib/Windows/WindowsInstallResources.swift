@@ -439,7 +439,6 @@ enum WindowsInstallResources {
 
 		function Write-Certs {
 			New-Item -ItemType Directory -Force $certs | Out-Null
-			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 
 			# Restricted before the key is written, on every path: a directory recreated by an update would otherwise
 			# leave server.key with the permissions it inherits from C:\ProgramData
