@@ -1,9 +1,33 @@
 # iOS client: mutual TLS with `caked auth` client certificates — plan
 
 Repo copy: `IOS_CLIENT_CERTIFICATES_PLAN.md` (repo root, next to `GRPC_CLIENT_CERTIFICATES_PLAN.md` and
-`SEAMLESS_WINDOWS_PLAN.md`). Status: plan only, nothing implemented. Work happens on branch `feat/ios-client-certificates`
+`SEAMLESS_WINDOWS_PLAN.md`). Status: phases 0, 1, 2, 2b, 2c and 3 are done (see the **TODO** list below for what is left). Work happens on branch `feat/ios-client-certificates`
 (worktree `.claude/worktrees/ios-client-certificates`), cut from `origin/feat/ios-client` — the iOS client is **not in
 `main` yet** (PR #203 is open); that branch already contains `main` with PR #205. Retarget the PR to `main` once #203 merges.
+
+## TODO — what is left (updated 2026-12-02)
+
+Done: phases 0, 1, 2, 2b, 2c, 3. Pull request: **not opened yet**.
+
+**Code**
+- [ ] **TODO-1** Open-in for `.pem` / `.key` / `.crt` (only `.cakerauth` is declared in `Info.plist` / `project.yml` today).
+- [ ] **TODO-2** "Import from iCloud…" in the failure view (`VirtualMachineListView`), next to Try Again / Edit Server.
+- [ ] **TODO-3** Phase 4 (optional): manage client certificates from the app (list, create, delete, renew via the `Certificate` RPC).
+- [ ] **TODO-4** Localize the new iOS strings (the iOS target has no string catalog yet: add one, or decide English only).
+
+**Tests / verification**
+- [ ] **TODO-5** Run `cakectl auth create` (default iCloud delivery) against a live service: the address hint comes from `Client.Options.address`.
+- [ ] **TODO-6** Add `ClientAuthDeliveryTests` to the Xcode test target `Caker/CakerTests` (today only in the SwiftPM target).
+- [ ] **TODO-7** Check the iPad Pro 13" simulator layout (import sheet, failure view, badge).
+- [ ] **TODO-8** Fix the 2 pre-existing `OSIconTests` failures (`darwin` vs `mac`), unrelated to this work.
+
+**Needs a physical device or the account owner**
+- [ ] **TODO-9** Real iCloud container sync from a signed `caked` / `cakectl` (portal capability + provisioning profiles).
+- [ ] **TODO-10** Folder / file pickers, AirDrop and Files hand-over, device keychain, iCloud sync delay across two devices.
+- [ ] **TODO-11** App Store Connect: iOS platform on the `com.aldunelabs.caker` record before the first upload.
+
+**Delivery**
+- [ ] **TODO-12** Open the PR for `feat/ios-client-certificates`; retarget to `main` once #203 merges.
 
 ## Context
 
