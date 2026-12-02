@@ -560,7 +560,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker;
 				PRODUCT_NAME = Caker;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -651,7 +651,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker;
 				PRODUCT_NAME = Caker;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
