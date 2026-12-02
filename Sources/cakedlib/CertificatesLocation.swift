@@ -48,8 +48,14 @@ public struct CertificatesLocation: Codable {
 
 		let path = self.clientsLockURL.path(percentEncoded: false)
 
-		if FileManager.default.fileExists(atPath: path) == false {
-			FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
+		// O_EXCL creates the file only if it is absent and never replaces an existing one: concurrent
+		// first-time callers all end up locking the same inode (`createFile` could swap it atomically).
+		let created = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+
+		if created >= 0 {
+			close(created)
+		} else if errno != EEXIST {
+			throw FileLockError.Failed("failed to create \(path): \(String(cString: strerror(errno)))")
 		}
 
 		let fileLock = try FileLock(lockURL: self.clientsLockURL)

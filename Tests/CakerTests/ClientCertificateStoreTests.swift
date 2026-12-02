@@ -1,6 +1,7 @@
 import CakeAgentLib
 import Foundation
 import NIOSSL
+import Synchronization
 import X509
 import XCTest
 
@@ -219,15 +220,30 @@ final class ClientCertificateStoreTests: XCTestCase {
 		let held = DispatchSemaphore(value: 0)
 		let release = DispatchSemaphore(value: 0)
 
+		let workerError = Mutex<Error?>(nil)
+
 		// Someone is issuing (holding the lock) with the current CA.
 		DispatchQueue.global().async {
-			try? certificates.withClientsLock {
+			do {
+				try certificates.withClientsLock {
+					held.signal()
+					release.wait()
+				}
+			} catch {
+				workerError.withLock { $0 = error }
 				held.signal()
-				release.wait()
 			}
 		}
 
-		held.wait()
+		// A bounded wait: the test must fail, not hang, if the worker can't take the lock.
+		guard held.wait(timeout: .now() + 30) == .success else {
+			return XCTFail("the first worker never acquired the clients lock")
+		}
+
+		if let error = workerError.withLock({ $0 }) {
+			release.signal()
+			return XCTFail("the first worker failed to take the clients lock: \(error)")
+		}
 
 		DispatchQueue.global().async {
 			_ = try? certificates.createCertificats(subject: "Locked", true)
@@ -241,6 +257,27 @@ final class ClientCertificateStoreTests: XCTestCase {
 		wait(for: [finished], timeout: 60)
 
 		XCTAssertNotEqual(try Data(contentsOf: certificates.caCertURL), before)
+	}
+
+	func testConcurrentFirstCallersKeepOneLockFile() throws {
+		let certificates = CertificatesLocation(certHome: self.temporaryDirectory())
+		let inodes = Mutex<Set<UInt64>>([])
+		let failures = Mutex<[Error]>([])
+
+		DispatchQueue.concurrentPerform(iterations: 16) { _ in
+			do {
+				try certificates.withClientsLock {
+					let attributes = try FileManager.default.attributesOfItem(atPath: certificates.clientsLockURL.path(percentEncoded: false))
+
+					inodes.withLock { _ = $0.insert((attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0) }
+				}
+			} catch {
+				failures.withLock { $0.append(error) }
+			}
+		}
+
+		XCTAssertTrue(failures.withLock { $0 }.isEmpty)
+		XCTAssertEqual(inodes.withLock { $0 }.count, 1, "every caller locks the same lock file")
 	}
 
 	// MARK: - Verifier

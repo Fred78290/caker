@@ -139,11 +139,15 @@ public struct ServiceHandler {
 	static func clientCertificateVerification(caCert: String, runMode: Utils.RunMode) throws -> NIOSSLCustomVerificationCallback? {
 		let certificates = try CertificatesLocation.getCertificats(runMode: runMode)
 
-		guard Self.isOwnCA(caCert: caCert, certificates: certificates) else {
-			return nil
-		}
+		// The CA comparison and the verifier's anchors are read under the lock regeneration takes, so a
+		// regenerated CA can't land between them (the verifier would trust a CA that was just replaced).
+		return try certificates.withClientsLock {
+			guard Self.isOwnCA(caCert: caCert, certificates: certificates) else {
+				return nil
+			}
 
-		return try ClientCertificateVerifier(store: ClientCertificateStore(certificates: certificates)).callback
+			return try ClientCertificateVerifier(store: ClientCertificateStore(certificates: certificates)).callback
+		}
 	}
 
 	public static func createServer(

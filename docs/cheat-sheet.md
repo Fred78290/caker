@@ -41,7 +41,7 @@ Référence rapide des commandes pour les opérations quotidiennes courantes.
 
 ## Certificats clients gRPC (`cakectl auth` / `caked auth`)
 
-Certificats signés par l'autorité de certification de `caked`, pour connecter `cakectl` (ou Caker.app, ou l'app iOS) à un service distant en TLS mutuel. Un service qui écoute en TLS avec ses propres certificats et sans phrase de passe n'accepte que son certificat client (`certs/client.pem`) et ces certificats, tant qu'ils ne sont ni supprimés ni expirés. L'autorité de `caked` est reconnue à son contenu : une copie identique de `ca.pem` passée à `--ca-cert` convient aussi.
+Certificats signés par l'autorité de certification de `caked`, pour connecter `cakectl` (ou Caker.app, ou l'app iOS) à un service distant en TLS mutuel. Un service qui écoute en TLS avec ses propres certificats et sans phrase de passe n'accepte que son certificat client (`certs/client.pem`) et ces certificats, tant qu'ils ne sont ni supprimés ni expirés. La révocation ne s'applique que si le `--ca-cert` du **service** (`caked service listen`) contient exactement l'autorité de `caked` (`ca.pem` ou une copie identique, reconnue à son contenu) ; si on y ajoute une autre autorité, la vérification TLS classique s'applique : tout certificat signé par l'une d'elles est accepté et `auth delete` ne révoque rien. Le `--ca-cert` du client sert seulement à vérifier le serveur et n'y change rien.
 
 Contre un service distant, chaque commande `cakectl` garde les options de connexion (`--connect`, `--ca-cert`, `--tls-cert`, `--tls-key`) d'un client déjà autorisé : le `client.pem` du service ou un certificat émis.
 
@@ -300,7 +300,7 @@ Quick command reference for common daily operations.
 
 ## gRPC client certificates (`cakectl auth` / `caked auth`)
 
-Certificates signed by `caked`'s CA, to connect `cakectl` (or Caker.app, or the iOS app) to a remote service with mutual TLS. A service listening with TLS, its own certificates and no pass phrase accepts only its own client certificate (`certs/client.pem`) and these certificates, as long as they are neither deleted nor expired. `caked`'s CA is recognized by its content: a byte-identical copy of `ca.pem` given to `--ca-cert` works too.
+Certificates signed by `caked`'s CA, to connect `cakectl` (or Caker.app, or the iOS app) to a remote service with mutual TLS. A service listening with TLS, its own certificates and no pass phrase accepts only its own client certificate (`certs/client.pem`) and these certificates, as long as they are neither deleted nor expired. Revocation applies only when the **service**'s `--ca-cert` (`caked service listen`) holds exactly `caked`'s CA (`ca.pem` or a byte-identical copy, recognized by its content); if another CA is added to it, normal CA verification applies: a certificate signed by any of them is accepted and `auth delete` revokes nothing. The client's `--ca-cert` only verifies the server and does not change this.
 
 Against a remote service, every `cakectl` command keeps the connection options (`--connect`, `--ca-cert`, `--tls-cert`, `--tls-key`) of a client that is already authorized: the service's `client.pem` or an issued certificate.
 
