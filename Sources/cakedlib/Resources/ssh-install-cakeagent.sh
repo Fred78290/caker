@@ -57,11 +57,26 @@ then
 	FLAGS_CHANGED=0
 fi
 
+# BEGIN certificates check
+# The agent's TLS certificates the guest holds must be the ones this host presents: an agent installed with another
+# CA (another cake home, regenerated certificates) answers "unknown ca" to every call, and nothing else would notice
+# because its version and flags still match. Compare the files with what this install carries (cksum: portable).
+CERTS_CHANGED=0
+
+for entry in "${CA}|${CA_CERT}" "${SERVER}|${SERVER_CERT}" "${KEY}|${SERVER_KEY}"
+do
+	if test "$(cat "${entry%%%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
+	then
+		CERTS_CHANGED=1
+	fi
+done
+# END certificates check
+
 mkdir -p /usr/local/bin ${SSHDIR}
 
 if test -f /usr/local/bin/cakeagent
 then
-	if test -n "$(/usr/local/bin/cakeagent version|grep -F "is: ${CAKEAGENT_VERSION},")" && test ${FLAGS_CHANGED} -eq 0
+	if test -n "$(/usr/local/bin/cakeagent version|grep -F "is: ${CAKEAGENT_VERSION},")" && test ${FLAGS_CHANGED} -eq 0 && test ${CERTS_CHANGED} -eq 0
 	then
 		echo "CakeAgent already installed, skipping"
 		exit 0

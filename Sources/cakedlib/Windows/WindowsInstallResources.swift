@@ -406,10 +406,43 @@ enum WindowsInstallResources {
 		$exe = "$dir\cakeagent.exe"
 		$certs = 'C:\ProgramData\CakeAgent\certs'
 
-		function Write-Pem($path, $text) {
-			if (-not (Test-Path $path)) {
-				Write-Output "Creating $path"
-				[IO.File]::WriteAllText($path, $text.Trim() + "`n", [Text.Encoding]::ASCII)
+		# What the host presents. The guest must hold exactly these: an agent installed with another CA (another cake home,
+		# regenerated certificates) answers "unknown ca" to every call although its version still matches.
+		$pems = @{
+			'ca.pem' = @'
+		\#(caCert)
+		'@
+			'server.pem' = @'
+		\#(serverCert)
+		'@
+			'server.key' = @'
+		\#(serverKey)
+		'@
+		}
+
+		function Test-Certs {
+			foreach ($name in $pems.Keys) {
+				$path = "$certs\$name"
+
+				if (-not (Test-Path $path)) {
+					return $false
+				}
+
+				# Line endings don't count: the installer's first boot may have written the files with CRLF
+				if (([IO.File]::ReadAllText($path) -replace "`r`n", "`n").Trim() -ne ($pems[$name] -replace "`r`n", "`n").Trim()) {
+					return $false
+				}
+			}
+
+			return $true
+		}
+
+		function Write-Certs {
+			New-Item -ItemType Directory -Force $certs | Out-Null
+
+			foreach ($name in $pems.Keys) {
+				Write-Output "Writing $certs\$name"
+				[IO.File]::WriteAllText("$certs\$name", $pems[$name].Trim() + "`n", [Text.Encoding]::ASCII)
 			}
 		}
 
@@ -417,9 +450,16 @@ enum WindowsInstallResources {
 			$service = Get-Service cakeagent -ErrorAction SilentlyContinue
 
 			if ($service -and (Test-Path $exe)) {
-				if ((& $exe version 2>&1 | Out-String) -match ('is: ' + [regex]::Escape($agentVersion) + ',')) {
+				$sameVersion = (& $exe version 2>&1 | Out-String) -match ('is: ' + [regex]::Escape($agentVersion) + ',')
+				$sameCerts = Test-Certs
+
+				if ($sameVersion -and $sameCerts) {
 					Write-Output 'CakeAgent already installed, skipping'
 					exit 0
+				}
+
+				if (-not $sameCerts) {
+					Write-Output 'CakeAgent certificates differ from the host ones, replacing them'
 				}
 
 				Write-Output 'CakeAgent already installed, updating'
@@ -429,6 +469,11 @@ enum WindowsInstallResources {
 				Start-Sleep 2
 				Get-Process cakeagent -ErrorAction SilentlyContinue | Stop-Process -Force
 				Start-Sleep 1
+
+				if (-not $sameCerts) {
+					Write-Certs
+				}
+
 				Copy-Item $new $exe -Force
 				Start-Service cakeagent
 			} else {
@@ -436,15 +481,7 @@ enum WindowsInstallResources {
 
 				New-Item -ItemType Directory -Force $dir, $certs | Out-Null
 
-				Write-Pem "$certs\ca.pem" @'
-		\#(caCert)
-		'@
-				Write-Pem "$certs\server.pem" @'
-		\#(serverCert)
-		'@
-				Write-Pem "$certs\server.key" @'
-		\#(serverKey)
-		'@
+				Write-Certs
 
 				icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 				Copy-Item $new $exe -Force

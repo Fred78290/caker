@@ -59,4 +59,73 @@ final class AppStoreGuestDNSTests: XCTestCase {
 		XCTAssertEqual(ssh.contains("dnsmasq"), fragment.isEmpty == false)
 		XCTAssertFalse(cloud.contains("%@") || ssh.contains("%9$@"), "every placeholder is filled")
 	}
+
+	/// Runs the "certificates check" block of the rendered SSH install script against files in a temporary directory and
+	/// returns its `CERTS_CHANGED` verdict.
+	private func certificatesChanged(guest: (ca: String?, server: String?, key: String?), installed: (ca: String, server: String, key: String)) throws -> String {
+		let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/cakedlib/Resources")
+		let rendered = String(
+			format: try String(contentsOf: directory.appendingPathComponent("ssh-install-cakeagent.sh"), encoding: .utf8), "admin", "snapshot", "5000", "", "ssh-rsa AAAA", "ca", "pem", "key", "")
+		let begin = try XCTUnwrap(rendered.range(of: "# BEGIN certificates check"))
+		let end = try XCTUnwrap(rendered.range(of: "# END certificates check"))
+		let block = String(rendered[begin.lowerBound..<end.upperBound])
+
+		let certs = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+		try FileManager.default.createDirectory(at: certs, withIntermediateDirectories: true)
+
+		defer { try? FileManager.default.removeItem(at: certs) }
+
+		for (name, content) in [("ca.pem", guest.ca), ("server.pem", guest.server), ("server.key", guest.key)] {
+			if let content {
+				try content.write(to: certs.appendingPathComponent(name), atomically: true, encoding: .utf8)
+			}
+		}
+
+		func b64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+
+		let script = """
+			CA="\(certs.path(percentEncoded: false))/ca.pem"
+			SERVER="\(certs.path(percentEncoded: false))/server.pem"
+			KEY="\(certs.path(percentEncoded: false))/server.key"
+			CA_CERT="\(b64(installed.ca))"
+			SERVER_CERT="\(b64(installed.server))"
+			SERVER_KEY="\(b64(installed.key))"
+			set -e
+			\(block)
+			echo "$CERTS_CHANGED"
+			"""
+		let process = Process()
+		let pipe = Pipe()
+
+		process.executableURL = URL(fileURLWithPath: "/bin/sh")
+		process.arguments = ["-c", script]
+		process.standardOutput = pipe
+		process.standardError = FileHandle.nullDevice
+
+		try process.run()
+
+		let output = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+
+		process.waitUntilExit()
+
+		XCTAssertEqual(process.terminationStatus, 0)
+
+		return output.trimmingCharacters(in: .whitespacesAndNewlines)
+	}
+
+	func testInstallScriptReinstallsWhenTheGuestHoldsAnotherCA() throws {
+		let same = (ca: "CA PEM\n", server: "SERVER PEM\n", key: "KEY PEM\n")
+
+		// The guest already has exactly what the host presents: nothing to do
+		XCTAssertEqual(try certificatesChanged(guest: same, installed: same), "0")
+
+		// Another CA (the guest was installed from another cake home), the same version: it must be reinstalled
+		XCTAssertEqual(try certificatesChanged(guest: (ca: "OLD CA\n", server: same.server, key: same.key), installed: same), "1")
+		XCTAssertEqual(try certificatesChanged(guest: (ca: same.ca, server: "OLD SERVER\n", key: same.key), installed: same), "1")
+		XCTAssertEqual(try certificatesChanged(guest: (ca: same.ca, server: same.server, key: "OLD KEY\n"), installed: same), "1")
+
+		// Certificates missing from the guest
+		XCTAssertEqual(try certificatesChanged(guest: (ca: nil, server: nil, key: nil), installed: same), "1")
+	}
 }

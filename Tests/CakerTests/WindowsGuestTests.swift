@@ -805,6 +805,14 @@ final class WindowsGuestTests: XCTestCase {
 		XCTAssertTrue(script.contains("$agentVersion = 'abc12345'"))
 		XCTAssertTrue(script.contains("vsock://any:5000"))
 		XCTAssertTrue(script.contains("-match ('is: ' + [regex]::Escape($agentVersion) + ',')"), "an agent that already has exactly this version is left alone")
+		XCTAssertTrue(script.contains("if ($sameVersion -and $sameCerts)"), "...but only when it also holds the certificates the host presents")
+		XCTAssertTrue(script.contains("function Test-Certs") && script.contains("$sameCerts = Test-Certs"), "the guest's certificates are compared with the host's")
+		if let stop = script.range(of: "Stop-Service cakeagent"), let start = script.range(of: "Start-Service cakeagent", range: stop.upperBound..<script.endIndex) {
+			XCTAssertTrue(script[stop.upperBound..<start.lowerBound].contains("Write-Certs"), "an existing service gets the host's certificates while it is stopped")
+		} else {
+			XCTFail("the service is stopped then started")
+		}
+		XCTAssertFalse(script.contains("Write-Pem"), "certificates are always written when they differ, not only when absent")
 		XCTAssertTrue(script.contains("Stop-Service cakeagent") && script.contains("Start-Service cakeagent"), "an existing service is stopped, replaced and started")
 		XCTAssertTrue(script.contains("service install"), "a missing one is installed")
 		XCTAssertTrue(script.contains("asyncpreemptoff=1"), "x64 guests run the agent without asynchronous preemption, as at install")
