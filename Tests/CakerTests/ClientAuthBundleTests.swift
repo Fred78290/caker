@@ -3,7 +3,7 @@ import XCTest
 
 @testable import GRPCLib
 
-/// `ClientAuthBundle` is compiled into `GRPCLib` (what `caked auth create --icloud` writes) and, through a symbolic link, into the
+/// `ClientAuthBundle` is compiled into `GRPCLib` (what `caked auth create` writes) and, through a symbolic link, into the
 /// iOS app's kit (what it reads). The full set of checks is in the kit's tests; this one proves the same file works here, and that
 /// what the Mac writes is what the codec reads back.
 final class ClientAuthBundleTests: XCTestCase {

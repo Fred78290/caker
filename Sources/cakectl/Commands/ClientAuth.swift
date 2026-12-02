@@ -33,7 +33,7 @@ struct ClientAuth: ParsableCommand {
 	struct Create: GrpcParsableCommand {
 		static let configuration = CommandConfiguration(
 			abstract: String(localized: "Create a client certificate"),
-			discussion: String(localized: "Writes <name>.pem, <name>.key and ca.pem in the output directory. The private key is not kept by caked."))
+			discussion: String(localized: "When iCloud is available the certificate goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import; the PEM files are then only written in the output directory when one is given. Otherwise, or with --no-icloud, <name>.pem, <name>.key and ca.pem are written in the output directory (the current directory by default). The private key is not kept by caked."))
 
 		@OptionGroup(title: String(localized: "Client options"))
 		var options: Client.Options
@@ -44,7 +44,7 @@ struct ClientAuth: ParsableCommand {
 		@Option(name: [.short, .customLong("days")], help: ArgumentHelp(String(localized: "Validity in days")))
 		var days: Int = ClientCertificateStore.defaultValidityDays
 
-		@Option(name: [.short, .customLong("output"), .customLong("dir")], help: ArgumentHelp(String(localized: "Directory where the certificate files are written (the current directory, or none with --icloud)"), valueName: "directory"))
+		@Option(name: [.short, .customLong("output"), .customLong("dir")], help: ArgumentHelp(String(localized: "Directory where the certificate files are written (the current directory, or none when the certificate goes to iCloud)"), valueName: "directory"))
 		var output: String?
 
 		@OptionGroup(title: String(localized: "iCloud options"))

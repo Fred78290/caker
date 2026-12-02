@@ -162,7 +162,7 @@ struct ServerEditorView: View {
 					Text("Certificates")
 				} footer: {
 					if profile.security == .mutualTLS {
-						Text("Run `cakectl auth create <name> --icloud` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the three files `caked auth create <name>` writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
+						Text("Run `cakectl auth create <name>` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the three files `caked auth create <name>` writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
 					} else if profile.security == .tls {
 						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
 					}

@@ -2,7 +2,7 @@
 //  ICloudImportView.swift
 //  CakerMobile
 //
-//  Lists the certificates `cakectl auth create <name> --icloud` left in iCloud and imports one: pick it, type the pairing code
+//  Lists the certificates `cakectl auth create <name>` left in iCloud and imports one: pick it, type the pairing code
 //  the Mac printed, and its CA, certificate and key go to the server being edited.
 //
 import CakerMobileKit
@@ -80,7 +80,7 @@ struct ICloudImportView: View {
 				} header: {
 					Text("Certificates in iCloud")
 				} footer: {
-					Text("Pull down to look again. The pairing code is the one `cakectl auth create --icloud` printed.")
+					Text("Pull down to look again. The pairing code is the one `cakectl auth create` printed.")
 				}
 
 				if library.needsFolder || library.folderName != nil {

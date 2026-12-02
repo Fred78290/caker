@@ -6,7 +6,7 @@ import XCTest
 
 @testable import CakedLib
 
-/// `auth create --icloud`: where the bundle goes, what it holds, and what the options refuse. No iCloud account is needed: the
+/// `auth create` through iCloud: where the bundle goes, what it holds, and what the options refuse. No iCloud account is needed: the
 /// tests use `--icloud-dir`, a plain directory.
 final class ClientAuthDeliveryTests: XCTestCase {
 	private var directory: URL!
@@ -30,7 +30,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 	}
 
 	private func options(_ arguments: [String]) throws -> ClientAuthDeliveryOptions {
-		try ClientAuthDeliveryOptions.parse(["--icloud", "--icloud-dir", self.directory.appending(path: "cloud").path(percentEncoded: false)] + arguments)
+		try ClientAuthDeliveryOptions.parse(["--icloud-dir", self.directory.appending(path: "cloud").path(percentEncoded: false)] + arguments)
 	}
 
 	func testBundleHoldsTheCertificateAndOpensWithTheGeneratedPairingCode() throws {
@@ -74,7 +74,6 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		let options = try self.options([])
 
 		XCTAssertNil(ClientAuthDelivery.outputDirectory(nil, options: options))
-		XCTAssertEqual(ClientAuthDelivery.outputDirectory(nil, options: try ClientAuthDeliveryOptions.parse([]))?.lastPathComponent, FileManager.default.currentDirectoryPath.components(separatedBy: "/").last)
 
 		let created = try ClientAuthDelivery.deliver(self.issued(), output: output, options: options, force: false)
 
@@ -151,12 +150,54 @@ final class ClientAuthDeliveryTests: XCTestCase {
 
 	func testOptionsRefuseWhatDoesNotFit() throws {
 		XCTAssertNoThrow(try ClientAuthDeliveryOptions.parse([]))
-		XCTAssertNoThrow(try ClientAuthDeliveryOptions.parse(["--icloud", "--passphrase", "long enough"]))
-		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--passphrase", "long enough"]))
-		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--no-encryption"]))
-		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--icloud-dir", "/tmp/x"]))
-		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--icloud", "--passphrase", "short"]))
-		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--icloud", "--no-encryption", "--passphrase", "long enough"]))
+		XCTAssertNoThrow(try ClientAuthDeliveryOptions.parse(["--no-icloud"]))
+		XCTAssertNoThrow(try ClientAuthDeliveryOptions.parse(["--passphrase", "long enough"]))
+		XCTAssertNoThrow(try ClientAuthDeliveryOptions.parse(["--icloud-dir", "/tmp/x"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--passphrase", "short"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--no-encryption", "--passphrase", "long enough"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--no-icloud", "--passphrase", "long enough"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--no-icloud", "--no-encryption"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--no-icloud", "--icloud-dir", "/tmp/x"]))
+		XCTAssertThrowsError(try ClientAuthDeliveryOptions.parse(["--icloud"]))
+	}
+
+	func testICloudIsTheDefaultWhenAvailableAndOptOutWins() throws {
+		let plain = try ClientAuthDeliveryOptions.parse([])
+
+		XCTAssertTrue(plain.delivers(iCloudAvailable: true))
+		XCTAssertFalse(plain.delivers(iCloudAvailable: false))
+
+		let optOut = try ClientAuthDeliveryOptions.parse(["--no-icloud"])
+
+		XCTAssertFalse(optOut.delivers(iCloudAvailable: true))
+		XCTAssertFalse(optOut.delivers(iCloudAvailable: false))
+
+		// Asking for an iCloud bundle is never replaced by PEM files, even when iCloud looks unavailable.
+		for arguments in [["--icloud-dir", "/tmp/x"], ["--passphrase", "long enough"], ["--no-encryption"]] {
+			XCTAssertTrue(try ClientAuthDeliveryOptions.parse(arguments).delivers(iCloudAvailable: false), "\(arguments)")
+		}
+	}
+
+	func testNoICloudWritesOnlyPEMFilesInTheOutputDirectory() throws {
+		let output = self.directory.appending(path: "pem")
+		let options = try ClientAuthDeliveryOptions.parse(["--no-icloud"])
+
+		XCTAssertEqual(ClientAuthDelivery.outputDirectory(nil, options: options)?.lastPathComponent, FileManager.default.currentDirectoryPath.components(separatedBy: "/").last)
+
+		let created = try ClientAuthDelivery.deliver(self.issued(), output: output, options: options, force: false)
+
+		XCTAssertNil(created.icloud)
+		XCTAssertNotNil(created.files)
+		XCTAssertTrue(FileManager.default.fileExists(atPath: output.appending(path: "phone.pem").path(percentEncoded: false)))
+	}
+
+	func testAvailabilityProbeCreatesNothing() throws {
+		let missing = self.directory.appending(path: "not-yet").path(percentEncoded: false)
+
+		XCTAssertTrue(ICloudAuthLocation.isAvailable(override: missing))
+		XCTAssertFalse(FileManager.default.fileExists(atPath: missing))
+		XCTAssertFalse(ICloudAuthLocation.hasBundle(name: "phone", override: missing))
+		XCTAssertFalse(FileManager.default.fileExists(atPath: missing))
 	}
 
 	func testOutputText() throws {

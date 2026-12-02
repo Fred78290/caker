@@ -141,17 +141,6 @@
         }
       }
     },
-    "--icloud-dir, --passphrase and --no-encryption need --icloud" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "--icloud-dir, --passphrase et --no-encryption nécessitent --icloud"
-          }
-        }
-      }
-    },
     "--internal-port is required" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -214,17 +203,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Répertoire du paquet iCloud à la place du conteneur iCloud ou d'iCloud Drive/Caker"
-          }
-        }
-      }
-    },
-    "Directory where the certificate files are written (the current directory, or none with --icloud)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répertoire où les fichiers du certificat sont écrits (le répertoire courant, ou aucun avec --icloud)"
           }
         }
       }
@@ -357,17 +335,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code d'appairage : %@"
-          }
-        }
-      }
-    },
-    "Put the certificate in iCloud as a bundle the Caker iOS app can import, protected by a pairing code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Place le certificat dans iCloud sous forme de paquet que l'app Caker iOS peut importer, protégé par un code d'appairage"
           }
         }
       }
@@ -25779,17 +25746,6 @@
         }
       }
     },
-    "Writes <name>.pem, <name>.key and ca.pem in the output directory. The private key is not kept by caked." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écrit <nom>.pem, <nom>.key et ca.pem dans le répertoire de sortie. La clé privée n'est pas conservée par caked."
-          }
-        }
-      }
-    },
     "Writes a commented .cakerenv YAML file with sensible defaults. Edit it, then run `cakectl up` to start the VM." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26095,6 +26051,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un nom ou une empreinte de certificat est requis"
+          }
+        }
+      }
+    },
+    "--icloud-dir, --passphrase and --no-encryption can't be used with --no-icloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--icloud-dir, --passphrase et --no-encryption ne peuvent pas être utilisés avec --no-icloud"
+          }
+        }
+      }
+    },
+    "Directory where the certificate files are written (the current directory, or none when the certificate goes to iCloud)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répertoire où les fichiers du certificat sont écrits (le répertoire courant, ou aucun quand le certificat va dans iCloud)"
+          }
+        }
+      }
+    },
+    "Do not put the certificate in iCloud: write the PEM files only. By default it goes to iCloud, as a bundle the Caker iOS app can import protected by a pairing code, when iCloud is available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas mettre le certificat dans iCloud : écrire seulement les fichiers PEM. Par défaut il va dans iCloud, sous forme d'un lot que l'app iOS Caker peut importer, protégé par un code d'appairage, quand iCloud est disponible"
+          }
+        }
+      }
+    },
+    "When iCloud is available the certificate goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import; the PEM files are then only written in the output directory when one is given. Otherwise, or with --no-icloud, <name>.pem, <name>.key and ca.pem are written in the output directory (the current directory by default). The private key is not kept by caked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand iCloud est disponible, le certificat va dans iCloud sous la forme <nom>.cakerauth, protégé par un code d'appairage, pour que l'app iOS Caker l'importe ; les fichiers PEM ne sont alors écrits dans le répertoire de sortie que si un répertoire est donné. Sinon, ou avec --no-icloud, <nom>.pem, <nom>.key et ca.pem sont écrits dans le répertoire de sortie (le répertoire courant par défaut). La clé privée n'est pas conservée par caked."
           }
         }
       }

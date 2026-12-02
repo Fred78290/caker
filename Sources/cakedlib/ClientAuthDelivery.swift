@@ -2,8 +2,8 @@
 //  ClientAuthDelivery.swift
 //  CakedLib
 //
-//  `auth create --icloud`: puts the new client certificate in iCloud as a `<name>.cakerauth` bundle (see `ClientAuthBundle`) that the
-//  iOS app lists and imports, instead of (or besides) the three PEM files. One implementation for `caked auth` and `cakectl auth`.
+//  `auth create`: puts the new client certificate in iCloud, when it is available (`--no-icloud` opts out), as a `<name>.cakerauth` bundle
+//  (see `ClientAuthBundle`) that the iOS app lists and imports, instead of (or besides) the three PEM files. One implementation for `caked auth` and `cakectl auth`.
 //
 import ArgumentParser
 import CakeAgentLib
@@ -32,14 +32,16 @@ public struct ICloudAuthLocation: Sendable {
 		self.directory.appending(path: "\(name).\(ClientAuthBundle.fileExtension)", directoryHint: .notDirectory)
 	}
 
-	/// The folder to write to, created when it doesn't exist. Throws when iCloud is not available.
-	public static func resolve(override: String? = nil) throws -> ICloudAuthLocation {
+	/// The folder to write to, created when `create` is true and it doesn't exist. Throws when iCloud is not available.
+	public static func resolve(override: String? = nil, create: Bool = true) throws -> ICloudAuthLocation {
 		let fileManager = FileManager.default
 
 		if let custom = override ?? ProcessInfo.processInfo.environment[environmentOverride], custom.isEmpty == false {
 			let directory = URL(fileURLWithPath: NSString(string: custom).expandingTildeInPath).standardizedFileURL
 
-			try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+			if create {
+				try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+			}
 
 			return ICloudAuthLocation(directory: directory, kind: .custom)
 		}
@@ -47,7 +49,9 @@ public struct ICloudAuthLocation: Sendable {
 		if let container = fileManager.url(forUbiquityContainerIdentifier: containerIdentifier) {
 			let directory = container.appending(path: "Documents/Auth", directoryHint: .isDirectory)
 
-			try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+			if create {
+				try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+			}
 
 			return ICloudAuthLocation(directory: directory, kind: .container)
 		}
@@ -62,16 +66,23 @@ public struct ICloudAuthLocation: Sendable {
 
 		let directory = drive.appending(path: "Caker", directoryHint: .isDirectory)
 
-		try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+		if create {
+			try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+		}
 
 		return ICloudAuthLocation(directory: directory, kind: .drive)
 	}
 
-	/// Deletes `<name>.cakerauth` where `create --icloud` would have put it, when it exists. Never throws: a Mac without iCloud
+	/// Whether `auth create` can put a bundle in iCloud on this Mac. Creates nothing.
+	public static func isAvailable(override: String? = nil) -> Bool {
+		(try? resolve(override: override, create: false)) != nil
+	}
+
+	/// Deletes `<name>.cakerauth` where `auth create` would have put it, when it exists. Never throws: a Mac without iCloud
 	/// simply has nothing to remove. Returns the file that was removed.
 	@discardableResult
 	public static func removeBundle(name: String, override: String? = nil) -> URL? {
-		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override) else {
+		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override, create: false) else {
 			return nil
 		}
 
@@ -86,7 +97,7 @@ public struct ICloudAuthLocation: Sendable {
 
 	/// Whether `<name>.cakerauth` is waiting in the default location.
 	public static func hasBundle(name: String, override: String? = nil) -> Bool {
-		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override) else {
+		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override, create: false) else {
 			return false
 		}
 
@@ -98,8 +109,8 @@ public struct ICloudAuthLocation: Sendable {
 public struct ClientAuthDeliveryOptions: ParsableArguments {
 	public static let minimumPassphraseLength = 8
 
-	@Flag(name: .customLong("icloud"), help: ArgumentHelp(String(localized: "Put the certificate in iCloud as a bundle the Caker iOS app can import, protected by a pairing code")))
-	public var icloud: Bool = false
+	@Flag(name: .customLong("no-icloud"), help: ArgumentHelp(String(localized: "Do not put the certificate in iCloud: write the PEM files only. By default it goes to iCloud, as a bundle the Caker iOS app can import protected by a pairing code, when iCloud is available")))
+	public var noICloud: Bool = false
 
 	@Option(name: .customLong("icloud-dir"), help: ArgumentHelp(String(localized: "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker"), valueName: "directory"))
 	public var icloudDirectory: String?
@@ -112,13 +123,25 @@ public struct ClientAuthDeliveryOptions: ParsableArguments {
 
 	public init() {}
 
-	public mutating func validate() throws {
-		guard self.icloud else {
-			if self.icloudDirectory != nil || self.passphrase != nil || self.noEncryption {
-				throw ValidationError(String(localized: "--icloud-dir, --passphrase and --no-encryption need --icloud"))
-			}
+	/// `--icloud-dir`, `--passphrase` and `--no-encryption` only make sense for an iCloud bundle: asking for one means iCloud is wanted,
+	/// so it is never silently replaced by PEM files.
+	public var asksForICloud: Bool {
+		self.icloudDirectory != nil || self.passphrase != nil || self.noEncryption
+	}
 
-			return
+	/// iCloud is the default delivery: used unless `--no-icloud`, when it is asked for explicitly or when it is available.
+	public func delivers(iCloudAvailable: Bool) -> Bool {
+		self.noICloud == false && (self.asksForICloud || iCloudAvailable)
+	}
+
+	/// Whether the certificate goes to iCloud on this Mac.
+	public var deliversToICloud: Bool {
+		self.noICloud == false && (self.asksForICloud || ICloudAuthLocation.isAvailable())
+	}
+
+	public mutating func validate() throws {
+		if self.noICloud, self.asksForICloud {
+			throw ValidationError(String(localized: "--icloud-dir, --passphrase and --no-encryption can't be used with --no-icloud"))
 		}
 
 		if self.noEncryption && self.passphrase != nil {
@@ -151,7 +174,7 @@ public struct ClientAuthCreated: Codable, Sendable {
 public enum ClientAuthDelivery {
 	/// The directory for the PEM files: the one given, else the current directory unless the certificate goes to iCloud.
 	public static func outputDirectory(_ output: String?, options: ClientAuthDeliveryOptions) -> URL? {
-		guard let output = output ?? (options.icloud ? nil : ".") else {
+		guard let output = output ?? (options.deliversToICloud ? nil : ".") else {
 			return nil
 		}
 
@@ -166,7 +189,7 @@ public enum ClientAuthDelivery {
 			try IssuedClientCertificate.checkCanWrite(name: name, to: output, force: force)
 		}
 
-		if options.icloud, force == false {
+		if options.deliversToICloud, force == false {
 			let url = try ICloudAuthLocation.resolve(override: options.icloudDirectory).bundleURL(name: name)
 
 			if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
@@ -196,7 +219,7 @@ public enum ClientAuthDelivery {
 		var icloud: ClientAuthCreated.ICloud?
 		var bundleURL: URL?
 
-		if options.icloud {
+		if options.deliversToICloud {
 			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
 			let url = location.bundleURL(name: issued.record.name)
 			let code = options.noEncryption ? nil : (options.passphrase ?? ClientAuthBundle.generatePairingCode())

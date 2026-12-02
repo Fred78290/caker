@@ -62,7 +62,7 @@ struct IncomingBundleView: View {
 					} header: {
 						Text("Pairing code")
 					} footer: {
-						Text("The code `cakectl auth create --icloud` printed.")
+						Text("The code `cakectl auth create` printed.")
 					}
 				}
 

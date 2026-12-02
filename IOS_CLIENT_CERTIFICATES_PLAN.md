@@ -27,7 +27,8 @@ Goal: make `caked auth create` → phone a short, checked, self-explanatory flow
 the Mac hand a certificate to the phone through **iCloud**:
 
 ```
-cakectl auth create my-auth --icloud [--dir <cert dir>]   # prints a pairing code
+cakectl auth create my-auth [--dir <cert dir>]   # iCloud is used when available; prints a pairing code
+cakectl auth create my-auth --no-icloud           # the three PEM files only, as before
 # on the phone: select the service → "Import from iCloud" → pick my-auth → type the code → connected
 ```
 
@@ -222,6 +223,33 @@ syncs it atomically and one document type covers it:
   and key, switches the profile to mutual TLS, and offers **"Remove from iCloud after import"** (default on: once the key
   is in the keychain it should not stay in the cloud). Wrong code → retry, no lockout (the code has 60 bits and PBKDF2 cost).
 - A `.cakerauth` file opened from Files or AirDrop (open-in, same handler as the PEM files) goes through the same sheet.
+
+## Phase 2c — iCloud by default, `--no-icloud` to opt out (decided 2026-12-02)
+
+`auth create` delivers through iCloud **by default** when iCloud is available on this Mac; `--icloud` is replaced by
+`--no-icloud`. Applies to `caked auth create` and `cakectl auth create` (one shared implementation).
+
+- **Available** means `ICloudAuthLocation.resolve` succeeds: `--icloud-dir`/`CAKER_ICLOUD_AUTH_DIR`, else the ubiquity
+  container, else `iCloud Drive/Caker`. A probe that does not create folders (`create: false`) decides; the same probe is used by
+  `auth delete`/`auth list` so they no longer create `iCloud Drive/Caker` as a side effect.
+- **Not available** (not signed in, iCloud Drive off, no entitlement and no Drive): silently fall back to the previous behaviour,
+  the three PEM files in the output directory (current directory by default). No error: `auth create` keeps working on a Mac
+  without iCloud.
+- **Explicit iCloud options force it**: `--icloud-dir`, `--passphrase` and `--no-encryption` mean the user wants an iCloud
+  bundle, so they never fall back; if iCloud is unavailable the command fails with the existing "iCloud is not available" error.
+- **`--no-icloud`** turns it off: PEM files only, current directory by default. It cannot be combined with `--icloud-dir`,
+  `--passphrase` or `--no-encryption` (validation error).
+- **Default output changes**: with iCloud used, the PEM files are still only written when `-o/--output/--dir` is given (the key then
+  exists only inside the encrypted bundle). A Mac client of the service that needs the PEM files now passes `-o .` or
+  `--no-icloud`. This is a deliberate behaviour change of the default `auth create`; documented in the wiki and the help text.
+- No `--icloud` alias is kept (the branch is not released).
+- Tests (`ClientAuthDeliveryTests`): the decision is a pure function (`ClientAuthDeliveryOptions.delivers(iCloudAvailable:)`) so the tests
+  do not depend on the host's iCloud: default follows availability, `--no-icloud` always wins, explicit iCloud options never fall back;
+  `--icloud-dir` alone delivers, `--no-icloud` writes only PEM, the availability probe creates nothing, option conflicts are refused.
+- Status: done and checked with a real `caked auth create` (default, `--no-icloud`, conflict, old `--icloud` rejected, `auth list`
+  creating nothing).
+- Docs: wiki cheat-sheet and command-summary (+ regenerated `docs/`), `CLAUDE.md`, iOS README and the iOS hints that name the
+  command (`cakectl auth create <name>` without `--icloud`), French strings.
 
 ## Phase 3 — Show certificate state and fail clearly
 

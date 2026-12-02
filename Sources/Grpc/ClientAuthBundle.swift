@@ -2,7 +2,7 @@
 //  ClientAuthBundle.swift
 //  GRPCLib
 //
-//  The `<name>.cakerauth` file `caked auth create --icloud` puts in iCloud and the iOS app reads: a client certificate, its
+//  The `<name>.cakerauth` file `caked auth create` puts in iCloud and the iOS app reads: a client certificate, its
 //  key and the CA, in one JSON document, encrypted with a pairing code.
 //
 //  This file depends on Foundation, CryptoKit and CommonCrypto only. It is compiled into `GRPCLib` and, through a symbolic link,

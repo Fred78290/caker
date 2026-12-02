@@ -2,7 +2,7 @@
 //  ICloudAuthLibrary.swift
 //  CakerMobileKit
 //
-//  The `<name>.cakerauth` bundles `caked auth create --icloud` leaves in iCloud: where they are, what is listed without opening
+//  The `<name>.cakerauth` bundles `caked auth create` leaves in iCloud: where they are, what is listed without opening
 //  them, and how to open and remove one. The bundle format itself is `ClientAuthBundle`.
 //
 import Foundation
@@ -220,7 +220,7 @@ public final class ICloudAuthLibrary {
 	}
 
 	private nonisolated static var emptyNotice: String {
-		String(localized: "No certificate in iCloud. Run `cakectl auth create <name> --icloud` on the Mac, wait a moment and pull down to refresh.")
+		String(localized: "No certificate in iCloud. Run `cakectl auth create <name>` on the Mac, wait a moment and pull down to refresh.")
 	}
 
 	private nonisolated static func sorted(_ entries: [AuthBundleEntry]) -> [AuthBundleEntry] {
