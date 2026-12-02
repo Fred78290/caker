@@ -4181,6 +4181,7 @@
 				9BC4DCB530A8693000FEFAE5 /* Compose Library */,
 				9BD69DFC2FCEE989005E24AF /* Localization */,
 				9B773E4F2FE92DE300C69B33 /* Set version */,
+				9B641A5930C093C30088188A /* Provisionning */,
 			);
 			buildRules = (
 			);
@@ -4666,6 +4667,25 @@
 				"",
 				"popd",
 				"",
+				"",
+			);
+		};
+		9B641A5930C093C30088188A /* Provisionning */ = {
+			isa = PBXShellScriptBuildPhase;
+			inputPaths = (
+				"${SOURCE_ROOT}/../Resources/caked.provisionprofile",
+			);
+			name = Provisionning;
+			outputPaths = (
+				"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/embedded.provisionprofile",
+			);
+			shellPath = /bin/sh;
+			shellScript = (
+				"# Type a script or drag a script file from your workspace to insert its path.",
+				"cp \"${SOURCE_ROOT}/../Resources/cakectl.provisionprofile\" \"${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/embedded.provisionprofile\"",
+				"",
+				"#CAKED_PATH=\"${BUILT_PRODUCTS_DIR}/${EXECUTABLE_PATH}\"",
+				"#sudo --non-interactive -- sh -c 'chown root \"$1\" && chmod u+s \"$1\"' sh \"${CAKED_PATH}\" || echo \"warning: caked is not setuid root (no cached sudo authorization); run the chown/chmod by hand to use the DHCP server\"",
 				"",
 			);
 		};

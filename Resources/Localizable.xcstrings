@@ -733,6 +733,17 @@
         }
       }
     },
+    "%@ already exists, use --force to replace it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existe déjà, utilisez --force pour le remplacer"
+          }
+        }
+      }
+    },
     "%@ already in use, try umounting it" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1152,17 +1163,6 @@
         }
       }
     },
-    "%@ already exists, use --force to replace it" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ existe déjà, utilisez --force pour le remplacer"
-          }
-        }
-      }
-    },
     "1 core" : {
       "localizations" : {
         "fr" : {
@@ -1192,6 +1192,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "un certificat CA est requis lorsque TLS est activé sans mot de passe"
+          }
+        }
+      }
+    },
+    "A certificate name or fingerprint is required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nom ou une empreinte de certificat est requis"
           }
         }
       }
@@ -9555,17 +9566,6 @@
         }
       }
     },
-    "Invalid certificate name '%@': use 1 to %ld letters, digits, '.', '_' or '-', not starting with '.' or '-'" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de certificat '%@' invalide : utilisez 1 à %ld lettres, chiffres, '.', '_' ou '-', sans commencer par '.' ou '-'"
-          }
-        }
-      }
-    },
     "Invalid certificate name '%@': it is reserved, ca.pem is the CA certificate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9573,6 +9573,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom de certificat '%@' invalide : il est réservé, ca.pem est le certificat de l'autorité"
+          }
+        }
+      }
+    },
+    "Invalid certificate name '%@': use 1 to %ld letters, digits, '.', '_' or '-', not starting with '.' or '-'" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de certificat '%@' invalide : utilisez 1 à %ld lettres, chiffres, '.', '_' ou '-', sans commencer par '.' ou '-'"
           }
         }
       }
@@ -13066,6 +13077,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pas d'en-tête CAKEAGENT_VMNAME"
+          }
+        }
+      }
+    },
+    "No certificate found in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat trouvé dans %@"
           }
         }
       }
@@ -19295,6 +19317,7 @@
       }
     },
     "SSH authentication timed out" : {
+      "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
