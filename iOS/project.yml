@@ -86,7 +86,8 @@ targets:
           - _caked._tcp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.aldunelabs.caker.mobile
+        PRODUCT_BUNDLE_IDENTIFIER: com.aldunelabs.caker
+        CODE_SIGN_ENTITLEMENTS: CakerMobile/CakerMobile.entitlements
         PRODUCT_NAME: Caker
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

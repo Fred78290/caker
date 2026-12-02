@@ -14,7 +14,7 @@
 	<array>
 		<string>iCloud.com.aldunelabs.caker</string>
 	</array>
-	<key>com.apple.developer.ubiquity-kvstore-identifier - 2</key>
+	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
 	<string>LE7988HTRN.com.aldunelabs.caker</string>
 </dict>
 </plist>

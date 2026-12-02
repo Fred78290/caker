@@ -76,6 +76,26 @@ Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fal
   `iCloud Drive/Caker/`, the app reads the folder through a one-time folder picker), and add the container mode as soon
   as the profiles exist. `ICloudAuthLocation` hides the difference; the bundle format is the same.
 
+### Phase 0 results, part 2 (2026-12-02, after the portal setup)
+
+- The regenerated `caked`/`cakectl`/`caker` Developer ID profiles now carry `icloud-container-identifiers`,
+  `ubiquity-container-identifiers` (both `iCloud.com.aldunelabs.caker`), `icloud-container-environment` = `Production`
+  and `icloud-services` = `*`.
+- **The entitlement files committed with them had the wrong shape** and were corrected: `icloud-container-identifiers`
+  must be an array, `icloud-services` must be `[CloudDocuments]` (it held the container ID), `ubiquity-container-identifiers`
+  was missing, and `icloud-container-environment` = `Production` is needed for Developer ID. The iOS file had a stray key
+  `ubiquity-kvstore-identifier - 2`. Fixed for `Resources/{debug,release}/{caked,cakectl,caker}.entitlements` and
+  `iOS/CakerMobile/CakerMobile.entitlements`. The `Caker/Caker/AppStore/**` files were not touched (they still have the
+  container ID as a string; check them before an App Store build).
+- **Spike 1 passed on this Mac**: a minimal `.app` with the bundle ID `com.aldunelabs.caker.caked`, the real
+  `caked.provisionprofile` embedded, signed with the Developer ID certificate and exactly those entitlements, got
+  `url(forUbiquityContainerIdentifier:)` = `~/Library/Mobile Documents/iCloud~com~aldunelabs~caker`, wrote
+  `Documents/Auth/spike.txt` there and `isUbiquitousItem` was true. The test file was removed afterwards.
+- The iOS bundle ID is now `com.aldunelabs.caker` (shared with the macOS app); `iOS/project.yml` was updated to match so
+  `xcodegen generate` no longer reverts it, and it sets `CODE_SIGN_ENTITLEMENTS`.
+- Still not tested: the iOS app seeing the file (needs a real device or a signed-in simulator), and `cakectl` (same
+  profile type, expected to behave the same).
+
 ## Phase 1 — Kit: parse, classify and check credentials (CakerMobileKit, unit-testable on the Mac)
 
 New file `iOS/CakerMobileKit/Sources/CakerMobileKit/ClientCredentials.swift`:
