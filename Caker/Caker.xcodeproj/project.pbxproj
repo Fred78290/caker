@@ -426,6 +426,7 @@
 		9B9C4E912E23BF1300C13D23 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C4E8E2E23BF1300C13D23 /* AppState.swift */; };
 		9B9C4E932E23C92900C13D23 /* TemplatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C4E922E23C92900C13D23 /* TemplatesView.swift */; };
 		9B9C56592DCA09DF00F89C71 /* CakedAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C56582DCA09DF00F89C71 /* CakedAliases.swift */; };
+		9BC1A0010000000000A1B002 /* ClientAuthBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */; };
 		9B9DCB362F6EB09900E07852 /* NSVNCView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB332F6EB09900E07852 /* NSVNCView.swift */; };
 		9B9DCB372F6EB09900E07852 /* VNCFramebufferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB342F6EB09900E07852 /* VNCFramebufferView.swift */; };
 		9B9DCB382F6EB09900E07852 /* KeyboardModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB322F6EB09900E07852 /* KeyboardModifiers.swift */; };
@@ -1845,6 +1846,7 @@
 		9B9C4E8F2E23BF1300C13D23 /* RemoteData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteData.swift; sourceTree = "<group>"; };
 		9B9C4E922E23C92900C13D23 /* TemplatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplatesView.swift; sourceTree = "<group>"; };
 		9B9C56582DCA09DF00F89C71 /* CakedAliases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakedAliases.swift; sourceTree = "<group>"; };
+		9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthBundle.swift; sourceTree = "<group>"; };
 		9B9D5DAD30C07A810082585B /* cakectl.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = cakectl.entitlements; sourceTree = "<group>"; };
 		9B9D5DAE30C07A810082585B /* caked.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = caked.entitlements; sourceTree = "<group>"; };
 		9B9D5DAF30C07A810082585B /* caker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = caker.entitlements; sourceTree = "<group>"; };
@@ -2980,6 +2982,7 @@
 				9B464AD72D5A3E0300164BF5 /* service.proto */,
 				9B464AD62D5A3E0300164BF5 /* generate.sh */,
 				9B9C56582DCA09DF00F89C71 /* CakedAliases.swift */,
+				9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */,
 				9BF8AE692F43915700DE5EAB /* CakedChannelStreamer.swift */,
 				9BEBD1832F9CF6FC0005EC80 /* CakedKeyConfig.swift */,
 				9B82D31B2F9628F200B3281B /* CakedPasswordAuthClientInterceptorFactory.swift */,
@@ -4920,6 +4923,7 @@
 				9B464C652D5A45DF00164BF5 /* FileLock.swift in Sources */,
 				9B464C662D5A45DF00164BF5 /* Format.swift in Sources */,
 				9B9C56592DCA09DF00F89C71 /* CakedAliases.swift in Sources */,
+				9BC1A0010000000000A1B002 /* ClientAuthBundle.swift in Sources */,
 				9B09566B2FDDC7AD0027FF96 /* SpawnOptions.swift in Sources */,
 				9BE2E7C02D5F85ED000CA07F /* PIDLock.swift in Sources */,
 				9B464C6D2D5A45EF00164BF5 /* service.pb.swift in Sources */,

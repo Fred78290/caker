@@ -163,6 +163,13 @@ syncs it atomically and one document type covers it:
   in `Sources/Grpc/` and symlinked into `iOS/CakerMobileKit/Sources/CakerMobileKit/` like `CakedProtocol` does for the
   generated protocol files, so both sides use the very same codec. Round-trip, wrong code, tampered payload, version
   mismatch and unknown-field tests live in the root package tests and in the kit tests.
+  **Done** (codec, tests, registered in both `.pbxproj` as part of `GRPCLib`). Decisions taken while writing it:
+  the payload is always base64 of the `{ca, certificate, key}` JSON (encrypted or not); the header (version, name, dates,
+  rounds) is the AES-GCM additional data, so an expiry or name can't be edited without breaking the file; dates are whole
+  seconds since 1970; a generated pairing code is `XXXX-XXXX-XXXX` of Crockford base32 (no `I L O U`), normalized (case, dashes,
+  `O`→`0`, `I`/`L`→`1`) before it is used as a key, while a pass phrase of your own is used as typed (a typed code that
+  looks like a pairing code is tried normalized first, then as typed); `open` refuses a file asking for fewer than 1,000
+  or more than 10,000,000 PBKDF2 rounds before computing anything.
 - Service hint: `cakectl` knows the address it connected to (`Client.Options`), so it fills host/port; local `caked` fills
   the machine's Bonjour host name and the default port. The CA fingerprint is computed from the CA in the bundle. The app
   uses the hint to pre-select the matching server profile (same CA fingerprint, else same host); the user can still choose.
