@@ -444,11 +444,21 @@ enum WindowsInstallResources {
 			# leave server.key with the permissions it inherits from C:\ProgramData
 			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 
+			if ($LASTEXITCODE -ne 0) {
+				throw "icacls failed on $certs ($LASTEXITCODE): the certificates are not written"
+			}
+
 			foreach ($name in $pems.Keys) {
 				Write-Output "Writing $certs\$name"
 				[IO.File]::WriteAllText("$certs\$name", $pems[$name].Trim() + "`n", [Text.Encoding]::ASCII)
 			}
 		}
+
+		# On Windows Server a boot task (see SetupComplete.cmd) starts the service again every 10 s until it runs. The agent
+		# reads its certificates and executable only when it starts, so while they are replaced that task must not bring the
+		# old ones back up: it is held for the update and released in the finally block.
+		$delayedStartTask = 'CakeAgent delayed start'
+		$delayedStartHeld = $false
 
 		try {
 			$service = Get-Service cakeagent -ErrorAction SilentlyContinue
@@ -473,6 +483,12 @@ enum WindowsInstallResources {
 				}
 
 				Write-Output 'CakeAgent already installed, updating'
+
+				if (Get-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue) {
+					Stop-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue
+					Disable-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue | Out-Null
+					$delayedStartHeld = $true
+				}
 
 				# The service owns a helper in the logged-on user's session, which keeps the executable open too
 				Stop-Service cakeagent -Force -ErrorAction SilentlyContinue
@@ -520,6 +536,10 @@ enum WindowsInstallResources {
 
 			Write-Output 'CakeAgent running'
 		} finally {
+			if ($delayedStartHeld) {
+				Enable-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue | Out-Null
+			}
+
 			Remove-Item $new -Force -ErrorAction SilentlyContinue
 			Remove-Item $PSCommandPath -Force -ErrorAction SilentlyContinue
 		}

@@ -814,6 +814,12 @@ final class WindowsGuestTests: XCTestCase {
 		}
 		XCTAssertTrue(script.contains("-cne ("), "a certificate that differs only by letter case is a different certificate")
 		XCTAssertTrue(script.contains("if ($service.Status -ne 'Running')"), "an agent left stopped by an interrupted update is started again")
+		XCTAssertTrue(script.contains("throw \"icacls failed on $certs"), "no certificate is written when the directory could not be restricted")
+		if let hold = script.range(of: "Disable-ScheduledTask -TaskName $delayedStartTask"), let stop = script.range(of: "Stop-Service cakeagent"), let release = script.range(of: "Enable-ScheduledTask -TaskName $delayedStartTask") {
+			XCTAssertTrue(hold.lowerBound < stop.lowerBound && stop.lowerBound < release.lowerBound, "the boot task can't restart the agent with the old certificates while they are replaced, and is released afterwards")
+		} else {
+			XCTFail("the delayed-start task is held while the agent is replaced")
+		}
 		XCTAssertFalse(script.contains("Write-Pem"), "certificates are always written when they differ, not only when absent")
 		if let function = script.range(of: "function Write-Certs"), let end = script.range(of: "try {", range: function.upperBound..<script.endIndex), let write = script.range(of: "WriteAllText", range: function.upperBound..<end.lowerBound) {
 			let body = script[function.upperBound..<write.lowerBound]

@@ -114,6 +114,25 @@ final class AppStoreGuestDNSTests: XCTestCase {
 		return output.trimmingCharacters(in: .whitespacesAndNewlines)
 	}
 
+	/// A certificate-only update (same version, same flags) takes the "updating" branch: all three files are written whatever
+	/// they hold, then the stopped agent is started again.
+	func testCertificateOnlyUpdateRewritesAllThreeFilesThenStartsTheAgent() throws {
+		let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/cakedlib/Resources")
+		let script = String(
+			format: try String(contentsOf: directory.appendingPathComponent("ssh-install-cakeagent.sh"), encoding: .utf8), "admin", "snapshot", "5000", "", "ssh-rsa AAAA", "ca", "pem", "key", "")
+
+		let skip = try XCTUnwrap(script.range(of: "test ${CERTS_CHANGED} -eq 0"))
+		let updating = try XCTUnwrap(script.range(of: "CakeAgent already installed, updating", range: skip.upperBound..<script.endIndex))
+		let stop = try XCTUnwrap(script.range(of: "cakeagent service stop", range: updating.upperBound..<script.endIndex))
+		let ca = try XCTUnwrap(script.range(of: "base64 -d > \"${CA}\"", range: stop.upperBound..<script.endIndex))
+		let server = try XCTUnwrap(script.range(of: "base64 -d > \"${SERVER}\"", range: ca.upperBound..<script.endIndex))
+		let key = try XCTUnwrap(script.range(of: "base64 -d > \"${KEY}\"", range: server.upperBound..<script.endIndex))
+		let start = try XCTUnwrap(script.range(of: "/usr/local/bin/cakeagent service start", range: key.upperBound..<script.endIndex))
+
+		XCTAssertTrue(skip.lowerBound < updating.lowerBound, "a certificate difference leaves the skip branch")
+		XCTAssertTrue(script[key.upperBound..<start.lowerBound].contains("UPDATE -eq 1") && script[key.upperBound..<start.lowerBound].contains("FLAGS_CHANGED -eq 0"), "same flags: the stopped agent is started again once the files are written")
+	}
+
 	func testInstallScriptReinstallsWhenTheGuestHoldsAnotherCA() throws {
 		let same = (ca: "CA PEM\n", server: "SERVER PEM\n", key: "KEY PEM\n")
 
