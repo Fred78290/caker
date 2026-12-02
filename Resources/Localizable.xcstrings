@@ -25790,6 +25790,28 @@
           }
         }
       }
+    },
+    "No certificate found in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat trouvé dans %@"
+          }
+        }
+      }
+    },
+    "A certificate name or fingerprint is required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nom ou une empreinte de certificat est requis"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
