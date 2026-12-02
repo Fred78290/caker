@@ -20,7 +20,7 @@ Required environment variables:
   APP_STORE_CONNECT_API_KEY_ISSUER_ID - App Store Connect issuer ID
 
 Optional environment variables:
-  APPSTORE_PLATFORM          - "macos" (default) or "ios" (the iPhone/iPad app, com.aldunelabs.caker.mobile)
+  APPSTORE_PLATFORM          - "macos" (default) or "ios" (the iPhone/iPad app, same bundle id as the Mac app)
   USES_NON_EXEMPT_ENCRYPTION - "true"/"false": export compliance answer to set on the build
   WHATS_NEW                  - release notes for localizations that have none
   BUILD_PROCESSING_TIMEOUT   - seconds to wait for the build to be processed (default 3600)
@@ -42,7 +42,7 @@ BASE_URL = "https://api.appstoreconnect.apple.com/v1"
 # APPSTORE_PLATFORM=ios submits the iPhone/iPad app instead of the macOS one.
 _APPS = {
     "macos": ("com.aldunelabs.caker", "MAC_OS"),
-    "ios": ("com.aldunelabs.caker.mobile", "IOS"),
+    "ios": ("com.aldunelabs.caker", "IOS"),
 }
 _PLATFORM_NAME = os.environ.get("APPSTORE_PLATFORM", "macos")
 

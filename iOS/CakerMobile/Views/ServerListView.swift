@@ -33,7 +33,7 @@ struct ServerListView: View {
 				}
 
 				ForEach(model.servers) { server in
-					ServerRow(server: server, isConnected: model.session?.profile.id == server.id ? model.session?.state : nil) {
+					ServerRow(server: server, isConnected: model.session?.profile.id == server.id ? model.session?.state : nil, certificate: model.certificates[server.id]) {
 						edit(server)
 					}
 						.tag(server.id)
@@ -166,6 +166,7 @@ struct ServerListView: View {
 private struct ServerRow: View {
 	let server: ServerProfile
 	let isConnected: ServerSession.ConnectionState?
+	let certificate: CertificateInfo?
 	let onEdit: () -> Void
 
 	var body: some View {
@@ -177,6 +178,8 @@ private struct ServerRow: View {
 					Text(server.displayAddress)
 						.font(.caption)
 						.foregroundStyle(.secondary)
+
+					certificateBadge
 				}
 			} icon: {
 				Image(systemName: server.security.usesTLS ? "lock.shield" : "server.rack")
@@ -195,6 +198,27 @@ private struct ServerRow: View {
 			}
 			.buttonStyle(.borderless)
 			.accessibilityLabel("Edit \(server.name.isEmpty ? server.host : server.name)")
+		}
+	}
+
+	/// Only when there is something to do about the client certificate: it ended, or ends soon.
+	@ViewBuilder
+	private var certificateBadge: some View {
+		switch certificate?.state {
+		case .expired:
+			Label("Certificate expired", systemImage: "xmark.octagon.fill")
+				.font(.caption)
+				.foregroundStyle(.red)
+		case .expiresSoon(let days):
+			Label("Certificate expires in \(days) days", systemImage: "exclamationmark.triangle.fill")
+				.font(.caption)
+				.foregroundStyle(.orange)
+		case .notYetValid:
+			Label("Certificate not valid yet", systemImage: "clock.badge.exclamationmark.fill")
+				.font(.caption)
+				.foregroundStyle(.red)
+		case .valid, nil:
+			EmptyView()
 		}
 	}
 

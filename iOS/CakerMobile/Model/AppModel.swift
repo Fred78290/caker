@@ -13,6 +13,10 @@ final class AppModel {
 	private let store: ServerStore
 
 	private(set) var servers: [ServerProfile] = []
+	/// The client certificate of each server that uses one (name, dates, state), read once from the keychain rather than
+	/// by every row each time it is drawn. Refreshed when servers change and when the app comes back (a certificate ends
+	/// while the app sits in the background).
+	private(set) var certificates: [UUID: CertificateInfo] = [:]
 	/// The session of the last server opened. Only one server is connected at a time, and it stays connected when the
 	/// user goes back to the list (on iPhone that deselects it): the list keeps showing it connected and reopening it
 	/// is instant. Opening another server replaces it; editing or removing its server ends it.
@@ -54,10 +58,23 @@ final class AppModel {
 	init(store: ServerStore = ServerStore()) {
 		self.store = store
 		self.servers = store.profiles()
+		refreshCertificates()
 	}
 
 	var selectedServer: ServerProfile? {
 		servers.first { $0.id == selectedServerID }
+	}
+
+	func refreshCertificates() {
+		var infos: [UUID: CertificateInfo] = [:]
+
+		for server in servers where server.security == .mutualTLS {
+			if let info = secrets(for: server.id).clientCertificateInfo() {
+				infos[server.id] = info
+			}
+		}
+
+		certificates = infos
 	}
 
 	func secrets(for id: UUID) -> ServerSecrets {
@@ -68,6 +85,7 @@ final class AppModel {
 		do {
 			try store.save(profile, secrets: secrets)
 			servers = store.profiles()
+			refreshCertificates()
 
 			// A changed server reconnects with its new settings.
 			if profile.id == session?.profile.id {
@@ -90,6 +108,7 @@ final class AppModel {
 
 			try store.remove(id)
 			servers = store.profiles()
+			refreshCertificates()
 		} catch {
 			lastError = error.localizedDescription
 		}
@@ -139,6 +158,7 @@ final class AppModel {
 	}
 
 	func resume() {
+		refreshCertificates()
 		session?.resume()
 	}
 }

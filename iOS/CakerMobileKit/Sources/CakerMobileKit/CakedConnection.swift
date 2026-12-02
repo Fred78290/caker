@@ -50,7 +50,7 @@ public final class CakedConnection: @unchecked Sendable {
 
 	public let profile: ServerProfile
 	private let connection: ClientConnection
-	private let transportErrors = TransportErrorRecorder()
+	let transportErrors = TransportErrorRecorder()
 	private let password: String?
 	public let client: Caked_ServiceAsyncClient
 
@@ -91,7 +91,7 @@ public final class CakedConnection: @unchecked Sendable {
 		self.client = Caked_ServiceAsyncClient(channel: self.connection, defaultCallOptions: callOptions)
 	}
 
-	static func tlsConfiguration(_ security: ServerSecurity, secrets: ServerSecrets) throws -> GRPCTLSConfiguration? {
+	static func tlsConfiguration(_ security: ServerSecurity, secrets: ServerSecrets, now: Date = Date()) throws -> GRPCTLSConfiguration? {
 		let trustRoots: NIOSSLTrustRoots?
 
 		if let ca = secrets.caCertificatePEM, ca.isEmpty == false {
@@ -137,6 +137,18 @@ public final class CakedConnection: @unchecked Sendable {
 
 			guard chain.isEmpty == false else {
 				throw CakedClientError.configuration(String(localized: "The client certificate is not a valid PEM certificate"))
+			}
+
+			// The service would refuse it anyway, with an alert that says nothing about the date: say it here.
+			if let info = secrets.clientCertificateInfo(now: now) {
+				switch info.state {
+				case .expired:
+					throw CakedClientError.configuration(String(format: String(localized: "The client certificate expired on %@. Create a new one with `caked auth create`"), info.notAfter.formatted(date: .abbreviated, time: .omitted)))
+				case .notYetValid:
+					throw CakedClientError.configuration(String(format: String(localized: "The client certificate is not valid before %@. Check the date of this device"), info.notBefore.formatted(date: .abbreviated, time: .shortened)))
+				case .valid, .expiresSoon:
+					break
+				}
 			}
 
 			return .makeClientConfigurationBackedByNIOSSL(
@@ -413,7 +425,23 @@ public enum ErrorText {
 	public static func describeTLS(_ error: Error) -> String {
 		let text = String(describing: error)
 
-		if text.contains("CERTIFICATE_VERIFY_FAILED") || text.contains("certificate") {
+		// The service sent a TLS alert: it is the service that refused us. Seen against a real service (TLS 1.3, the client
+		// finishes its handshake first, so this shows up on the first call): a certificate deleted with `caked auth delete`
+		// or from another CA gives CERTIFICATE_UNKNOWN, none at all gives CERTIFICATE_REQUIRED.
+		if text.contains("ALERT_CERTIFICATE_REQUIRED") {
+			return String(localized: "The service requires a client certificate. Choose TLS + client certificate and import one made with `caked auth create`")
+		}
+
+		if text.contains("ALERT_CERTIFICATE_UNKNOWN") || text.contains("ALERT_BAD_CERTIFICATE") || text.contains("ALERT_UNKNOWN_CA") || text.contains("ALERT_CERTIFICATE_EXPIRED") || text.contains("ALERT_CERTIFICATE_REVOKED") || text.contains("ALERT_UNSUPPORTED_CERTIFICATE") {
+			return String(localized: "The service refused this client certificate: it was deleted or has expired, or another CA issued it. Create a new one with `caked auth create`")
+		}
+
+		// This side could not verify the service's certificate against the CA that was imported.
+		if text.contains("CERTIFICATE_VERIFY_FAILED") {
+			return String(localized: "The TLS handshake failed: the service's certificate was not issued by the CA imported here")
+		}
+
+		if text.contains("certificate") {
 			return String(localized: "The TLS handshake failed: the certificates don't match (wrong CA, or a client certificate the service doesn't accept)")
 		}
 

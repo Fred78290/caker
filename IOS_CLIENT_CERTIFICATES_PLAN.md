@@ -46,7 +46,7 @@ cakectl auth create my-auth --icloud [--dir <cert dir>]   # prints a pairing cod
 Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fallback**. Prove it on this machine first:
 
 - Developer-portal side (needs the account owner): add the iCloud (iCloud Documents) capability and the container
-  `iCloud.com.aldunelabs.caker` to the App ID `com.aldunelabs.caker.mobile` (iOS app, automatic signing with
+  `iCloud.com.aldunelabs.caker` to the App ID `com.aldunelabs.caker` (iOS app, automatic signing with
   `-allowProvisioningUpdates` may do it), and to the App IDs/provisioning profiles of `caked` and `cakectl`
   (`caked.provisionprofile`; `Resources/{debug,release}/caked.entitlements` and `cakectl.entitlements` get
   `com.apple.developer.icloud-container-identifiers`, `com.apple.developer.icloud-services` = `CloudDocuments`,
@@ -236,6 +236,26 @@ syncs it atomically and one document type covers it:
 - `ServerListView` / server page: a small badge when the stored client certificate expires in < 14 days or has expired
   (computed from the keychain secrets when the list loads; no network).
 - `ServerSession` failure state keeps `Try Again`; add a "Edit server" shortcut when the failure is a certificate error.
+
+### Phase 3 results (2026-12-02)
+
+Done as designed, checked against a throwaway mutual-TLS `caked service listen` and on the iPhone 16e simulator.
+
+- Real refusal texts (TLS 1.3, `caked auth delete` then a **new** connection): the call fails with gRPC `unavailable` and the
+  `TransportErrorRecorder` holds a `BoringSSLError` whose text contains `CERTIFICATE_UNKNOWN` (deleted or unregistered
+  certificate), `CERTIFICATE_REQUIRED` (none sent) or `CERTIFICATE_VERIFY_FAILED` (the service's certificate is not signed by
+  the imported CA). `ErrorText.describeTLS` maps those to three distinct messages; `TLSFailureTests` pins the mapping.
+- `tlsConfiguration` refuses an expired or not-yet-valid client certificate before any handshake, with the date.
+- Server list rows show "Certificate expires in N days" (orange, under 14 days), "Certificate expired" or "Certificate not
+  valid yet" (red), computed from the keychain secrets (`AppModel.certificates`, refreshed on init, save, remove and resume).
+- A failed connection offers "Try Again" and "Edit Server" (`VirtualMachineListView`), which opens the server editor.
+- An open connection is **not** closed when its certificate is deleted (documented limit of `caked auth delete`): the refusal
+  only appears on the next connection (relaunch the app, or reopen the server after the session dropped).
+- End to end with a per-client certificate: import from `.cakerauth` with a pairing code, save, "Live" with the VM list
+  stream; a wrong pairing code re-asks with "Wrong pairing code, or the file was modified".
+- Simulator build note: a build with `CODE_SIGNING_ALLOWED=NO` while `CODE_SIGN_ENTITLEMENTS` is set can make the keychain
+  fail with "A required entitlement isn't present" after the entitlements file was wired; build with
+  `CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM=<team>` instead.
 
 ## Phase 4 — Optional: manage certificates from the app
 

@@ -13,11 +13,13 @@ struct VirtualMachineListView: View {
 		var id: String { rawValue }
 	}
 
+	@Environment(AppModel.self) private var model
 	let session: ServerSession
 	@Binding var selection: String?
 
 	@State private var search = ""
 	@State private var sheet: Sheet?
+	@State private var editor: ServerEditorRequest?
 
 	private var filtered: [VirtualMachineSummary] {
 		guard search.isEmpty == false else {
@@ -42,8 +44,15 @@ struct VirtualMachineListView: View {
 							Text(reason)
 								.font(.callout)
 								.foregroundStyle(.secondary)
-							Button("Try Again") {
-								session.connect()
+							HStack {
+								Button("Try Again") {
+									session.connect()
+								}
+
+								// A refused or expired client certificate is fixed in the server's settings.
+								Button("Edit Server") {
+									editor = ServerEditorRequest(profile: session.profile, secrets: model.secrets(for: session.profile.id), isNew: false)
+								}
 							}
 							.buttonStyle(.bordered)
 						}
@@ -126,6 +135,13 @@ struct VirtualMachineListView: View {
 						TasksView(session: session)
 					}
 				}
+			}
+			.presentationSizing(.page)
+		}
+		.sheet(item: $editor) { request in
+			// Saving reconnects the session with the new settings.
+			ServerEditorView(request: request) { profile, secrets in
+				model.save(profile, secrets: secrets)
 			}
 			.presentationSizing(.page)
 		}

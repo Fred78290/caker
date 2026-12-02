@@ -78,7 +78,7 @@ local `CakerMobileKit` package twice, as a package and as a folder in a "Package
 
 The iOS counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
 App Store build) and exports `build/appstore-ios/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
-the first run registers the App ID `com.aldunelabs.caker.mobile` and creates its App Store profile. With
+the first run registers the iOS profile of the App ID `com.aldunelabs.caker` (the same bundle id as the Mac app, so the two are one App Store record) and creates its App Store profile. With
 `APP_STORE_CONNECT_API_KEY_ID`/`_ISSUER_ID` set and the key in `~/.appstoreconnect/private_keys/`, it signs with that key
 (no Xcode account needed, as on CI). `IOS_PROVISIONING_PROFILE=<name>` signs manually with an installed profile;
 `NO_SIGN=1` only checks the archive. An optional argument is the keychain to sign from.
@@ -93,7 +93,7 @@ PKG_PATH=build/appstore-ios/Caker.ipa APPSTORE_PLATFORM=ios .ci/upload-appstore.
 APPSTORE_PLATFORM=ios VERSION=<the version> python3 .ci/submit-appstore-review.py
 ```
 
-The app `com.aldunelabs.caker.mobile` must exist in App Store Connect first.
+The app `com.aldunelabs.caker` needs an iOS platform in App Store Connect first (it shares the record of the Mac app).
 
 ## Tests
 
@@ -139,6 +139,8 @@ signed without the entitlement, a Mac that isn't signed in) choose the `Caker` f
 a mail attachment: Share → Caker) shows its name, expiry and service, asks which server it is for (the one with the same CA or host is
 preselected, else *New server*) and the pairing code, then opens that server's editor with the certificate filled in. The copy the
 system made in the app is deleted afterwards.
+
+A client certificate that expires within 14 days, or already has, is flagged on the server's row in the list; connecting with an expired one fails at once with the date, and a certificate the service refuses (deleted with `caked auth delete`, or issued by another CA) says so, with **Edit Server** next to **Try Again** to import a new one. An open connection stays up after its certificate is deleted on the Mac; the refusal shows on the next connection.
 
 To change a saved server, tap its ⓘ button (in Edit mode too), or swipe it, or long-press it. Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
 security mode already chosen (from its TXT record). Passwords and certificates are kept in the device keychain, never in iCloud.

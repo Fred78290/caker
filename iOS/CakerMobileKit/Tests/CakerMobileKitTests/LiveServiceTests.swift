@@ -86,7 +86,11 @@ final class LiveServiceTests: XCTestCase {
 			_ = try await connection.listVirtualMachines()
 			XCTFail("the call should fail")
 		} catch {
-			XCTAssertTrue(connection.describe(error).hasPrefix("The TLS handshake failed"), connection.describe(error))
+			// What the service's refusal looks like, to write ErrorText against (CAKER_MOBILE_TEST_EXPECT_TLS_FAILURE=1 swift test -v).
+
+			let text = connection.describe(error)
+
+			XCTAssertTrue(text.hasPrefix("The TLS handshake failed") || text.hasPrefix("The service refused this client certificate") || text.hasPrefix("The service requires a client certificate"), text)
 		}
 
 		await connection.close()
