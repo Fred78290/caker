@@ -79,6 +79,7 @@
 		B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */; };
 		B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */; };
 		C19A93F60D63641B3819F8D4 /* ICloudImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 317AB1F7A4536507DC9FA958 /* ICloudImportView.swift */; };
+		C19A93F60D63641B3819F8D5 /* IncomingBundleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 317AB1F7A4536507DC9FA959 /* IncomingBundleView.swift */; };
 		C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8317040F76022FC4D6117F88 /* AppModel.swift */; };
 		CBC58973812A928004B2DD32 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C528B4CF98A538D666868FC2 /* RootView.swift */; };
 		D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */; };
@@ -176,6 +177,7 @@
 		4A575885B20FCA3962CDEEDA /* ServerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSession.swift; sourceTree = "<group>"; };
 		5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerEditorView.swift; sourceTree = "<group>"; };
 		317AB1F7A4536507DC9FA958 /* ICloudImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudImportView.swift; sourceTree = "<group>"; };
+		317AB1F7A4536507DC9FA959 /* IncomingBundleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingBundleView.swift; sourceTree = "<group>"; };
 		5C75C5CF7BA492B4D39237BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7BD04ECA281750BE921FE3D0 /* NetworksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworksView.swift; sourceTree = "<group>"; };
 		7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakerMobileApp.swift; sourceTree = "<group>"; };
@@ -423,6 +425,7 @@
 				C528B4CF98A538D666868FC2 /* RootView.swift */,
 				5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */,
 				317AB1F7A4536507DC9FA958 /* ICloudImportView.swift */,
+				317AB1F7A4536507DC9FA959 /* IncomingBundleView.swift */,
 				CF3381F6572B8BF1EA28D773 /* ServerHomeView.swift */,
 				439A428ECFCE03484BE72947 /* ServerListView.swift */,
 				28089A96DEECF10E2CDCBC24 /* ShellView.swift */,
@@ -536,6 +539,7 @@
 				CBC58973812A928004B2DD32 /* RootView.swift in Sources */,
 				B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */,
 				C19A93F60D63641B3819F8D4 /* ICloudImportView.swift in Sources */,
+				C19A93F60D63641B3819F8D5 /* IncomingBundleView.swift in Sources */,
 				57C6E5E5EEC9CEC013B9D8D4 /* ServerHomeView.swift in Sources */,
 				DC7FEC079EF3087F42C56CB9 /* ServerListView.swift in Sources */,
 				DBDCEF55B7B18113E1CC64E8 /* ServerSession.swift in Sources */,

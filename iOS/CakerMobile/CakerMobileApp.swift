@@ -16,6 +16,7 @@ struct CakerMobileApp: App {
 		WindowGroup {
 			RootView()
 				.environment(model)
+				.onOpenURL { model.receive($0) }
 				.overlay {
 					if showSplash {
 						SplashView()

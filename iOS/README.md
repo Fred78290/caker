@@ -135,7 +135,10 @@ iCloud container (`iCloud.com.aldunelabs.caker`, shown as `Caker` in Files and i
 certificate and key are checked (they must match and the CA must have issued the certificate), the host and port come from the file
 when the server has none, and the file is removed from iCloud afterwards unless you turn that off. Without an iCloud container (an app
 signed without the entitlement, a Mac that isn't signed in) choose the `Caker` folder of iCloud Drive once from the `…` menu; a
-`.cakerauth` file received another way (AirDrop, Files) can be picked there too.
+`.cakerauth` file received another way (AirDrop, Files) can be picked there too. Opening a `.cakerauth` file in Caker (AirDrop, Files,
+a mail attachment: Share → Caker) shows its name, expiry and service, asks which server it is for (the one with the same CA or host is
+preselected, else *New server*) and the pairing code, then opens that server's editor with the certificate filled in. The copy the
+system made in the app is deleted afterwards.
 
 To change a saved server, tap its ⓘ button (in Edit mode too), or swipe it, or long-press it. Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
 security mode already chosen (from its TXT record). Passwords and certificates are kept in the device keychain, never in iCloud.

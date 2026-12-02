@@ -61,6 +61,11 @@ public struct AuthBundleEntry: Identifiable, Equatable, Sendable {
 
 	/// How well this bundle fits a server being edited: 2 when the CA is the same, 1 when the host is the same, else 0.
 	public func relevance(host: String, caFingerprint: String?) -> Int {
+		Self.relevance(of: service, host: host, caFingerprint: caFingerprint)
+	}
+
+	/// The same for a bundle's service hint, whether it was listed or opened from a file.
+	public static func relevance(of service: ClientAuthBundle.ServiceHint?, host: String, caFingerprint: String?) -> Int {
 		if let wanted = caFingerprint, let hint = service?.caFingerprint, wanted.caseInsensitiveCompare(hint) == .orderedSame {
 			return 2
 		}

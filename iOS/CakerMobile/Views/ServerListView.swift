@@ -18,6 +18,8 @@ struct ServerListView: View {
 	@State private var browser = BonjourBrowser()
 	@State private var editor: ServerEditorRequest?
 	@State private var pendingRemoval: ServerProfile?
+	/// Set when an incoming bundle was unlocked: the editor opens once the bundle's sheet is gone.
+	@State private var editorAfterBundle: ServerEditorRequest?
 
 	var body: some View {
 		@Bindable var model = model
@@ -123,6 +125,20 @@ struct ServerListView: View {
 				}
 			}
 			// The default form size on iPad needs scrolling to reach the certificates.
+			.presentationSizing(.page)
+		}
+		.sheet(
+			item: Binding(get: { model.incomingBundle }, set: { model.incomingBundle = $0 }),
+			onDismiss: {
+				if let request = editorAfterBundle {
+					editorAfterBundle = nil
+					editor = request
+				}
+			}
+		) { bundle in
+			IncomingBundleView(bundle: bundle) { request in
+				editorAfterBundle = request
+			}
 			.presentationSizing(.page)
 		}
 		.confirmationDialog(

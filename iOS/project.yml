@@ -90,6 +90,14 @@ targets:
             NSUbiquitousContainerIsDocumentScopePublic: true
             NSUbiquitousContainerName: Caker
             NSUbiquitousContainerSupportedFolderLevels: Any
+        # Opening a `.cakerauth` file (AirDrop, Files, a mail attachment) in Caker: IncomingBundleView takes it from there. The
+        # system copies the file into the app's Inbox (not opened in place), and the app deletes that copy afterwards.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Caker client certificate
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.aldunelabs.caker.auth
         # `<name>.cakerauth`, the encrypted client certificate bundle.
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.aldunelabs.caker.auth

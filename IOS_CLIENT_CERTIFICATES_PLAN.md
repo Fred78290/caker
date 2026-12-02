@@ -108,8 +108,11 @@ Decision taken: **own container `iCloud.com.aldunelabs.caker` + iCloud Drive fal
   three PEM parts, the name/host/port filled from the hint, the certificate validated (name and expiry), and the file removed.
   Found and fixed on the way: the code field capitalized what was typed, which breaks a pass phrase of your own (case sensitive).
 - **Not verified**: the real container and `NSMetadataQuery` on a device or a signed-in simulator (sync timing, placeholders of files
-  still in the cloud), the Drive-folder picker and the file picker, an iPad layout. The `.cakerauth` open-in handler
-  (`onOpenURL`) is not written.
+  still in the cloud), the Drive-folder picker and the file picker, an iPad layout.
+- **Open-in done** (`CFBundleDocumentTypes`, `AppModel.receive`, `IncomingBundleView`): opened on the simulator with
+  `simctl openurl file://…`: the sheet shows the header, a pass-phrase bundle unlocked and the editor opened prefilled (name, host,
+  port, three PEM parts), and the Inbox copy was gone after both Cancel and Import. Not tried: a real AirDrop/Files hand-over, an
+  existing server preselected by CA/host, a wrong code in this sheet (same error path as the iCloud list).
 
 ## Phase 1 — Kit: parse, classify and check credentials (CakerMobileKit, unit-testable on the Mac)
 

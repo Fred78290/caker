@@ -18,6 +18,8 @@ final class AppModel {
 	/// is instant. Opening another server replaces it; editing or removing its server ends it.
 	private(set) var session: ServerSession?
 	var lastError: String?
+	/// A `.cakerauth` file the app was opened with (AirDrop, Files, a mail attachment), waiting for a pairing code and a server.
+	var incomingBundle: IncomingBundle?
 
 	var selectedServerID: UUID? {
 		didSet {
@@ -117,6 +119,20 @@ final class AppModel {
 		session.connect()
 	}
 
+	/// Handles a file the system opened in the app. Only `.cakerauth` bundles are expected.
+	func receive(_ url: URL) {
+		guard url.isFileURL, url.pathExtension.lowercased() == ClientAuthBundle.fileExtension else {
+			return
+		}
+
+		do {
+			incomingBundle = IncomingBundle(url: url, header: try ICloudAuthLibrary.header(ofFileAt: url))
+		} catch {
+			lastError = error.localizedDescription
+			IncomingBundle.discardCopy(at: url)
+		}
+	}
+
 	/// The app went to the background: iOS would cut the streams anyway.
 	func pause() {
 		session?.pause()
@@ -124,5 +140,19 @@ final class AppModel {
 
 	func resume() {
 		session?.resume()
+	}
+}
+
+/// A certificate bundle that came from outside the app, read as far as its header.
+struct IncomingBundle: Identifiable {
+	let id = UUID()
+	let url: URL
+	let header: ClientAuthBundle
+
+	/// The system copies an opened file into the app's `Inbox`: that copy holds the private key and is not needed afterwards.
+	static func discardCopy(at url: URL) {
+		if url.path(percentEncoded: false).contains("/Inbox/") {
+			try? FileManager.default.removeItem(at: url)
+		}
 	}
 }
