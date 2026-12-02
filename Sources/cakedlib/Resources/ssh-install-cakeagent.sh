@@ -65,7 +65,7 @@ CERTS_CHANGED=0
 
 for entry in "${CA}|${CA_CERT}" "${SERVER}|${SERVER_CERT}" "${KEY}|${SERVER_KEY}"
 do
-	if test "$(cat "${entry%%%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
+	if test "$(cat "${entry%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
 	then
 		CERTS_CHANGED=1
 	fi
