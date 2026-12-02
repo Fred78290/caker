@@ -38,6 +38,7 @@
 		3D7893D4D2C2878E1D29EAA1 /* CachedImageKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1276B7682990108E5C70CEB6 /* CachedImageKind.swift */; };
 		3E37394BF9F3997D5D93C13E /* ClientAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF1AEBA93AC4F025F46ED7E /* ClientAuth.swift */; };
 		483692A9362CB6A7A0C0FB06 /* ClientCertificateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E904B7372B37D866B14F85FC /* ClientCertificateStore.swift */; };
+		9BC1A0010000000000A1B004 /* ClientAuthDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */; };
 		4DC8C504E8D8CE368B125D4E /* GuestApplicationLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0974B3C8FBA6953ED9914849 /* GuestApplicationLauncher.swift */; };
 		50B325E5494C4C8396E606DB /* compose-template.yml in Resources */ = {isa = PBXBuildFile; fileRef = 22EDDA1F8CBD4E2A917F75C0 /* compose-template.yml */; };
 		5E39C3BB0186C94FD57C2CA8 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CCE8AF62ECD75A912E40688 /* Agent.swift */; };
@@ -2234,6 +2235,7 @@
 		DF2B0651E51F47D5AEF8715F /* fedora-server.packerlite.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "fedora-server.packerlite.yaml"; sourceTree = "<group>"; };
 		DFBFAD2D529C4FA49915B306 /* VMImageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMImageCatalog.swift; sourceTree = "<group>"; };
 		E904B7372B37D866B14F85FC /* ClientCertificateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificateStore.swift; sourceTree = "<group>"; };
+		9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthDelivery.swift; sourceTree = "<group>"; };
 		ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibraryTemplateEditorView.swift; sourceTree = "<group>"; };
 		EF8F73695BF3F4878F568C32 /* Seamless.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Seamless.swift; sourceTree = "<group>"; };
 		F055332C6C565995AED3355D /* ComposeDNSRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSRegistry.swift; sourceTree = "<group>"; };
@@ -3734,6 +3736,7 @@
 				9BDC05922FEADB4400802A3C /* CakerEnv.swift */,
 				9BEBC7572DF440720092B196 /* CertificatesLocation.swift */,
 				E904B7372B37D866B14F85FC /* ClientCertificateStore.swift */,
+				9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */,
 				C559FD91632D2F6CD943E8B3 /* ComposeDNS.swift */,
 				9BDC06562FEADF2B00802A3C /* ComposeFile.swift */,
 				504B0E2431C13909F09D81FC /* ComposeLibrary.swift */,
@@ -5182,6 +5185,7 @@
 				9BEBC7732DF440720092B196 /* IP.swift in Sources */,
 				9BEBC7742DF440720092B196 /* CertificatesLocation.swift in Sources */,
 				483692A9362CB6A7A0C0FB06 /* ClientCertificateStore.swift in Sources */,
+				9BC1A0010000000000A1B004 /* ClientAuthDelivery.swift in Sources */,
 				9BEBD1822F9CC3A50005EC80 /* GetOptions.swift in Sources */,
 				9BEBC7762DF440720092B196 /* ServiceError.swift in Sources */,
 				9BBF7B332F3DEC1E00F37D2C /* RestartHandler.swift in Sources */,

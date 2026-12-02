@@ -203,6 +203,11 @@ public final class ClientCertificateStore: @unchecked Sendable {
 	/// Names whose files would collide with the ones written beside a certificate.
 	public static let reservedNames: Set<String> = ["ca"]
 
+	/// Whether `validate(name:)` accepts the name: used where a bad one means "nothing to do" rather than an error.
+	public static func isValid(name: String) -> Bool {
+		(try? self.validate(name: name)) != nil
+	}
+
 	public static func validate(days: Int) throws {
 		guard days >= 1, days <= Self.maximumValidityDays else {
 			throw ServiceError(String(format: String(localized: "Invalid validity: %ld days, it must be between 1 and %ld"), days, Self.maximumValidityDays))
@@ -441,13 +446,13 @@ extension ClientCertificateRecord {
 		public let status: String
 	}
 
-	public func row(at date: Date = Date()) -> Row {
+	public func row(at date: Date = Date(), iCloudBundle: Bool = false) -> Row {
 		Row(
 			name: self.name,
 			fingerprint: self.fingerprint,
 			created: self.createdAt.formatted(date: .numeric, time: .shortened),
 			expires: self.expiresAt.formatted(date: .numeric, time: .shortened),
-			status: self.isExpired(at: date) ? String(localized: "expired") : String(localized: "valid"))
+			status: (self.isExpired(at: date) ? String(localized: "expired") : String(localized: "valid")) + (iCloudBundle ? String(localized: ", iCloud bundle waiting") : ""))
 	}
 }
 
@@ -561,19 +566,27 @@ extension CakeAgentLib.Format {
 		return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
 	}
 
+	/// `auth list` output. A certificate with a `.cakerauth` bundle still in iCloud is marked, the bundle being deleted by the
+	/// iOS app once imported (or by `auth delete`).
 	public func render(_ data: [ClientCertificateRecord]) -> String {
 		let now = Date()
 
-		return self.renderList(data.map { $0.row(at: now) })
+		return self.renderList(data.map { $0.row(at: now, iCloudBundle: ICloudAuthLocation.hasBundle(name: $0.name)) })
 	}
 
-	/// `auth delete` output.
-	public func render(deleted data: ClientCertificateRecord) -> String {
+	/// `auth delete` output; `removedBundle` is the iCloud bundle that was deleted with the certificate, if there was one.
+	public func render(deleted data: ClientCertificateRecord, removedBundle: URL? = nil) -> String {
 		switch self {
 		case .json:
 			return self.renderSingle(data.row())
 		case .text:
-			return String(format: String(localized: "Client certificate '%@' deleted (%@)"), data.name, data.fingerprint)
+			let line = String(format: String(localized: "Client certificate '%@' deleted (%@)"), data.name, data.fingerprint)
+
+			guard let removedBundle else {
+				return line
+			}
+
+			return line + "\n" + String(format: String(localized: "iCloud bundle removed: %@"), removedBundle.path(percentEncoded: false))
 		}
 	}
 

@@ -42,6 +42,9 @@ Contre un service distant, chaque commande `cakectl` garde les options de connex
 - Créer un certificat (écrit `<name>.pem`, `<name>.key` et `ca.pem` dans le répertoire courant ou `--output` ; `ca` est un nom réservé) :
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert client.pem --tls-key client.key auth create <name> [--days 365] [--output <dir>] [--force]`
   - `caked auth create <name> ...` (sur la machine du service, sans passer par lui)
+- Le remettre à l'app iOS par iCloud (`--icloud`) : écrit `<name>.cakerauth` dans le conteneur iCloud `iCloud.com.aldunelabs.caker` (sinon dans `iCloud Drive/Caker`), chiffré avec un code d'appairage `XXXX-XXXX-XXXX` affiché une seule fois ; les fichiers PEM ne sont écrits que si `-o/--output/--dir` est donné :
+  - `cakectl ... auth create <name> --icloud [--dir <répertoire>] [--icloud-dir <répertoire>] [--passphrase <phrase>] [--no-encryption]`
+  - Sur le téléphone : choisir le service, tirer pour rafraîchir la liste iCloud, choisir le certificat, taper le code. `--passphrase` choisit sa propre phrase (8 caractères minimum), `--no-encryption` écrit la clé en clair dans iCloud (déconseillé). `CAKER_ICLOUD_AUTH_DIR` remplace le dossier pour toutes les commandes `auth` ; `auth list` marque les certificats dont le fichier attend dans iCloud et `auth delete` le supprime.
 - Se connecter avec le nouveau certificat :
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert <name>.pem --tls-key <name>.key list`
 - Lister :
@@ -301,6 +304,9 @@ Against a remote service, every `cakectl` command keeps the connection options (
 - Create a certificate (writes `<name>.pem`, `<name>.key` and `ca.pem` in the current directory or `--output`; `ca` is a reserved name):
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert client.pem --tls-key client.key auth create <name> [--days 365] [--output <dir>] [--force]`
   - `caked auth create <name> ...` (on the service's host, without going through it)
+- Hand it to the iOS app through iCloud (`--icloud`): writes `<name>.cakerauth` in the `iCloud.com.aldunelabs.caker` iCloud container (else in `iCloud Drive/Caker`), encrypted with a `XXXX-XXXX-XXXX` pairing code printed once; the PEM files are only written when `-o/--output/--dir` is given:
+  - `cakectl ... auth create <name> --icloud [--dir <directory>] [--icloud-dir <directory>] [--passphrase <phrase>] [--no-encryption]`
+  - On the phone: choose the service, pull to refresh the iCloud list, pick the certificate, type the code. `--passphrase` chooses your own phrase (8 characters minimum), `--no-encryption` writes the key in clear in iCloud (not recommended). `CAKER_ICLOUD_AUTH_DIR` replaces the folder for every `auth` command; `auth list` marks certificates whose file is waiting in iCloud and `auth delete` removes it.
 - Connect with the new certificate:
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert <name>.pem --tls-key <name>.key list`
 - List:

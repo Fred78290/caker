@@ -95,6 +95,17 @@
         }
       }
     },
+    ", iCloud bundle waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", paquet iCloud en attente"
+          }
+        }
+      }
+    },
     "--all and --library can't be used together" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -130,6 +141,17 @@
         }
       }
     },
+    "--icloud-dir, --passphrase and --no-encryption need --icloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--icloud-dir, --passphrase et --no-encryption nécessitent --icloud"
+          }
+        }
+      }
+    },
     "--internal-port is required" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -152,6 +174,17 @@
         }
       }
     },
+    "--passphrase and --no-encryption can't be used together" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--passphrase et --no-encryption ne peuvent pas être utilisés ensemble"
+          }
+        }
+      }
+    },
     "--poll-interval must be greater than 0" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -170,6 +203,204 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répertoire du paquet iCloud à la place du conteneur iCloud ou d'iCloud Drive/Caker"
+          }
+        }
+      }
+    },
+    "Directory where the certificate files are written (the current directory, or none with --icloud)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répertoire où les fichiers du certificat sont écrits (le répertoire courant, ou aucun avec --icloud)"
+          }
+        }
+      }
+    },
+    "Do not encrypt the iCloud bundle: anyone who can read your iCloud files gets the private key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne chiffre pas le paquet iCloud : quiconque peut lire vos fichiers iCloud obtient la clé privée"
+          }
+        }
+      }
+    },
+    "Encrypt the iCloud bundle with this pass phrase instead of a generated pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffre le paquet iCloud avec cette phrase de passe au lieu d'un code d'appairage généré"
+          }
+        }
+      }
+    },
+    "Encrypted with the pass phrase you gave." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffré avec la phrase de passe que vous avez donnée."
+          }
+        }
+      }
+    },
+    "folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dossier"
+          }
+        }
+      }
+    },
+    "iCloud bundle (%@): %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet iCloud (%@) : %@"
+          }
+        }
+      }
+    },
+    "iCloud bundle removed: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet iCloud supprimé : %@"
+          }
+        }
+      }
+    },
+    "iCloud container" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conteneur iCloud"
+          }
+        }
+      }
+    },
+    "iCloud Drive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive"
+          }
+        }
+      }
+    },
+    "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings, or pass --icloud-dir" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud n'est pas disponible : connectez-vous à iCloud et activez iCloud Drive dans les Réglages Système, ou passez --icloud-dir"
+          }
+        }
+      }
+    },
+    "iCloud options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options iCloud"
+          }
+        }
+      }
+    },
+    "In the Caker app, edit the server, choose TLS + client certificate and import it from iCloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans l'app Caker, modifiez le serveur, choisissez TLS + certificat client et importez-le depuis iCloud."
+          }
+        }
+      }
+    },
+    "Pairing code: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code d'appairage : %@"
+          }
+        }
+      }
+    },
+    "Put the certificate in iCloud as a bundle the Caker iOS app can import, protected by a pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place le certificat dans iCloud sous forme de paquet que l'app Caker iOS peut importer, protégé par un code d'appairage"
+          }
+        }
+      }
+    },
+    "The pass phrase needs at least %lld characters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La phrase de passe doit comporter au moins %lld caractères"
+          }
+        }
+      }
+    },
+    "Type it in the Caker app when you import the certificate. It is not stored anywhere and can't be shown again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez-le dans l'app Caker lors de l'importation du certificat. Il n'est stocké nulle part et ne peut plus être affiché."
+          }
+        }
+      }
+    },
+    "Warning: the bundle is not encrypted, anyone who can read your iCloud files has the private key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attention : le paquet n'est pas chiffré, quiconque peut lire vos fichiers iCloud possède la clé privée."
           }
         }
       }

@@ -1,0 +1,292 @@
+//
+//  ClientAuthDelivery.swift
+//  CakedLib
+//
+//  `auth create --icloud`: puts the new client certificate in iCloud as a `<name>.cakerauth` bundle (see `ClientAuthBundle`) that the
+//  iOS app lists and imports, instead of (or besides) the three PEM files. One implementation for `caked auth` and `cakectl auth`.
+//
+import ArgumentParser
+import CakeAgentLib
+import Foundation
+import GRPCLib
+
+/// Where the `.cakerauth` bundles go: the app's iCloud container when this process may use it, else the iCloud Drive folder.
+public struct ICloudAuthLocation: Sendable {
+	public enum Kind: String, Codable, Sendable {
+		/// `iCloud.com.aldunelabs.caker`, the container the iOS app reads. Needs the iCloud entitlement of a signed `caked`/`cakectl`.
+		case container
+		/// `iCloud Drive/Caker`, which works without any entitlement: the app reads it through a folder picked once.
+		case drive
+		/// A directory given with `--icloud-dir` or `CAKER_ICLOUD_AUTH_DIR` (tests, or a folder synced some other way).
+		case custom
+	}
+
+	public static let containerIdentifier = "iCloud.com.aldunelabs.caker"
+	/// Read when `--icloud-dir` is not given: lets a test or a script choose the directory without a flag on every command.
+	public static let environmentOverride = "CAKER_ICLOUD_AUTH_DIR"
+
+	public let directory: URL
+	public let kind: Kind
+
+	public func bundleURL(name: String) -> URL {
+		self.directory.appending(path: "\(name).\(ClientAuthBundle.fileExtension)", directoryHint: .notDirectory)
+	}
+
+	/// The folder to write to, created when it doesn't exist. Throws when iCloud is not available.
+	public static func resolve(override: String? = nil) throws -> ICloudAuthLocation {
+		let fileManager = FileManager.default
+
+		if let custom = override ?? ProcessInfo.processInfo.environment[environmentOverride], custom.isEmpty == false {
+			let directory = URL(fileURLWithPath: NSString(string: custom).expandingTildeInPath).standardizedFileURL
+
+			try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+
+			return ICloudAuthLocation(directory: directory, kind: .custom)
+		}
+
+		if let container = fileManager.url(forUbiquityContainerIdentifier: containerIdentifier) {
+			let directory = container.appending(path: "Documents/Auth", directoryHint: .isDirectory)
+
+			try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+
+			return ICloudAuthLocation(directory: directory, kind: .container)
+		}
+
+		let drive = fileManager.homeDirectoryForCurrentUser.appending(path: "Library/Mobile Documents/com~apple~CloudDocs", directoryHint: .isDirectory)
+
+		var isDirectory: ObjCBool = false
+
+		guard fileManager.fileExists(atPath: drive.path(percentEncoded: false), isDirectory: &isDirectory), isDirectory.boolValue else {
+			throw ServiceError(String(localized: "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings, or pass --icloud-dir"))
+		}
+
+		let directory = drive.appending(path: "Caker", directoryHint: .isDirectory)
+
+		try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		return ICloudAuthLocation(directory: directory, kind: .drive)
+	}
+
+	/// Deletes `<name>.cakerauth` where `create --icloud` would have put it, when it exists. Never throws: a Mac without iCloud
+	/// simply has nothing to remove. Returns the file that was removed.
+	@discardableResult
+	public static func removeBundle(name: String, override: String? = nil) -> URL? {
+		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override) else {
+			return nil
+		}
+
+		let url = location.bundleURL(name: name)
+
+		guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)), (try? FileManager.default.removeItem(at: url)) != nil else {
+			return nil
+		}
+
+		return url
+	}
+
+	/// Whether `<name>.cakerauth` is waiting in the default location.
+	public static func hasBundle(name: String, override: String? = nil) -> Bool {
+		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override) else {
+			return false
+		}
+
+		return FileManager.default.fileExists(atPath: location.bundleURL(name: name).path(percentEncoded: false))
+	}
+}
+
+/// The options `auth create` takes to deliver the certificate through iCloud.
+public struct ClientAuthDeliveryOptions: ParsableArguments {
+	public static let minimumPassphraseLength = 8
+
+	@Flag(name: .customLong("icloud"), help: ArgumentHelp(String(localized: "Put the certificate in iCloud as a bundle the Caker iOS app can import, protected by a pairing code")))
+	public var icloud: Bool = false
+
+	@Option(name: .customLong("icloud-dir"), help: ArgumentHelp(String(localized: "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker"), valueName: "directory"))
+	public var icloudDirectory: String?
+
+	@Option(name: .customLong("passphrase"), help: ArgumentHelp(String(localized: "Encrypt the iCloud bundle with this pass phrase instead of a generated pairing code"), valueName: "pass phrase"))
+	public var passphrase: String?
+
+	@Flag(name: .customLong("no-encryption"), help: ArgumentHelp(String(localized: "Do not encrypt the iCloud bundle: anyone who can read your iCloud files gets the private key")))
+	public var noEncryption: Bool = false
+
+	public init() {}
+
+	public mutating func validate() throws {
+		guard self.icloud else {
+			if self.icloudDirectory != nil || self.passphrase != nil || self.noEncryption {
+				throw ValidationError(String(localized: "--icloud-dir, --passphrase and --no-encryption need --icloud"))
+			}
+
+			return
+		}
+
+		if self.noEncryption && self.passphrase != nil {
+			throw ValidationError(String(localized: "--passphrase and --no-encryption can't be used together"))
+		}
+
+		if let passphrase = self.passphrase, passphrase.trimmingCharacters(in: .whitespacesAndNewlines).count < Self.minimumPassphraseLength {
+			throw ValidationError(String(format: String(localized: "The pass phrase needs at least %lld characters"), Self.minimumPassphraseLength))
+		}
+	}
+}
+
+/// What `auth create` produced: the PEM files, the iCloud bundle, or both.
+public struct ClientAuthCreated: Codable, Sendable {
+	public struct ICloud: Codable, Sendable {
+		public let bundle: String
+		public let location: ICloudAuthLocation.Kind
+		public let encrypted: Bool
+		/// Shown once. Absent when the bundle isn't encrypted or when you chose the pass phrase yourself.
+		public let pairingCode: String?
+	}
+
+	public let name: String
+	public let fingerprint: String
+	public let expires: String
+	public let files: IssuedClientCertificate.Files?
+	public let icloud: ICloud?
+}
+
+public enum ClientAuthDelivery {
+	/// The directory for the PEM files: the one given, else the current directory unless the certificate goes to iCloud.
+	public static func outputDirectory(_ output: String?, options: ClientAuthDeliveryOptions) -> URL? {
+		guard let output = output ?? (options.icloud ? nil : ".") else {
+			return nil
+		}
+
+		return URL(fileURLWithPath: NSString(string: output).expandingTildeInPath).standardizedFileURL
+	}
+
+	/// Refuses, before a certificate is issued, what could not be saved afterwards.
+	public static func checkCanDeliver(name: String, output: URL?, options: ClientAuthDeliveryOptions, force: Bool) throws {
+		try ClientCertificateStore.validate(name: name)
+
+		if let output {
+			try IssuedClientCertificate.checkCanWrite(name: name, to: output, force: force)
+		}
+
+		if options.icloud, force == false {
+			let url = try ICloudAuthLocation.resolve(override: options.icloudDirectory).bundleURL(name: name)
+
+			if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
+			}
+		}
+	}
+
+	/// Where a client reaches the service, for the bundle's hint: the host and port of the address `cakectl` used, or this Mac's
+	/// name and the default port for a local `caked` (or a unix socket).
+	public static func serviceHint(address: String?, caCertificatePEM: String) -> ClientAuthBundle.ServiceHint {
+		var host = ProcessInfo.processInfo.hostName
+		var port = Caked.defaultServicePort
+
+		if let address, let components = URLComponents(string: address), let remote = components.host, remote.isEmpty == false, ["localhost", "127.0.0.1", "::1"].contains(remote) == false {
+			host = remote
+			port = components.port ?? port
+		} else if let address, let components = URLComponents(string: address), let local = components.port {
+			port = local
+		}
+
+		return ClientAuthBundle.ServiceHint(host: host, port: port, caFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: caCertificatePEM))
+	}
+
+	/// Writes what was asked for. The caller deletes the certificate if this throws (its private key would be lost).
+	public static func deliver(_ issued: IssuedClientCertificate, output: URL?, options: ClientAuthDeliveryOptions, force: Bool, address: String? = nil) throws -> ClientAuthCreated {
+		var icloud: ClientAuthCreated.ICloud?
+		var bundleURL: URL?
+
+		if options.icloud {
+			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
+			let url = location.bundleURL(name: issued.record.name)
+			let code = options.noEncryption ? nil : (options.passphrase ?? ClientAuthBundle.generatePairingCode())
+
+			let bundle = try ClientAuthBundle.seal(
+				.init(caCertificatePEM: issued.caCertificatePEM, clientCertificatePEM: issued.certificatePEM, clientKeyPEM: issued.privateKeyPEM),
+				name: issued.record.name,
+				createdAt: issued.record.createdAt,
+				expiresAt: issued.record.expiresAt,
+				service: Self.serviceHint(address: address, caCertificatePEM: issued.caCertificatePEM),
+				code: code)
+
+			if force == false, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
+			}
+
+			try bundle.encoded().write(to: url, options: .atomic)
+
+			bundleURL = url
+			icloud = .init(bundle: url.path(percentEncoded: false), location: location.kind, encrypted: code != nil, pairingCode: options.passphrase == nil ? code : nil)
+		}
+
+		var files: IssuedClientCertificate.Files?
+
+		if let output {
+			do {
+				files = try issued.write(to: output, force: force)
+			} catch {
+				// Only the bundle was written and the certificate is about to be deleted: don't leave it in iCloud.
+				if let bundleURL {
+					try? FileManager.default.removeItem(at: bundleURL)
+				}
+
+				throw error
+			}
+		}
+
+		return ClientAuthCreated(
+			name: issued.record.name,
+			fingerprint: issued.record.fingerprint,
+			expires: issued.record.expiresAt.formatted(date: .numeric, time: .shortened),
+			files: files,
+			icloud: icloud)
+	}
+}
+
+extension CakeAgentLib.Format {
+	/// `auth create` output when the certificate may have gone to iCloud.
+	public func render(_ created: ClientAuthCreated) -> String {
+		switch self {
+		case .json:
+			return self.renderSingle(created)
+		case .text:
+			var lines: [String] = []
+
+			if let files = created.files {
+				lines.append(self.render(files))
+			} else {
+				lines.append(String(format: String(localized: "Client certificate '%@' created, expires %@"), created.name, created.expires))
+				lines.append(String(format: String(localized: "Fingerprint: %@"), created.fingerprint))
+			}
+
+			if let icloud = created.icloud {
+				let place: String
+
+				switch icloud.location {
+				case .container:
+					place = String(localized: "iCloud container")
+				case .drive:
+					place = String(localized: "iCloud Drive")
+				case .custom:
+					place = String(localized: "folder")
+				}
+
+				lines.append("")
+				lines.append(String(format: String(localized: "iCloud bundle (%@): %@"), place, icloud.bundle))
+
+				if let code = icloud.pairingCode {
+					lines.append(String(format: String(localized: "Pairing code: %@"), code))
+					lines.append(String(localized: "Type it in the Caker app when you import the certificate. It is not stored anywhere and can't be shown again."))
+				} else if icloud.encrypted {
+					lines.append(String(localized: "Encrypted with the pass phrase you gave."))
+				} else {
+					lines.append(String(localized: "Warning: the bundle is not encrypted, anyone who can read your iCloud files has the private key."))
+				}
+
+				lines.append(String(localized: "In the Caker app, edit the server, choose TLS + client certificate and import it from iCloud."))
+			}
+
+			return lines.joined(separator: "\n")
+		}
+	}
+}
