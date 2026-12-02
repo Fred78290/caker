@@ -18,9 +18,9 @@
 	<true/>
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<string>iCloud.com.aldunelabs.caker</string>
-	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
-	<string>iCloud.com.aldunelabs.caker</string>
 	<key>com.apple.developer.icloud-services</key>
-	<string>iCloud.com.aldunelabs.caker</string>
+	<array>
+		<string>CloudDocuments</string>
+	</array>
 </dict>
 </plist>
