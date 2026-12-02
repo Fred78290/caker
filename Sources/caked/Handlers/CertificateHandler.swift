@@ -115,6 +115,10 @@ struct CertificateHandler: CakedCommand {
 					}
 
 				case .authDelete:
+					guard request.deleteRequest.name.isEmpty == false else {
+						return self.replyError(error: String(localized: "A certificate name or fingerprint is required"))
+					}
+
 					let deleted = try ClientCertificateStore(runMode: runMode).delete(request.deleteRequest.name)
 
 					return .with {
