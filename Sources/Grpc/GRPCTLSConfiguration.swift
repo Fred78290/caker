@@ -77,9 +77,20 @@ extension Caked {
 }
 
 extension GRPCTLSConfiguration {
-	static public func makeServerConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .none, requireALPN: Bool = false) throws -> GRPCTLSConfiguration {
+	/// The whole certificate chain of a PEM file (leaf first, then any intermediates), refusing a file with no certificate.
+	static func certificateChain(fromPEMFile path: String) throws -> [NIOSSLCertificate] {
+		let chain = try NIOSSLCertificate.fromPEMFile(path)
+
+		guard chain.isEmpty == false else {
+			throw GrpcError(code: -1, reason: String(format: String(localized: "No certificate found in %@"), path))
+		}
+
+		return chain
+	}
+
+	static public func makeServerConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .none, requireALPN: Bool = false, customVerificationCallback: NIOSSLCustomVerificationCallback? = nil) throws -> GRPCTLSConfiguration {
 		
-		let tlsCert = try NIOSSLCertificate.fromPEMFile(tlsCert)
+		let tlsCert = try GRPCTLSConfiguration.certificateChain(fromPEMFile: tlsCert)
 		let tlsKey = try NIOSSLPrivateKey(file: tlsKey, format: .pem)
 		let trustRoots: NIOSSLTrustRoots
 		
@@ -91,16 +102,17 @@ extension GRPCTLSConfiguration {
 		
 		
 		return GRPCTLSConfiguration.makeServerConfigurationBackedByNIOSSL(
-			certificateChain: [.certificate(tlsCert.first!)],
+			certificateChain: tlsCert.map { .certificate($0) },
 			privateKey: .privateKey(tlsKey),
 			trustRoots: trustRoots,
 			certificateVerification: certificateVerification,
-			requireALPN: requireALPN)
+			requireALPN: requireALPN,
+			customVerificationCallback: customVerificationCallback)
 	}
 	
 	static public func makeClientConfiguration(caCert: String?, tlsKey: String, tlsCert: String, certificateVerification: CertificateVerification = .noHostnameVerification) throws -> GRPCTLSConfiguration {
 
-		let tlsCert = try NIOSSLCertificate.fromPEMFile(tlsCert)
+		let tlsCert = try GRPCTLSConfiguration.certificateChain(fromPEMFile: tlsCert)
 		let tlsKey = try NIOSSLPrivateKey(file: tlsKey, format: .pem)
 		let trustRoots: NIOSSLTrustRoots
 
@@ -111,7 +123,7 @@ extension GRPCTLSConfiguration {
 		}
 
 		return GRPCTLSConfiguration.makeClientConfigurationBackedByNIOSSL(
-			certificateChain: [.certificate(tlsCert.first!)],
+			certificateChain: tlsCert.map { .certificate($0) },
 			privateKey: .privateKey(tlsKey),
 			trustRoots: trustRoots,
 			certificateVerification: certificateVerification)

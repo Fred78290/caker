@@ -6149,12 +6149,39 @@ public nonisolated struct Caked_Caked: Sendable {
         set {response = .get(newValue)}
       }
 
+      public var authCreated: Caked_Caked.Reply.CertificateReply.ClientCertificateCreated {
+        get {
+          if case .authCreated(let v)? = response {return v}
+          return Caked_Caked.Reply.CertificateReply.ClientCertificateCreated()
+        }
+        set {response = .authCreated(newValue)}
+      }
+
+      public var authList: Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply {
+        get {
+          if case .authList(let v)? = response {return v}
+          return Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply()
+        }
+        set {response = .authList(newValue)}
+      }
+
+      public var authDeleted: Caked_Caked.Reply.CertificateReply.ClientCertificate {
+        get {
+          if case .authDeleted(let v)? = response {return v}
+          return Caked_Caked.Reply.CertificateReply.ClientCertificate()
+        }
+        set {response = .authDeleted(newValue)}
+      }
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public nonisolated enum OneOf_Response: Equatable, Sendable {
         case added(Caked_Caked.Reply.CertificateReply.Certificate)
         case list(Caked_Caked.Reply.CertificateReply.ListCertificatesReply)
         case get(Caked_Caked.Reply.CertificateReply.PEMDocument)
+        case authCreated(Caked_Caked.Reply.CertificateReply.ClientCertificateCreated)
+        case authList(Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply)
+        case authDeleted(Caked_Caked.Reply.CertificateReply.ClientCertificate)
 
       }
 
@@ -6198,6 +6225,70 @@ public nonisolated struct Caked_Caked: Sendable {
         // methods supported on all messages.
 
         public var pem: [String] = []
+
+        public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+        public init() {}
+      }
+
+      /// A gRPC client certificate issued by `auth create`, signed by caked's CA.
+      public nonisolated struct ClientCertificate: Sendable {
+        // SwiftProtobuf.Message conformance is added in an extension below. See the
+        // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+        // methods supported on all messages.
+
+        public var name: String = String()
+
+        public var fingerprint: String = String()
+
+        public var serial: String = String()
+
+        /// seconds since 1970
+        public var createdAt: Int64 = 0
+
+        /// seconds since 1970
+        public var expiresAt: Int64 = 0
+
+        public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+        public init() {}
+      }
+
+      /// The issued certificate with its private key and the CA to trust the server with.
+      /// The private key is never stored by caked: it is only sent once, in this reply.
+      public nonisolated struct ClientCertificateCreated: Sendable {
+        // SwiftProtobuf.Message conformance is added in an extension below. See the
+        // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+        // methods supported on all messages.
+
+        public var certificate: Caked_Caked.Reply.CertificateReply.ClientCertificate {
+          get {_certificate ?? Caked_Caked.Reply.CertificateReply.ClientCertificate()}
+          set {_certificate = newValue}
+        }
+        /// Returns true if `certificate` has been explicitly set.
+        public var hasCertificate: Bool {self._certificate != nil}
+        /// Clears the value of `certificate`. Subsequent reads from it will return its default value.
+        public mutating func clearCertificate() {self._certificate = nil}
+
+        public var clientCert: String = String()
+
+        public var clientKey: String = String()
+
+        public var caCert: String = String()
+
+        public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+        public init() {}
+
+        fileprivate var _certificate: Caked_Caked.Reply.CertificateReply.ClientCertificate? = nil
+      }
+
+      public nonisolated struct ListClientCertificatesReply: Sendable {
+        // SwiftProtobuf.Message conformance is added in an extension below. See the
+        // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+        // methods supported on all messages.
+
+        public var certificates: [Caked_Caked.Reply.CertificateReply.ClientCertificate] = []
 
         public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -6904,12 +6995,21 @@ public nonisolated struct Caked_Caked: Sendable {
       set {request = .getRequest(newValue)}
     }
 
+    public var authCreateRequest: Caked_Caked.CertificateRequest.CertificateAuthCreateRequest {
+      get {
+        if case .authCreateRequest(let v)? = request {return v}
+        return Caked_Caked.CertificateRequest.CertificateAuthCreateRequest()
+      }
+      set {request = .authCreateRequest(newValue)}
+    }
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public nonisolated enum OneOf_Request: Equatable, Sendable {
       case addRequest(Caked_Caked.CertificateRequest.CertificateAddRequest)
       case deleteRequest(Caked_Caked.CertificateRequest.CertificateDeleteRequest)
       case getRequest(Caked_Caked.CertificateRequest.CertificateGetRequest)
+      case authCreateRequest(Caked_Caked.CertificateRequest.CertificateAuthCreateRequest)
 
     }
 
@@ -6920,6 +7020,11 @@ public nonisolated struct Caked_Caked: Sendable {
       case delete // = 2
       case list // = 3
       case get // = 4
+
+      /// gRPC client certificates (`auth` command)
+      case authCreate // = 5
+      case authList // = 6
+      case authDelete // = 7
       case UNRECOGNIZED(Int)
 
       public init() {
@@ -6933,6 +7038,9 @@ public nonisolated struct Caked_Caked: Sendable {
         case 2: self = .delete
         case 3: self = .list
         case 4: self = .get
+        case 5: self = .authCreate
+        case 6: self = .authList
+        case 7: self = .authDelete
         default: self = .UNRECOGNIZED(rawValue)
         }
       }
@@ -6944,6 +7052,9 @@ public nonisolated struct Caked_Caked: Sendable {
         case .delete: return 2
         case .list: return 3
         case .get: return 4
+        case .authCreate: return 5
+        case .authList: return 6
+        case .authDelete: return 7
         case .UNRECOGNIZED(let i): return i
         }
       }
@@ -6955,6 +7066,9 @@ public nonisolated struct Caked_Caked: Sendable {
         .delete,
         .list,
         .get,
+        .authCreate,
+        .authList,
+        .authDelete,
       ]
 
     }
@@ -6991,6 +7105,21 @@ public nonisolated struct Caked_Caked: Sendable {
       // methods supported on all messages.
 
       public var name: String = String()
+
+      public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+      public init() {}
+    }
+
+    public nonisolated struct CertificateAuthCreateRequest: Sendable {
+      // SwiftProtobuf.Message conformance is added in an extension below. See the
+      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+      // methods supported on all messages.
+
+      public var name: String = String()
+
+      /// validity in days, 0 = default
+      public var days: Int32 = 0
 
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -16661,7 +16790,7 @@ nonisolated extension Caked_Caked.Reply.ScreenSizeReply: SwiftProtobuf.Message, 
 
 nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.Reply.protoMessageName + ".CertificateReply"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}success\0\u{1}added\0\u{1}list\0\u{1}get\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}success\0\u{1}added\0\u{1}list\0\u{1}get\0\u{1}authCreated\0\u{1}authList\0\u{1}authDeleted\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -16710,6 +16839,45 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
           self.response = .get(v)
         }
       }()
+      case 6: try {
+        var v: Caked_Caked.Reply.CertificateReply.ClientCertificateCreated?
+        var hadOneofValue = false
+        if let current = self.response {
+          hadOneofValue = true
+          if case .authCreated(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.response = .authCreated(v)
+        }
+      }()
+      case 7: try {
+        var v: Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply?
+        var hadOneofValue = false
+        if let current = self.response {
+          hadOneofValue = true
+          if case .authList(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.response = .authList(v)
+        }
+      }()
+      case 8: try {
+        var v: Caked_Caked.Reply.CertificateReply.ClientCertificate?
+        var hadOneofValue = false
+        if let current = self.response {
+          hadOneofValue = true
+          if case .authDeleted(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.response = .authDeleted(v)
+        }
+      }()
       default: break
       }
     }
@@ -16738,6 +16906,18 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
     case .get?: try {
       guard case .get(let v)? = self.response else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
+    case .authCreated?: try {
+      guard case .authCreated(let v)? = self.response else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    }()
+    case .authList?: try {
+      guard case .authList(let v)? = self.response else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
+    case .authDeleted?: try {
+      guard case .authDeleted(let v)? = self.response else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
     }()
     case nil: break
     }
@@ -16863,6 +17043,135 @@ nonisolated extension Caked_Caked.Reply.CertificateReply.PEMDocument: SwiftProto
 
   public static func ==(lhs: Caked_Caked.Reply.CertificateReply.PEMDocument, rhs: Caked_Caked.Reply.CertificateReply.PEMDocument) -> Bool {
     if lhs.pem != rhs.pem {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.Reply.CertificateReply.ClientCertificate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.Reply.CertificateReply.protoMessageName + ".ClientCertificate"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}fingerprint\0\u{1}serial\0\u{1}createdAt\0\u{1}expiresAt\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.fingerprint) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.serial) }()
+      case 4: try { try decoder.decodeSingularInt64Field(value: &self.createdAt) }()
+      case 5: try { try decoder.decodeSingularInt64Field(value: &self.expiresAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if !self.fingerprint.isEmpty {
+      try visitor.visitSingularStringField(value: self.fingerprint, fieldNumber: 2)
+    }
+    if !self.serial.isEmpty {
+      try visitor.visitSingularStringField(value: self.serial, fieldNumber: 3)
+    }
+    if self.createdAt != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAt, fieldNumber: 4)
+    }
+    if self.expiresAt != 0 {
+      try visitor.visitSingularInt64Field(value: self.expiresAt, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.Reply.CertificateReply.ClientCertificate, rhs: Caked_Caked.Reply.CertificateReply.ClientCertificate) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.fingerprint != rhs.fingerprint {return false}
+    if lhs.serial != rhs.serial {return false}
+    if lhs.createdAt != rhs.createdAt {return false}
+    if lhs.expiresAt != rhs.expiresAt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.Reply.CertificateReply.ClientCertificateCreated: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.Reply.CertificateReply.protoMessageName + ".ClientCertificateCreated"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}certificate\0\u{1}clientCert\0\u{1}clientKey\0\u{1}caCert\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._certificate) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.clientCert) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.clientKey) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.caCert) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._certificate {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if !self.clientCert.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientCert, fieldNumber: 2)
+    }
+    if !self.clientKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientKey, fieldNumber: 3)
+    }
+    if !self.caCert.isEmpty {
+      try visitor.visitSingularStringField(value: self.caCert, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.Reply.CertificateReply.ClientCertificateCreated, rhs: Caked_Caked.Reply.CertificateReply.ClientCertificateCreated) -> Bool {
+    if lhs._certificate != rhs._certificate {return false}
+    if lhs.clientCert != rhs.clientCert {return false}
+    if lhs.clientKey != rhs.clientKey {return false}
+    if lhs.caCert != rhs.caCert {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.Reply.CertificateReply.protoMessageName + ".ListClientCertificatesReply"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}certificates\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.certificates) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.certificates.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.certificates, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply, rhs: Caked_Caked.Reply.CertificateReply.ListClientCertificatesReply) -> Bool {
+    if lhs.certificates != rhs.certificates {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -17582,7 +17891,7 @@ nonisolated extension Caked_Caked.MountRequest.MountVirtioFS: SwiftProtobuf.Mess
 
 nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.protoMessageName + ".CertificateRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}command\0\u{1}addRequest\0\u{1}deleteRequest\0\u{1}getRequest\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}command\0\u{1}addRequest\0\u{1}deleteRequest\0\u{1}getRequest\0\u{1}authCreateRequest\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -17630,6 +17939,19 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
           self.request = .getRequest(v)
         }
       }()
+      case 5: try {
+        var v: Caked_Caked.CertificateRequest.CertificateAuthCreateRequest?
+        var hadOneofValue = false
+        if let current = self.request {
+          hadOneofValue = true
+          if case .authCreateRequest(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.request = .authCreateRequest(v)
+        }
+      }()
       default: break
       }
     }
@@ -17656,6 +17978,10 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
       guard case .getRequest(let v)? = self.request else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
     }()
+    case .authCreateRequest?: try {
+      guard case .authCreateRequest(let v)? = self.request else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -17670,7 +17996,7 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
 }
 
 nonisolated extension Caked_Caked.CertificateRequest.CertificateCommand: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0none\0\u{1}add\0\u{1}delete\0\u{1}list\0\u{1}get\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0none\0\u{1}add\0\u{1}delete\0\u{1}list\0\u{1}get\0\u{1}authCreate\0\u{1}authList\0\u{1}authDelete\0")
 }
 
 nonisolated extension Caked_Caked.CertificateRequest.CertificateAddRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -17763,6 +18089,41 @@ nonisolated extension Caked_Caked.CertificateRequest.CertificateGetRequest: Swif
 
   public static func ==(lhs: Caked_Caked.CertificateRequest.CertificateGetRequest, rhs: Caked_Caked.CertificateRequest.CertificateGetRequest) -> Bool {
     if lhs.name != rhs.name {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.CertificateRequest.CertificateAuthCreateRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.CertificateRequest.protoMessageName + ".CertificateAuthCreateRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}days\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.days) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    if self.days != 0 {
+      try visitor.visitSingularInt32Field(value: self.days, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.CertificateRequest.CertificateAuthCreateRequest, rhs: Caked_Caked.CertificateRequest.CertificateAuthCreateRequest) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.days != rhs.days {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

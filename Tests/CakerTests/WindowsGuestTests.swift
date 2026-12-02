@@ -805,6 +805,30 @@ final class WindowsGuestTests: XCTestCase {
 		XCTAssertTrue(script.contains("$agentVersion = 'abc12345'"))
 		XCTAssertTrue(script.contains("vsock://any:5000"))
 		XCTAssertTrue(script.contains("-match ('is: ' + [regex]::Escape($agentVersion) + ',')"), "an agent that already has exactly this version is left alone")
+		XCTAssertTrue(script.contains("if ($sameVersion -and $sameCerts)"), "...but only when it also holds the certificates the host presents")
+		XCTAssertTrue(script.contains("function Test-Certs") && script.contains("$sameCerts = Test-Certs"), "the guest's certificates are compared with the host's")
+		if let stop = script.range(of: "Stop-Service cakeagent"), let start = script.range(of: "Start-Service cakeagent", range: stop.upperBound..<script.endIndex) {
+			XCTAssertTrue(script[stop.upperBound..<start.lowerBound].contains("Write-Certs"), "an existing service gets the host's certificates while it is stopped")
+		} else {
+			XCTFail("the service is stopped then started")
+		}
+		XCTAssertTrue(script.contains("-cne ("), "a certificate that differs only by letter case is a different certificate")
+		XCTAssertTrue(script.contains("if ($service.Status -ne 'Running')"), "an agent left stopped by an interrupted update is started again")
+		XCTAssertTrue(script.contains("throw \"icacls failed on $certs"), "no certificate is written when the directory could not be restricted")
+		if let hold = script.range(of: "Disable-ScheduledTask -TaskName $delayedStartTask"), let stop = script.range(of: "Stop-Service cakeagent"), let release = script.range(of: "Enable-ScheduledTask -TaskName $delayedStartTask") {
+			XCTAssertTrue(hold.lowerBound < stop.lowerBound && stop.lowerBound < release.lowerBound, "the boot task can't restart the agent with the old certificates while they are replaced, and is released afterwards")
+		} else {
+			XCTFail("the delayed-start task is held while the agent is replaced")
+		}
+		XCTAssertFalse(script.contains("Write-Pem"), "certificates are always written when they differ, not only when absent")
+		if let function = script.range(of: "function Write-Certs"), let end = script.range(of: "try {", range: function.upperBound..<script.endIndex), let write = script.range(of: "WriteAllText", range: function.upperBound..<end.lowerBound) {
+			let body = script[function.upperBound..<write.lowerBound]
+
+			XCTAssertTrue(body.contains("icacls $certs /inheritance:r"), "the directory is restricted before the key is written, also when an update recreates it")
+		} else {
+			XCTFail("Write-Certs restricts the directory then writes the certificates")
+		}
+		XCTAssertEqual(script.components(separatedBy: "icacls $certs").count - 1, 1, "one place restricts the certificates directory")
 		XCTAssertTrue(script.contains("Stop-Service cakeagent") && script.contains("Start-Service cakeagent"), "an existing service is stopped, replaced and started")
 		XCTAssertTrue(script.contains("service install"), "a missing one is installed")
 		XCTAssertTrue(script.contains("asyncpreemptoff=1"), "x64 guests run the agent without asynchronous preemption, as at install")

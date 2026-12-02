@@ -406,29 +406,100 @@ enum WindowsInstallResources {
 		$exe = "$dir\cakeagent.exe"
 		$certs = 'C:\ProgramData\CakeAgent\certs'
 
-		function Write-Pem($path, $text) {
-			if (-not (Test-Path $path)) {
-				Write-Output "Creating $path"
-				[IO.File]::WriteAllText($path, $text.Trim() + "`n", [Text.Encoding]::ASCII)
+		# What the host presents. The guest must hold exactly these: an agent installed with another CA (another cake home,
+		# regenerated certificates) answers "unknown ca" to every call although its version still matches.
+		$pems = @{
+			'ca.pem' = @'
+		\#(caCert)
+		'@
+			'server.pem' = @'
+		\#(serverCert)
+		'@
+			'server.key' = @'
+		\#(serverKey)
+		'@
+		}
+
+		function Test-Certs {
+			foreach ($name in $pems.Keys) {
+				$path = "$certs\$name"
+
+				if (-not (Test-Path $path)) {
+					return $false
+				}
+
+				# Line endings don't count (the installer's first boot may have written the files with CRLF), letter case does
+				if (([IO.File]::ReadAllText($path) -replace "`r`n", "`n").Trim() -cne ($pems[$name] -replace "`r`n", "`n").Trim()) {
+					return $false
+				}
+			}
+
+			return $true
+		}
+
+		function Write-Certs {
+			New-Item -ItemType Directory -Force $certs | Out-Null
+
+			# Restricted before the key is written, on every path: a directory recreated by an update would otherwise
+			# leave server.key with the permissions it inherits from C:\ProgramData
+			icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
+
+			if ($LASTEXITCODE -ne 0) {
+				throw "icacls failed on $certs ($LASTEXITCODE): the certificates are not written"
+			}
+
+			foreach ($name in $pems.Keys) {
+				Write-Output "Writing $certs\$name"
+				[IO.File]::WriteAllText("$certs\$name", $pems[$name].Trim() + "`n", [Text.Encoding]::ASCII)
 			}
 		}
+
+		# On Windows Server a boot task (see SetupComplete.cmd) starts the service again every 10 s until it runs. The agent
+		# reads its certificates and executable only when it starts, so while they are replaced that task must not bring the
+		# old ones back up: it is held for the update and released in the finally block.
+		$delayedStartTask = 'CakeAgent delayed start'
+		$delayedStartHeld = $false
 
 		try {
 			$service = Get-Service cakeagent -ErrorAction SilentlyContinue
 
 			if ($service -and (Test-Path $exe)) {
-				if ((& $exe version 2>&1 | Out-String) -match ('is: ' + [regex]::Escape($agentVersion) + ',')) {
+				$sameVersion = (& $exe version 2>&1 | Out-String) -match ('is: ' + [regex]::Escape($agentVersion) + ',')
+				$sameCerts = Test-Certs
+
+				if ($sameVersion -and $sameCerts) {
 					Write-Output 'CakeAgent already installed, skipping'
+
+					# A previous run may have stopped the service and failed before starting it again
+					if ($service.Status -ne 'Running') {
+						Start-Service cakeagent
+					}
+
 					exit 0
 				}
 
+				if (-not $sameCerts) {
+					Write-Output 'CakeAgent certificates differ from the host ones, replacing them'
+				}
+
 				Write-Output 'CakeAgent already installed, updating'
+
+				if (Get-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue) {
+					Stop-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue
+					Disable-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue | Out-Null
+					$delayedStartHeld = $true
+				}
 
 				# The service owns a helper in the logged-on user's session, which keeps the executable open too
 				Stop-Service cakeagent -Force -ErrorAction SilentlyContinue
 				Start-Sleep 2
 				Get-Process cakeagent -ErrorAction SilentlyContinue | Stop-Process -Force
 				Start-Sleep 1
+
+				if (-not $sameCerts) {
+					Write-Certs
+				}
+
 				Copy-Item $new $exe -Force
 				Start-Service cakeagent
 			} else {
@@ -436,17 +507,8 @@ enum WindowsInstallResources {
 
 				New-Item -ItemType Directory -Force $dir, $certs | Out-Null
 
-				Write-Pem "$certs\ca.pem" @'
-		\#(caCert)
-		'@
-				Write-Pem "$certs\server.pem" @'
-		\#(serverCert)
-		'@
-				Write-Pem "$certs\server.key" @'
-		\#(serverKey)
-		'@
+				Write-Certs
 
-				icacls $certs /inheritance:r /grant:r 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 				Copy-Item $new $exe -Force
 
 				& $exe service install --listen=vsock://any:\#(port) --ca-cert="$certs\ca.pem" --tls-cert="$certs\server.pem" --tls-key="$certs\server.key"
@@ -474,6 +536,10 @@ enum WindowsInstallResources {
 
 			Write-Output 'CakeAgent running'
 		} finally {
+			if ($delayedStartHeld) {
+				Enable-ScheduledTask -TaskName $delayedStartTask -ErrorAction SilentlyContinue | Out-Null
+			}
+
 			Remove-Item $new -Force -ErrorAction SilentlyContinue
 			Remove-Item $PSCommandPath -Force -ErrorAction SilentlyContinue
 		}
