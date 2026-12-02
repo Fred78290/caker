@@ -61,19 +61,35 @@ public final class ClientCertificateStore: @unchecked Sendable {
 		var certificates: [ClientCertificateRecord] = []
 	}
 
+	/// What identifies a version of a file for the caches below. The modification date alone isn't
+	/// enough: a coarse file system clock (or two writes in the same tick) can give a replaced file the
+	/// date the cache already saw. An atomic replacement also changes the file number, and a delete
+	/// changes the size.
+	private struct FileSignature: Equatable {
+		let modified: Date
+		let fileNumber: UInt64
+		let size: UInt64
+
+		init?(_ url: URL) {
+			guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
+				return nil
+			}
+
+			self.modified = attributes[.modificationDate] as? Date ?? .distantPast
+			self.fileNumber = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+			self.size = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
+		}
+	}
+
 	public let certificates: CertificatesLocation
 	private let lock = NSLock()
-	private var cachedSignature: Date? = nil
+	private var cachedSignature: FileSignature? = nil
 	private var cachedRecords: [String: ClientCertificateRecord] = [:]
-	private var cachedClientSignature: Date? = nil
+	private var cachedClientSignature: FileSignature? = nil
 	private var cachedClientFingerprint: String? = nil
 
 	public var registryURL: URL {
 		self.certificates.clientsRegistryURL
-	}
-
-	private var lockURL: URL {
-		self.certificates.certHome.appending(path: "clients.lock", directoryHint: .notDirectory)
 	}
 
 	public init(certificates: CertificatesLocation) {
@@ -117,19 +133,21 @@ public final class ClientCertificateStore: @unchecked Sendable {
 		try Self.validate(name: name)
 		try Self.validate(days: days)
 
-		guard FileManager.default.fileExists(atPath: self.certificates.caCertURL.path(percentEncoded: false)),
-			FileManager.default.fileExists(atPath: self.certificates.caKeyURL.path(percentEncoded: false))
-		else {
-			throw ServiceError(String(localized: "caked has no CA certificate yet, run `caked certificates generate` first"))
-		}
-
-		let caCertPEM = try String(contentsOf: self.certificates.caCertURL, encoding: .utf8)
-		let caKeyPEM = try String(contentsOf: self.certificates.caKeyURL, encoding: .utf8)
-
 		return try self.withLock {
+			// Read the CA under the lock `createCertificats` replaces it with: what is signed here is
+			// registered against the CA that is still the current one.
+			guard FileManager.default.fileExists(atPath: self.certificates.caCertURL.path(percentEncoded: false)),
+				FileManager.default.fileExists(atPath: self.certificates.caKeyURL.path(percentEncoded: false))
+			else {
+				throw ServiceError(String(localized: "caked has no CA certificate yet, run `caked certificates generate` first"))
+			}
+
+			let caCertPEM = try String(contentsOf: self.certificates.caCertURL, encoding: .utf8)
+			let caKeyPEM = try String(contentsOf: self.certificates.caKeyURL, encoding: .utf8)
 			var registry = try self.readRegistry()
 
-			if registry.certificates.contains(where: { $0.name == name }) {
+			// Case-insensitive: the files are named after the certificate, and a volume may be too.
+			if registry.certificates.contains(where: { $0.name.lowercased() == name.lowercased() }) {
 				throw ServiceError(String(format: String(localized: "A client certificate named '%@' already exists"), name))
 			}
 
@@ -174,7 +192,16 @@ public final class ClientCertificateStore: @unchecked Sendable {
 		else {
 			throw ServiceError(String(format: String(localized: "Invalid certificate name '%@': use 1 to %ld letters, digits, '.', '_' or '-', not starting with '.' or '-'"), name, Self.maximumNameLength))
 		}
+
+		// `<name>.pem` would be `ca.pem`, the CA certificate written next to it (also as `CA.pem` on a
+		// case-insensitive volume).
+		guard Self.reservedNames.contains(name.lowercased()) == false else {
+			throw ServiceError(String(format: String(localized: "Invalid certificate name '%@': it is reserved, ca.pem is the CA certificate"), name))
+		}
 	}
+
+	/// Names whose files would collide with the ones written beside a certificate.
+	public static let reservedNames: Set<String> = ["ca"]
 
 	public static func validate(days: Int) throws {
 		guard days >= 1, days <= Self.maximumValidityDays else {
@@ -257,21 +284,12 @@ public final class ClientCertificateStore: @unchecked Sendable {
 	// MARK: - Storage
 
 	private func withLock<T>(_ body: () throws -> T) throws -> T {
-		try FileManager.default.createDirectory(at: self.certificates.certHome, withIntermediateDirectories: true)
+		try self.certificates.withClientsLock {
+			self.lock.lock()
+			defer { self.lock.unlock() }
 
-		if FileManager.default.fileExists(atPath: self.lockURL.path(percentEncoded: false)) == false {
-			FileManager.default.createFile(atPath: self.lockURL.path(percentEncoded: false), contents: nil, attributes: [.posixPermissions: 0o600])
+			return try body()
 		}
-
-		let fileLock = try FileLock(lockURL: self.lockURL)
-
-		try fileLock.lock()
-		defer { try? fileLock.unlock() }
-
-		self.lock.lock()
-		defer { self.lock.unlock() }
-
-		return try body()
 	}
 
 	private func readRegistry() throws -> Registry {
@@ -297,17 +315,12 @@ public final class ClientCertificateStore: @unchecked Sendable {
 		try encoder.encode(registry).write(to: self.registryURL, options: .atomic)
 		try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: self.registryURL.path(percentEncoded: false))
 
-		// Force a re-read: the modification date may not change within the same second.
 		self.cachedSignature = nil
-	}
-
-	private static func modificationDate(_ url: URL) -> Date? {
-		try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.modificationDate] as? Date
 	}
 
 	/// Must be called with `lock` held.
 	private func cachedRegistry() -> [String: ClientCertificateRecord] {
-		let signature = Self.modificationDate(self.registryURL)
+		let signature = FileSignature(self.registryURL)
 
 		if signature != self.cachedSignature || signature == nil {
 			let records = (try? self.readRegistry().certificates) ?? []
@@ -321,7 +334,7 @@ public final class ClientCertificateStore: @unchecked Sendable {
 
 	/// Must be called with `lock` held.
 	private func defaultClientFingerprint() -> String? {
-		let signature = Self.modificationDate(self.certificates.clientCertURL)
+		let signature = FileSignature(self.certificates.clientCertURL)
 
 		if signature != self.cachedClientSignature || signature == nil {
 			self.cachedClientFingerprint = (try? String(contentsOf: self.certificates.clientCertURL, encoding: .utf8)).flatMap { try? Self.fingerprint(pem: $0) }
@@ -480,6 +493,8 @@ extension IssuedClientCertificate {
 	/// Fails when the certificate or key file of `name` already exists and `force` is false, so a
 	/// command can refuse before asking for a certificate it could not save.
 	public static func checkCanWrite(name: String, to directory: URL, force: Bool) throws {
+		try ClientCertificateStore.validate(name: name)
+
 		guard force == false else {
 			return
 		}
@@ -492,6 +507,9 @@ extension IssuedClientCertificate {
 	}
 
 	public func write(to directory: URL, force: Bool) throws -> Files {
+		// The name comes from the service when `cakectl` writes it: it must not name another path.
+		try ClientCertificateStore.validate(name: self.record.name)
+
 		let (certURL, keyURL, caURL) = Self.outputURLs(name: self.record.name, directory: directory)
 		let fileManager = FileManager.default
 
@@ -532,6 +550,17 @@ extension IssuedClientCertificate {
 }
 
 extension CakeAgentLib.Format {
+	/// `value` as one shell word: unchanged when it only holds safe characters, else single-quoted.
+	static func shellQuoted(_ value: String) -> String {
+		let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-")
+
+		if value.isEmpty == false, value.unicodeScalars.allSatisfy({ safe.contains($0) }) {
+			return value
+		}
+
+		return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+	}
+
 	public func render(_ data: [ClientCertificateRecord]) -> String {
 		let now = Date()
 
@@ -556,7 +585,7 @@ extension CakeAgentLib.Format {
 		case .text:
 			let usage = String(
 				format: String(localized: "Connect with: cakectl --connect <address> --ca-cert %@ --tls-cert %@ --tls-key %@ <command>"),
-				data.caCert, data.tlsCert, data.tlsKey)
+				Self.shellQuoted(data.caCert), Self.shellQuoted(data.tlsCert), Self.shellQuoted(data.tlsKey))
 
 			let lines = [
 				String(format: String(localized: "Client certificate '%@' created, expires %@"), data.name, data.expires),

@@ -1,3 +1,4 @@
+import CakeAgentLib
 import Foundation
 import NIOSSL
 import X509
@@ -123,6 +124,123 @@ final class ClientCertificateStoreTests: XCTestCase {
 		_ = try certificates.createCertificats(subject: "Regen", true)
 
 		XCTAssertEqual(try store.list(), [])
+	}
+
+	func testReservedAndCollidingNames() throws {
+		for name in ["ca", "CA", "Ca"] {
+			XCTAssertThrowsError(try ClientCertificateStore.validate(name: name), name)
+			XCTAssertThrowsError(try self.store.create(name: name, days: 1), name)
+		}
+
+		XCTAssertNoThrow(try ClientCertificateStore.validate(name: "ca2"))
+		XCTAssertNoThrow(try ClientCertificateStore.validate(name: "laptop"))
+		XCTAssertThrowsError(try IssuedClientCertificate.checkCanWrite(name: "ca", to: self.temporaryDirectory(), force: true))
+
+		// Names that differ by case would share files on a case-insensitive volume.
+		_ = try self.store.create(name: "Laptop", days: 1)
+
+		XCTAssertThrowsError(try self.store.create(name: "laptop", days: 1))
+		XCTAssertEqual(try self.store.list().map(\.name), ["Laptop"])
+	}
+
+	func testWriteRefusesANameTheServiceMadeUp() throws {
+		let issued = try self.store.create(name: "real", days: 1)
+
+		for name in ["ca", "../escape", "a/b", ""] {
+			let forged = IssuedClientCertificate(
+				record: ClientCertificateRecord(name: name, fingerprint: "00", serial: "01", createdAt: Date(), expiresAt: Date()),
+				certificatePEM: issued.certificatePEM, privateKeyPEM: issued.privateKeyPEM, caCertificatePEM: issued.caCertificatePEM)
+			let directory = self.temporaryDirectory()
+
+			XCTAssertThrowsError(try forged.write(to: directory, force: true), name)
+			XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)), "nothing is written for '\(name)'")
+		}
+	}
+
+	func testShellQuotedUsageLine() {
+		XCTAssertEqual(Format.shellQuoted("/tmp/out/laptop.pem"), "/tmp/out/laptop.pem")
+		XCTAssertEqual(Format.shellQuoted("/tmp/my certs/laptop.pem"), "'/tmp/my certs/laptop.pem'")
+		XCTAssertEqual(Format.shellQuoted("/tmp/it's/a.pem"), "'/tmp/it'\\''s/a.pem'")
+		XCTAssertEqual(Format.shellQuoted("$(id)"), "'$(id)'")
+		XCTAssertEqual(Format.shellQuoted(""), "''")
+
+		let files = IssuedClientCertificate.Files(name: "x", fingerprint: "ff", expires: "soon", caCert: "/a b/ca.pem", tlsCert: "/a b/x.pem", tlsKey: "/a b/x.key")
+		let text = Format.text.render(files)
+
+		XCTAssertTrue(text.contains("--ca-cert '/a b/ca.pem' --tls-cert '/a b/x.pem' --tls-key '/a b/x.key'"), text)
+		XCTAssertTrue(Format.json.render(files).contains("\"/a b/ca.pem\""), "JSON keeps the plain paths")
+	}
+
+	// MARK: - Cache invalidation
+
+	func testAnotherProcessDeletionIsSeenEvenWhenTheModificationDateIsUnchanged() throws {
+		let reader = ClientCertificateStore(certificates: self.certificates)
+		let issued = try self.store.create(name: "cached", days: 10)
+		let registryPath = self.certificates.clientsRegistryURL.path(percentEncoded: false)
+
+		// A whole-second date, as a coarse file system clock gives.
+		let seen = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+
+		try FileManager.default.setAttributes([.modificationDate: seen], ofItemAtPath: registryPath)
+
+		XCTAssertTrue(reader.isAuthorized(fingerprint: issued.record.fingerprint), "now cached by `reader`")
+
+		// Another store (another process) deletes it, and the file system gives the new file the date
+		// `reader` already saw: a date-only check would keep the deleted record.
+		try ClientCertificateStore(certificates: self.certificates).delete("cached")
+		try FileManager.default.setAttributes([.modificationDate: seen], ofItemAtPath: registryPath)
+
+		XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: registryPath)[.modificationDate] as? Date, seen)
+		XCTAssertFalse(reader.isAuthorized(fingerprint: issued.record.fingerprint))
+	}
+
+	// MARK: - CA identity and locking
+
+	func testOwnCAIsRecognizedByContentNotByPath() throws {
+		let directory = self.temporaryDirectory()
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		let copy = directory.appending(path: "copy-of-ca.pem")
+
+		try FileManager.default.copyItem(at: self.certificates.caCertURL, to: copy)
+
+		XCTAssertTrue(ServiceHandler.isOwnCA(caCert: self.certificates.caCertURL.path(percentEncoded: false), certificates: self.certificates))
+		XCTAssertTrue(ServiceHandler.isOwnCA(caCert: copy.path(percentEncoded: false), certificates: self.certificates), "a byte-identical copy is still caked's CA")
+		XCTAssertFalse(ServiceHandler.isOwnCA(caCert: CertificatesLocation(certHome: Self.foreignHome).caCertURL.path(percentEncoded: false), certificates: self.certificates))
+		XCTAssertFalse(ServiceHandler.isOwnCA(caCert: directory.appending(path: "missing.pem").path(percentEncoded: false), certificates: self.certificates))
+	}
+
+	func testCARegenerationWaitsForTheClientsLock() throws {
+		let home = self.temporaryDirectory()
+		let certificates = try CertificatesLocation(certHome: home).createCertificats(subject: "Locked")
+		let before = try Data(contentsOf: certificates.caCertURL)
+		let finished = expectation(description: "regenerated")
+		let held = DispatchSemaphore(value: 0)
+		let release = DispatchSemaphore(value: 0)
+
+		// Someone is issuing (holding the lock) with the current CA.
+		DispatchQueue.global().async {
+			try? certificates.withClientsLock {
+				held.signal()
+				release.wait()
+			}
+		}
+
+		held.wait()
+
+		DispatchQueue.global().async {
+			_ = try? certificates.createCertificats(subject: "Locked", true)
+			finished.fulfill()
+		}
+
+		Thread.sleep(forTimeInterval: 1)
+		XCTAssertEqual(try Data(contentsOf: certificates.caCertURL), before, "the CA is not replaced while the lock is held")
+
+		release.signal()
+		wait(for: [finished], timeout: 60)
+
+		XCTAssertNotEqual(try Data(contentsOf: certificates.caCertURL), before)
 	}
 
 	// MARK: - Verifier

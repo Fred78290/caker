@@ -9313,6 +9313,17 @@
         }
       }
     },
+    "Invalid certificate name '%@': it is reserved, ca.pem is the CA certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de certificat '%@' invalide : il est réservé, ca.pem est le certificat de l'autorité"
+          }
+        }
+      }
+    },
     "Invalid console URL" : {
       "extractionState" : "manual",
       "localizations" : {

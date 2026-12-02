@@ -36,6 +36,30 @@ public struct CertificatesLocation: Codable {
 		URL(fileURLWithPath: "clients.json", relativeTo: self.certHome).absoluteURL
 	}
 
+	/// Lock shared by everything that changes the CA or the registry of issued client certificates.
+	public var clientsLockURL: URL {
+		URL(fileURLWithPath: "clients.lock", relativeTo: self.certHome).absoluteURL
+	}
+
+	/// Runs `body` holding the exclusive file lock that serializes issuing, deleting and listing client
+	/// certificates with regenerating the CA (a new CA invalidates every issued certificate).
+	public func withClientsLock<T>(_ body: () throws -> T) throws -> T {
+		try FileManager.default.createDirectory(at: self.certHome, withIntermediateDirectories: true)
+
+		let path = self.clientsLockURL.path(percentEncoded: false)
+
+		if FileManager.default.fileExists(atPath: path) == false {
+			FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
+		}
+
+		let fileLock = try FileLock(lockURL: self.clientsLockURL)
+
+		try fileLock.lock()
+		defer { try? fileLock.unlock() }
+
+		return try body()
+	}
+
 	public func isValid() -> Bool {
 		self.files.allSatisfy {
 			FileManager.default.fileExists(atPath: $0.path(percentEncoded: false))
@@ -44,15 +68,20 @@ public struct CertificatesLocation: Codable {
 
 	public func createCertificats(subject: String, numberOfYears: Int = 10, _ force: Bool = false) throws -> CertificatesLocation {
 		if force || self.isValid() == false {
-			try FileManager.default.createDirectory(at: self.certHome, withIntermediateDirectories: true)
-			try RSAKeyGenerator.generateClientServerCertificate(
-				subject: subject, numberOfYears: numberOfYears,
-				caKeyURL: self.caKeyURL, caCertURL: self.caCertURL,
-				serverKeyURL: self.serverKeyURL, serverCertURL: self.serverCertURL,
-				clientKeyURL: self.clientKeyURL, clientCertURL: self.clientCertURL)
+			// Under the lock `ClientCertificateStore` issues with: a certificate can't be signed by a CA
+			// that is replaced right after, and the registry reset goes with the new CA.
+			try self.withClientsLock {
+				if force || self.isValid() == false {
+					try RSAKeyGenerator.generateClientServerCertificate(
+						subject: subject, numberOfYears: numberOfYears,
+						caKeyURL: self.caKeyURL, caCertURL: self.caCertURL,
+						serverKeyURL: self.serverKeyURL, serverCertURL: self.serverCertURL,
+						clientKeyURL: self.clientKeyURL, clientCertURL: self.clientCertURL)
 
-			// Certificates issued with the previous CA can no longer be verified.
-			try? FileManager.default.removeItem(at: self.clientsRegistryURL)
+					// Certificates issued with the previous CA can no longer be verified.
+					try? FileManager.default.removeItem(at: self.clientsRegistryURL)
+				}
+			}
 		}
 
 		return self

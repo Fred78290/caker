@@ -113,13 +113,33 @@ public struct ServiceHandler {
 		return url.path(percentEncoded: false)
 	}
 
+	/// True when `caCert` holds exactly caked's own CA certificate(s): the file itself or a byte-identical
+	/// copy elsewhere. The CA is identified by what it is, not by where the file is, so a copy can't
+	/// silently turn registry-based revocation off.
+	static func isOwnCA(caCert: String, certificates: CertificatesLocation) -> Bool {
+		func derBytes(_ path: String) -> Set<[UInt8]>? {
+			guard let parsed = try? NIOSSLCertificate.fromPEMFile(path) else {
+				return nil
+			}
+
+			let der = parsed.compactMap { try? $0.toDERBytes() }
+
+			return der.isEmpty || der.count != parsed.count ? nil : Set(der)
+		}
+
+		guard let own = derBytes(certificates.caCertURL.path(percentEncoded: false)), let given = derBytes(caCert) else {
+			return false
+		}
+
+		return own == given
+	}
+
 	/// With caked's own CA, only its own client certificate and the ones issued by `auth create` (and
 	/// not deleted or expired) are accepted. With another CA, any certificate it signed is accepted, as before.
 	static func clientCertificateVerification(caCert: String, runMode: Utils.RunMode) throws -> NIOSSLCustomVerificationCallback? {
 		let certificates = try CertificatesLocation.getCertificats(runMode: runMode)
-		let ownCA = certificates.caCertURL.resolvingSymlinksInPath().path(percentEncoded: false)
 
-		guard URL(fileURLWithPath: caCert).resolvingSymlinksInPath().path(percentEncoded: false) == ownCA else {
+		guard Self.isOwnCA(caCert: caCert, certificates: certificates) else {
 			return nil
 		}
 
