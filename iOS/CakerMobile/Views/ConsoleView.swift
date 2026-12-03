@@ -645,65 +645,64 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		updateAccessoryButtons()
 	}
 
-	// Keys a software keyboard doesn't have.
-	private lazy var accessoryBar: UIToolbar = {
-		let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
-
-		func key(_ title: String, _ key: VNCKeyCode) -> UIBarButtonItem {
-			UIBarButtonItem(title: title, primaryAction: UIAction { [weak self] _ in
+	// Keys a software keyboard doesn't have, in the style of the shell's terminal bar: Esc, Ctrl, Alt, Tab, arrows (they repeat),
+	// symbols and function keys, scrolling sideways when they don't all fit, and the button that hides the keyboard.
+	private lazy var accessoryBar: UIView = {
+		func send(_ code: VNCKeyCode) -> @MainActor () -> Void {
+			{ [weak self] in
 				guard let self else { return }
-				MainActor.assumeIsolated {
-					self.vnc.press(key, modifiers: self.stickyModifiers)
-					self.clearStickyModifiers()
-				}
-			})
+
+				self.vnc.press(code, modifiers: self.stickyModifiers)
+				self.clearStickyModifiers()
+			}
 		}
 
-		func image(_ systemName: String, _ key: VNCKeyCode) -> UIBarButtonItem {
-			UIBarButtonItem(image: UIImage(systemName: systemName), primaryAction: UIAction { [weak self] _ in
+		func typed(_ text: String) -> @MainActor () -> Void {
+			{ [weak self] in
 				guard let self else { return }
-				MainActor.assumeIsolated {
-					self.vnc.press(key, modifiers: self.stickyModifiers)
-					self.clearStickyModifiers()
-				}
-			})
+
+				self.vnc.type(text, modifiers: self.stickyModifiers)
+				self.clearStickyModifiers()
+			}
 		}
 
-		controlButton.primaryAction = UIAction(title: "Ctrl") { [weak self] _ in
-			self?.stickyControl.toggle()
-			self?.updateAccessoryButtons()
-		}
+		let functionKeys: [VNCKeyCode] = [.f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .f9, .f10, .f11, .f12]
 
-		optionButton.primaryAction = UIAction(title: "Alt") { [weak self] _ in
-			self?.stickyOption.toggle()
-			self?.updateAccessoryButtons()
-		}
-
-		let hide = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in
-			_ = self?.resignFirstResponder()
-		})
-
-		bar.items = [
-			key("Esc", .escape),
-			key("Tab", .tab),
+		var keys: [KeyButton] = [
+			KeyButton(symbol: "escape", action: send(.escape)),
 			controlButton,
 			optionButton,
-			.flexibleSpace(),
-			image("arrow.left", .leftArrow),
-			image("arrow.up", .upArrow),
-			image("arrow.down", .downArrow),
-			image("arrow.right", .rightArrow),
-			.flexibleSpace(),
-			hide,
+			KeyButton(symbol: "arrow.right.to.line.compact", action: send(.tab)),
+			KeyButton(symbol: "arrow.left", repeating: true, action: send(.leftArrow)),
+			KeyButton(symbol: "arrow.down", repeating: true, action: send(.downArrow)),
+			KeyButton(symbol: "arrow.up", repeating: true, action: send(.upArrow)),
+			KeyButton(symbol: "arrow.right", repeating: true, action: send(.rightArrow)),
 		]
 
-		bar.sizeToFit()
+		for symbol in ["~", "|", "/", "-"] {
+			keys.append(KeyButton(title: symbol, action: typed(symbol)))
+		}
 
-		return bar
+		for (index, code) in functionKeys.enumerated() {
+			keys.append(KeyButton(title: "F\(index + 1)", action: send(code)))
+		}
+
+		let hide = KeyButton(symbol: "keyboard.chevron.compact.down") { [weak self] in
+			_ = self?.resignFirstResponder()
+		}
+
+		return KeyBar(keys: keys, trailing: hide)
 	}()
 
-	private let controlButton = UIBarButtonItem()
-	private let optionButton = UIBarButtonItem()
+	private lazy var controlButton = KeyButton(symbol: "control") { [weak self] in
+		self?.stickyControl.toggle()
+		self?.updateAccessoryButtons()
+	}
+
+	private lazy var optionButton = KeyButton(symbol: "option") { [weak self] in
+		self?.stickyOption.toggle()
+		self?.updateAccessoryButtons()
+	}
 
 	private func updateAccessoryButtons() {
 		controlButton.isSelected = stickyControl
@@ -797,5 +796,141 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
 			codes.reversed().forEach { vnc.keyUp($0) }
 		}
+	}
+}
+
+
+/// A key of the bar above the keyboard, drawn like a keyboard key. Selected (sticky modifiers) keys are highlighted; a repeating
+/// key fires at once, then again and again while it is held.
+private final class KeyButton: UIButton {
+	private let action: @MainActor () -> Void
+	private let repeating: Bool
+	private var repeatTimer: Timer?
+
+	init(title: String? = nil, symbol: String? = nil, repeating: Bool = false, action: @escaping @MainActor () -> Void) {
+		self.action = action
+		self.repeating = repeating
+
+		super.init(frame: .zero)
+
+		if let title {
+			setTitle(title, for: .normal)
+			setTitleColor(.label, for: .normal)
+			titleLabel?.font = .systemFont(ofSize: 15)
+		}
+
+		if let symbol {
+			setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15)), for: .normal)
+			tintColor = .label
+		}
+
+		layer.cornerRadius = 6
+		layer.shadowColor = UIColor.black.cgColor
+		layer.shadowOpacity = 0.3
+		layer.shadowOffset = CGSize(width: 0, height: 1)
+		layer.shadowRadius = 0
+		translatesAutoresizingMaskIntoConstraints = false
+		widthAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+		updateBackground()
+
+		if repeating {
+			addTarget(self, action: #selector(pressed), for: .touchDown)
+			addTarget(self, action: #selector(released), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+		} else {
+			addTarget(self, action: #selector(fire), for: .touchUpInside)
+		}
+	}
+
+	@available(*, unavailable)
+	required init?(coder: NSCoder) {
+		fatalError("init(coder:) has not been implemented")
+	}
+
+	override var isHighlighted: Bool {
+		didSet { updateBackground() }
+	}
+
+	override var isSelected: Bool {
+		didSet { updateBackground() }
+	}
+
+	private func updateBackground() {
+		backgroundColor = (isHighlighted || isSelected)
+			? UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.55) : .systemGray3 }
+			: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.3) : .white }
+	}
+
+	@objc private func fire() {
+		UIDevice.current.playInputClick()
+		action()
+	}
+
+	@objc private func pressed() {
+		fire()
+		repeatTimer?.invalidate()
+
+		// After a short hold, the key repeats.
+		repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+			MainActor.assumeIsolated {
+				guard let self else { return }
+
+				self.repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+					MainActor.assumeIsolated {
+						self?.action()
+					}
+				}
+			}
+		}
+	}
+
+	@objc private func released() {
+		repeatTimer?.invalidate()
+		repeatTimer = nil
+	}
+}
+
+/// The bar above the software keyboard: the keys scroll sideways, the last button stays in place.
+private final class KeyBar: UIInputView {
+	init(keys: [KeyButton], trailing: KeyButton) {
+		super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 44), inputViewStyle: .keyboard)
+
+		allowsSelfSizing = true
+
+		let stack = UIStackView(arrangedSubviews: keys)
+		let scroll = UIScrollView()
+
+		stack.axis = .horizontal
+		stack.spacing = 6
+		stack.translatesAutoresizingMaskIntoConstraints = false
+		scroll.showsHorizontalScrollIndicator = false
+		scroll.translatesAutoresizingMaskIntoConstraints = false
+		scroll.addSubview(stack)
+		addSubview(scroll)
+		addSubview(trailing)
+
+		NSLayoutConstraint.activate([
+			trailing.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -6),
+			trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
+			trailing.heightAnchor.constraint(equalToConstant: 34),
+
+			scroll.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
+			scroll.trailingAnchor.constraint(equalTo: trailing.leadingAnchor, constant: -6),
+			scroll.topAnchor.constraint(equalTo: topAnchor),
+			scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+
+			stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 6),
+			stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -6),
+			stack.centerYAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerYAnchor),
+			stack.heightAnchor.constraint(equalToConstant: 34),
+		])
+	}
+
+	@available(*, unavailable)
+	required init?(coder: NSCoder) {
+		fatalError("init(coder:) has not been implemented")
+	}
+
+	override var intrinsicContentSize: CGSize {
+		CGSize(width: UIView.noIntrinsicMetric, height: 44)
 	}
 }
