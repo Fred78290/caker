@@ -640,7 +640,8 @@ public struct ServiceHandler {
 		var tlsKey: String? = nil
 
 		if serviceURL.scheme == "unix" || serviceURL.scheme == "https" || serviceURL.scheme == "tcps" {
-			let certs = try ClientCertificatesLocation.getCertificats(runMode: runMode)
+			// The certificate saved for this very service wins over the one of this Mac's own certs folder.
+			let certs = try RemoteServerCredentials.location(for: serviceURL, runMode: runMode) ?? ClientCertificatesLocation.getCertificats(runMode: runMode)
 
 			if certs.exists() {
 				caCert = certs.caCertURL.path(percentEncoded: false)

@@ -283,7 +283,7 @@ public struct ClientCertificatesLocation: Codable {
 	public let clientKeyURL: URL
 	public let clientCertURL: URL
 
-	init(certHome: URL) {
+	public init(certHome: URL) {
 		self.caCertURL = URL(fileURLWithPath: "ca.pem", relativeTo: certHome).absoluteURL
 		self.clientKeyURL = URL(fileURLWithPath: "client.key", relativeTo: certHome).absoluteURL
 		self.clientCertURL = URL(fileURLWithPath: "client.pem", relativeTo: certHome).absoluteURL

@@ -196,6 +196,28 @@
         }
       }
     },
+    "A .cakerauth bundle is opened from \"Import from iCloud…\", with its pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bundle .cakerauth s'ouvre depuis « Importer depuis iCloud… », avec son code d'appairage"
+          }
+        }
+      }
+    },
+    "A certificate in the selected files can't be read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un certificat des fichiers choisis est illisible"
+          }
+        }
+      }
+    },
     "A host unix socket path to check, repeatable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -203,6 +225,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un chemin de socket unix de l'hôte à vérifier, répétable"
+          }
+        }
+      }
+    },
+    "Client certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat client"
+          }
+        }
+      }
+    },
+    "Choose Client Certificate…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir le certificat client…"
           }
         }
       }
@@ -229,6 +273,17 @@
         }
       }
     },
+    "Downloading from iCloud…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement depuis iCloud…"
+          }
+        }
+      }
+    },
     "Encrypt the iCloud bundle with this pass phrase instead of a generated pairing code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -247,6 +302,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chiffré avec la phrase de passe que vous avez donnée."
+          }
+        }
+      }
+    },
+    "Expired on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expiré le %@"
+          }
+        }
+      }
+    },
+    "Expires in %lld days (%@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire dans %lld jours (%@)"
           }
         }
       }
@@ -317,6 +394,17 @@
         }
       }
     },
+    "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud n'est pas disponible : connectez-vous à iCloud et activez iCloud Drive dans Réglages Système."
+          }
+        }
+      }
+    },
     "iCloud options" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -324,6 +412,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Options iCloud"
+          }
+        }
+      }
+    },
+    "Import Files…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des fichiers…"
+          }
+        }
+      }
+    },
+    "iCloud certificates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificats iCloud"
+          }
+        }
+      }
+    },
+    "Import from iCloud…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer depuis iCloud…"
           }
         }
       }
@@ -339,6 +460,94 @@
         }
       }
     },
+    "No bundle found. Run `caked auth create <name>` on the server: it leaves <name>.cakerauth in iCloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun bundle trouvé. Lancez `caked auth create <nom>` sur le serveur : il dépose <nom>.cakerauth dans iCloud."
+          }
+        }
+      }
+    },
+    "No certificate: this Mac's own certificate is used, if the service accepts it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat : celui de ce Mac est utilisé, si le service l'accepte."
+          }
+        }
+      }
+    },
+    "No pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans code d'appairage"
+          }
+        }
+      }
+    },
+    "No PEM certificate or private key found in the selected files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat PEM ni clé privée trouvé dans les fichiers choisis"
+          }
+        }
+      }
+    },
+    "Not a Caker bundle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas un bundle Caker"
+          }
+        }
+      }
+    },
+    "Not valid before %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valide à partir du %@"
+          }
+        }
+      }
+    },
+    "Pairing code (XXXX-XXXX-XXXX)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code d'appairage (XXXX-XXXX-XXXX)"
+          }
+        }
+      }
+    },
+    "Pairing code required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code d'appairage requis"
+          }
+        }
+      }
+    },
     "Pairing code: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -346,6 +555,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code d'appairage : %@"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        }
+      }
+    },
+    "Saved for this service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré pour ce service"
           }
         }
       }
@@ -372,6 +603,50 @@
         }
       }
     },
+    "The CA certificate can't be read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat de l'autorité est illisible"
+          }
+        }
+      }
+    },
+    "The certificate was not issued by this CA" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat n'a pas été émis par cette autorité"
+          }
+        }
+      }
+    },
+    "The client certificate can't be read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat client est illisible"
+          }
+        }
+      }
+    },
+    "The client certificate is missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat client est manquant"
+          }
+        }
+      }
+    },
     "The file is not a Caker client certificate bundle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -383,6 +658,17 @@
         }
       }
     },
+    "The file is still downloading from iCloud. Try again in a moment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier est encore en cours de téléchargement depuis iCloud. Réessayez dans un instant"
+          }
+        }
+      }
+    },
     "The pass phrase needs at least %lld characters" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -390,6 +676,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La phrase de passe doit comporter au moins %lld caractères"
+          }
+        }
+      }
+    },
+    "The private key can't be read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé privée est illisible"
+          }
+        }
+      }
+    },
+    "The private key is encrypted with a pass phrase, which the app can't use. Export it without one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé privée est chiffrée par une phrase secrète, que l'app ne peut pas utiliser. Exportez-la sans phrase secrète"
+          }
+        }
+      }
+    },
+    "The private key is missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé privée est manquante"
+          }
+        }
+      }
+    },
+    "The private key is not the one of this certificate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé privée n'est pas celle de ce certificat"
+          }
+        }
+      }
+    },
+    "The selected files hold several client certificates: import one at a time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers choisis contiennent plusieurs certificats client : importez-en un à la fois"
+          }
+        }
+      }
+    },
+    "The selected files hold several private keys: import the one of the certificate alone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers choisis contiennent plusieurs clés privées : importez uniquement celle du certificat"
           }
         }
       }
@@ -471,6 +823,17 @@
         }
       }
     },
+    "This service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce service"
+          }
+        }
+      }
+    },
     "Type it in the Caker app when you import the certificate. It is not stored anywhere and can't be shown again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -482,6 +845,28 @@
         }
       }
     },
+    "Use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser"
+          }
+        }
+      }
+    },
+    "Valid until %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valide jusqu'au %@"
+          }
+        }
+      }
+    },
     "Warning: the bundle is not encrypted, anyone who can read your iCloud files has the private key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -489,6 +874,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attention : le paquet n'est pas chiffré, quiconque peut lire vos fichiers iCloud possède la clé privée."
+          }
+        }
+      }
+    },
+    "Will be saved when you connect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré à la connexion"
           }
         }
       }

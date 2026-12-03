@@ -1,0 +1,415 @@
+//
+//  RemoteCertificateSection.swift
+//  Caker
+//
+//  The client certificate a remote caked service is reached with: import the files `caked auth create` wrote, or the
+//  `.cakerauth` bundle it left in iCloud (the same mechanism as the iPhone/iPad app), check them, and keep them for that service.
+//
+import CakedLib
+import GRPCLib
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// What the section shows and does for one service address. The files are kept for the service when `save(for:)` runs, which the
+/// connect button calls before it tries the connection.
+@MainActor
+@Observable
+final class RemoteCertificateModel {
+	/// The certificate saved for the service, or just imported and not yet saved.
+	private(set) var credentials: ClientCredentials?
+	private(set) var isSaved = false
+	/// Set by an import: the files are saved when the user connects.
+	private(set) var hasPendingImport = false
+	private(set) var problems: [String] = []
+	var error: String?
+
+	var iCloudFiles: [AuthBundleFile] = []
+	var iCloudNotice: String?
+
+	var hasCertificate: Bool { credentials?.clientCertificatePEM != nil }
+
+	var info: CertificateInfo? { credentials?.certificateInfo() }
+
+	var isUsable: Bool { hasCertificate && problems.isEmpty }
+
+	/// Reads what is saved for this service, forgetting an import that was not saved.
+	func load(for serviceURL: URL?) {
+		hasPendingImport = false
+		error = nil
+
+		guard let serviceURL, let saved = RemoteServerCredentials.credentials(for: serviceURL, runMode: .user) else {
+			credentials = nil
+			isSaved = false
+			problems = []
+
+			return
+		}
+
+		credentials = saved
+		isSaved = true
+		problems = Self.describe(saved.problems())
+	}
+
+	/// Sorts the PEM files the user picked (any number, any order) into CA, certificate and key.
+	func importFiles(_ urls: [URL]) {
+		error = nil
+
+		do {
+			var texts: [String] = []
+
+			for url in urls {
+				let accessing = url.startAccessingSecurityScopedResource()
+
+				defer {
+					if accessing {
+						url.stopAccessingSecurityScopedResource()
+					}
+				}
+
+				if url.pathExtension.lowercased() == ClientAuthBundle.fileExtension {
+					throw ServiceError(String(localized: "A .cakerauth bundle is opened from \"Import from iCloud…\", with its pairing code"))
+				}
+
+				texts.append(try String(contentsOf: url, encoding: .utf8))
+			}
+
+			use(try ClientCredentials.classify(texts))
+		} catch {
+			self.error = error.localizedDescription
+		}
+	}
+
+	func use(_ imported: ClientCredentials) {
+		credentials = imported
+		isSaved = false
+		hasPendingImport = true
+		problems = Self.describe(imported.problems())
+	}
+
+	/// Keeps the imported certificate for the service. Nothing to do when there is none, or it was already saved.
+	func save(for serviceURL: URL) throws {
+		guard hasPendingImport, let credentials, let certificate = credentials.clientCertificatePEM, let key = credentials.clientKeyPEM, problems.isEmpty else {
+			return
+		}
+
+		try RemoteServerCredentials.save(
+			ClientAuthBundle.Contents(caCertificatePEM: credentials.caCertificatePEM ?? "", clientCertificatePEM: certificate, clientKeyPEM: key),
+			for: serviceURL, runMode: .user)
+
+		hasPendingImport = false
+		isSaved = true
+	}
+
+	func remove(for serviceURL: URL?) {
+		if let serviceURL {
+			RemoteServerCredentials.remove(for: serviceURL, runMode: .user)
+		}
+
+		credentials = nil
+		isSaved = false
+		hasPendingImport = false
+		problems = []
+		error = nil
+	}
+
+	func refreshICloud() {
+		guard let directory = AuthBundleLibrary.directory() else {
+			iCloudFiles = []
+			iCloudNotice = String(localized: "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings.")
+
+			return
+		}
+
+		iCloudFiles = AuthBundleLibrary.list(in: directory)
+		iCloudNotice = iCloudFiles.isEmpty ? String(localized: "No bundle found. Run `caked auth create <name>` on the server: it leaves <name>.cakerauth in iCloud.") : nil
+	}
+
+	/// Opens a bundle and uses its certificate.
+	func open(_ file: AuthBundleFile, code: String?) -> Bool {
+		do {
+			let contents = try AuthBundleLibrary.open(file, code: code)
+
+			use(ClientCredentials(caCertificatePEM: contents.caCertificatePEM, clientCertificatePEM: contents.clientCertificatePEM, clientKeyPEM: contents.clientKeyPEM))
+
+			return true
+		} catch {
+			self.error = error.localizedDescription
+
+			return false
+		}
+	}
+
+	static func describe(_ problems: [CredentialProblem]) -> [String] {
+		problems.map {
+			switch $0 {
+			case .missingCertificate:
+				String(localized: "The client certificate is missing")
+			case .missingKey:
+				String(localized: "The private key is missing")
+			case .unreadableCertificate:
+				String(localized: "The client certificate can't be read")
+			case .unreadableKey:
+				String(localized: "The private key can't be read")
+			case .keyDoesNotMatchCertificate:
+				String(localized: "The private key is not the one of this certificate")
+			case .notSignedByCA:
+				String(localized: "The certificate was not issued by this CA")
+			case .unreadableCA:
+				String(localized: "The CA certificate can't be read")
+			}
+		}
+	}
+}
+
+struct RemoteCertificateSection: View {
+	@Bindable var model: RemoteCertificateModel
+	/// The address of the service, nil while it is incomplete.
+	let serviceURL: URL?
+
+	@State private var importing = false
+	@State private var showingICloud = false
+
+	private var statusColor: Color {
+		guard model.isUsable, let state = model.info?.state else {
+			return .red
+		}
+
+		switch state {
+		case .valid:
+			return .green
+		case .expiresSoon:
+			return .orange
+		case .expired, .notYetValid:
+			return .red
+		}
+	}
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("Client certificate")
+				.font(.subheadline.weight(.semibold))
+
+			if model.hasCertificate {
+				HStack(spacing: 8) {
+					GlossyCircle(color: statusColor)
+						.frame(width: 10, height: 10)
+
+					VStack(alignment: .leading, spacing: 2) {
+						Text(model.info?.name ?? String(localized: "Client certificate"))
+
+						if let info = model.info {
+							Text(Self.validity(info))
+								.font(.caption)
+								.foregroundStyle(info.state == .valid ? Color.secondary : statusColor)
+						}
+
+						Text(model.isSaved ? String(localized: "Saved for this service") : String(localized: "Will be saved when you connect"))
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+
+					Spacer()
+
+					Button("Remove", role: .destructive) {
+						model.remove(for: serviceURL)
+					}
+					.withButtonStyle(.bordered)
+				}
+
+				ForEach(model.problems, id: \.self) { problem in
+					Label(problem, systemImage: "exclamationmark.triangle.fill")
+						.font(.caption)
+						.foregroundStyle(.red)
+				}
+			} else {
+				Text("No certificate: this Mac's own certificate is used, if the service accepts it.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+
+			HStack {
+				Button("Import Files…") {
+					importing = true
+				}
+				.withButtonStyle(.bordered)
+
+				Button("Import from iCloud…") {
+					model.error = nil
+					model.refreshICloud()
+					showingICloud = true
+				}
+				.withButtonStyle(.bordered)
+			}
+
+			if let error = model.error {
+				Text(error)
+					.font(.caption)
+					.foregroundStyle(.red)
+					.fixedSize(horizontal: false, vertical: true)
+			}
+		}
+		.fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+			switch result {
+			case .success(let urls):
+				model.importFiles(urls)
+			case .failure(let error):
+				model.error = error.localizedDescription
+			}
+		}
+		.glassedSheet(isPresented: $showingICloud) {
+			RemoteCertificateICloudView(model: model, host: serviceURL?.host(percentEncoded: false))
+		}
+		.onChange(of: serviceURL) {
+			// A different service has its own certificate; an import that is not saved yet goes with the address typed.
+			if model.hasPendingImport == false {
+				model.load(for: serviceURL)
+			}
+		}
+	}
+
+	static func validity(_ info: CertificateInfo) -> String {
+		let date = info.notAfter.formatted(date: .abbreviated, time: .omitted)
+
+		switch info.state {
+		case .valid:
+			return String(format: String(localized: "Valid until %@"), date)
+		case .expiresSoon(let days):
+			return String(format: String(localized: "Expires in %lld days (%@)"), days, date)
+		case .expired:
+			return String(format: String(localized: "Expired on %@"), date)
+		case .notYetValid:
+			return String(format: String(localized: "Not valid before %@"), info.notBefore.formatted(date: .abbreviated, time: .omitted))
+		}
+	}
+}
+
+/// The bundles `caked auth create` left in iCloud: pick one, enter its pairing code.
+struct RemoteCertificateICloudView: View {
+	@Environment(\.dismissGlassedSheet) private var dismiss
+
+	@Bindable var model: RemoteCertificateModel
+	let host: String?
+
+	@State private var selection: AuthBundleFile.ID?
+	@State private var code = ""
+
+	private var files: [AuthBundleFile] {
+		model.iCloudFiles.sorted { $0.relevance(host: host) > $1.relevance(host: host) }
+	}
+
+	private var selected: AuthBundleFile? {
+		files.first { $0.id == selection }
+	}
+
+	private var canUse: Bool {
+		guard let selected, selected.isDownloaded, selected.header != nil else {
+			return false
+		}
+
+		return selected.isEncrypted == false || code.isEmpty == false
+	}
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("iCloud certificates")
+				.font(.headline)
+
+			if let notice = model.iCloudNotice {
+				Text(notice)
+					.font(.callout)
+					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
+			}
+
+			if files.isEmpty == false {
+				List(files, selection: $selection) { file in
+					VStack(alignment: .leading, spacing: 2) {
+						HStack {
+							Text(file.name)
+
+							if file.relevance(host: host) > 0 {
+								Text("This service")
+									.font(.caption2)
+									.padding(.horizontal, 6)
+									.background(.green.opacity(0.2), in: Capsule())
+							}
+						}
+
+						if file.isDownloaded == false {
+							Text("Downloading from iCloud…")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						} else if let header = file.header {
+							Text(Self.detail(header))
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						} else {
+							Text("Not a Caker bundle")
+								.font(.caption)
+								.foregroundStyle(.red)
+						}
+					}
+					.tag(file.id)
+				}
+				.frame(height: 160)
+			}
+
+			if selected?.isEncrypted == true {
+				SecureField("Pairing code (XXXX-XXXX-XXXX)", text: $code)
+					.withTextFieldStyle(.roundedBorder)
+					.disableAutocorrection(true)
+			}
+
+			if let error = model.error {
+				Text(error)
+					.font(.caption)
+					.foregroundStyle(.red)
+					.fixedSize(horizontal: false, vertical: true)
+			}
+
+			HStack {
+				Button("Refresh") {
+					model.refreshICloud()
+				}
+				.withButtonStyle(.bordered)
+
+				Spacer()
+
+				Button("Cancel") {
+					dismiss()
+				}
+				.withButtonStyle(.bordered)
+
+				Button("Use") {
+					if let selected, model.open(selected, code: selected.isEncrypted ? code : nil) {
+						dismiss()
+					}
+				}
+				.withButtonStyle(.borderedProminent)
+				.keyboardShortcut(.defaultAction)
+				.disabled(canUse == false)
+			}
+		}
+		.padding()
+		.frame(width: 420)
+		.onAppear {
+			selection = files.first { $0.relevance(host: host) > 0 && $0.header != nil }?.id ?? files.first { $0.header != nil }?.id
+		}
+	}
+
+	private static func detail(_ header: ClientAuthBundle) -> String {
+		var parts: [String] = []
+
+		if let expiresAt = header.expiresAt {
+			parts.append(String(format: String(localized: "Valid until %@"), expiresAt.formatted(date: .abbreviated, time: .omitted)))
+		}
+
+		if let host = header.service?.host {
+			parts.append(host)
+		}
+
+		parts.append(header.encryption == nil ? String(localized: "No pairing code") : String(localized: "Pairing code required"))
+
+		return parts.joined(separator: " · ")
+	}
+}
