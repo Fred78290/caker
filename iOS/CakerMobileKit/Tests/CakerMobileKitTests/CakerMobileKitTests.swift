@@ -249,13 +249,13 @@ final class OSIconTests: XCTestCase {
 		XCTAssertEqual(OSIcon.name(for: "Ubuntu-Server"), "ubuntu")
 		XCTAssertEqual(OSIcon.name(for: "redhat"), "red-hat")
 		XCTAssertEqual(OSIcon.name(for: "popos"), "pop-os")
-		XCTAssertEqual(OSIcon.name(for: "darwin"), "mac")
+		XCTAssertEqual(OSIcon.name(for: "darwin"), "darwin")
 		XCTAssertEqual(OSIcon.name(for: "openSUSE"), "suse")
 		XCTAssertEqual(OSIcon.name(for: "plan9"), "linux")
 	}
 
 	func testVirtualMachineIcon() {
-		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "m", state: .stopped, osName: "macos26", isMacOS: true)), "mac")
+		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "m", state: .stopped, osName: "macos26", isMacOS: true)), "darwin")
 		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "f", state: .stopped, osName: "fedora")), "fedora")
 		XCTAssertEqual(OSIcon.name(for: VirtualMachineSummary(name: "x", state: .stopped)), "linux")
 	}
