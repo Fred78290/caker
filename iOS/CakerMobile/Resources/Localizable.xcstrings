@@ -3579,6 +3579,26 @@
           }
         }
       }
+    },
+    "Keyboard Covers the Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le clavier recouvre l’écran"
+          }
+        }
+      }
+    },
+    "Screen Scrolls Above the Keyboard" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’écran remonte au-dessus du clavier"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

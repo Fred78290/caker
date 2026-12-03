@@ -9,6 +9,23 @@ import RoyalVNCKit
 import SwiftUI
 import UIKit
 
+/// What the software keyboard does to the screen: the console itself never shrinks (that would also resize the VM's display).
+enum ConsoleKeyboardMode: String, CaseIterable, Identifiable {
+	/// The keyboard covers the bottom of the screen.
+	case overlap
+	/// The screen moves up, without being resized, so its bottom stays above the keyboard.
+	case scroll
+
+	var id: String { rawValue }
+
+	var title: LocalizedStringKey {
+		switch self {
+		case .overlap: "Keyboard Covers the Screen"
+		case .scroll: "Screen Scrolls Above the Keyboard"
+		}
+	}
+}
+
 struct ConsoleView: View {
 	let session: ServerSession
 	let name: String
@@ -20,6 +37,7 @@ struct ConsoleView: View {
 	@State private var viewSize: CGSize = .zero
 	/// Like Caker.app's window: the VM's display follows the console's size (and rotation), so the picture fills it.
 	@AppStorage("ConsoleFitsVMDisplay") private var fitsVMDisplay = true
+	@AppStorage("ConsoleKeyboardMode") private var keyboardMode = ConsoleKeyboardMode.scroll
 	/// The last size asked for: asked once per console size, even if the guest settles on another one.
 	@State private var requestedDisplaySize: CGSize?
 
@@ -41,7 +59,9 @@ struct ConsoleView: View {
 			ZStack {
 				Color.black.ignoresSafeArea()
 
-				VNCDisplay(vnc: vnc, showKeyboard: $showKeyboard, resetZoomToken: resetZoomToken)
+				VNCDisplay(vnc: vnc, showKeyboard: $showKeyboard, resetZoomToken: resetZoomToken, keyboardMode: keyboardMode)
+					// The keyboard never shrinks the screen: it overlaps it, or the picture scrolls (see `ConsoleKeyboardMode`).
+					.ignoresSafeArea(.keyboard)
 					.onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
 
 				overlay
@@ -71,6 +91,12 @@ struct ConsoleView: View {
 
 						Toggle(isOn: $fitsVMDisplay) {
 							Label("Fit VM Display to the Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+						}
+
+						Picker("Keyboard", selection: $keyboardMode) {
+							ForEach(ConsoleKeyboardMode.allCases) { mode in
+								Text(mode.title).tag(mode)
+							}
 						}
 
 						Button("Reset Zoom", systemImage: "1.magnifyingglass") {
@@ -174,6 +200,7 @@ private struct VNCDisplay: UIViewRepresentable {
 	let vnc: VNCSession
 	@Binding var showKeyboard: Bool
 	let resetZoomToken: Int
+	let keyboardMode: ConsoleKeyboardMode
 
 	func makeUIView(context: Context) -> VNCDisplayView {
 		let view = VNCDisplayView(vnc: vnc)
@@ -187,6 +214,7 @@ private struct VNCDisplay: UIViewRepresentable {
 
 	func updateUIView(_ view: VNCDisplayView, context: Context) {
 		view.framebufferSize = vnc.framebufferSize
+		view.keyboardMode = keyboardMode
 
 		if showKeyboard, view.isFirstResponder == false {
 			_ = view.becomeFirstResponder()
@@ -221,6 +249,17 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 	var onKeyboardHidden: (() -> Void)?
 	var resetZoomToken = 0
 
+	/// How much of the view the keyboard (with its key bar) covers.
+	private var keyboardOverlap: CGFloat = 0
+
+	var keyboardMode: ConsoleKeyboardMode = .scroll {
+		didSet {
+			if keyboardMode != oldValue {
+				setNeedsLayout()
+			}
+		}
+	}
+
 	var framebufferSize: CGSize = .zero {
 		didSet {
 			if framebufferSize != oldValue {
@@ -247,6 +286,9 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		}
 
 		installGestures()
+
+		NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
 	}
 
 	@available(*, unavailable)
@@ -265,7 +307,46 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		let fit = min(bounds.width / framebufferSize.width, bounds.height / framebufferSize.height) * zoom
 		let size = CGSize(width: framebufferSize.width * fit, height: framebufferSize.height * fit)
 
-		return CGRect(x: (bounds.width - size.width) / 2 + offset.x, y: (bounds.height - size.height) / 2 + offset.y, width: size.width, height: size.height)
+		let frame = CGRect(x: (bounds.width - size.width) / 2 + offset.x, y: (bounds.height - size.height) / 2 + offset.y, width: size.width, height: size.height)
+
+		return frame.offsetBy(dx: 0, dy: -keyboardShift(for: frame))
+	}
+
+	/// In scroll mode, how far the picture moves up so its bottom is above the keyboard (never more than the keyboard's height).
+	private func keyboardShift(for frame: CGRect) -> CGFloat {
+		guard keyboardMode == .scroll, keyboardOverlap > 0 else {
+			return 0
+		}
+
+		return min(max(frame.maxY - (bounds.height - keyboardOverlap), 0), keyboardOverlap)
+	}
+
+	@objc private func keyboardFrameChanged(_ notification: Notification) {
+		guard let window, let info = notification.userInfo, let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else {
+			return
+		}
+
+		let overlap: CGFloat
+
+		if notification.name == UIResponder.keyboardWillHideNotification {
+			overlap = 0
+		} else {
+			let covered = convert(window.convert(end, from: nil), from: window).intersection(bounds)
+
+			overlap = covered.isNull ? 0 : covered.height
+		}
+
+		guard overlap != keyboardOverlap else {
+			return
+		}
+
+		let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? TimeInterval ?? 0.25
+
+		keyboardOverlap = overlap
+		setNeedsLayout()
+		UIView.animate(withDuration: duration) {
+			self.layoutIfNeeded()
+		}
 	}
 
 	override func layoutSubviews() {
