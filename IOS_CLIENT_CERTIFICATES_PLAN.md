@@ -1,13 +1,13 @@
 # iOS client: mutual TLS with `caked auth` client certificates — plan
 
 Repo copy: `IOS_CLIENT_CERTIFICATES_PLAN.md` (repo root, next to `GRPC_CLIENT_CERTIFICATES_PLAN.md` and
-`SEAMLESS_WINDOWS_PLAN.md`). Status: phases 0, 1, 2, 2b, 2c and 3 are done (see the **TODO** list below for what is left). Work happens on branch `feat/ios-client-certificates`
+`SEAMLESS_WINDOWS_PLAN.md`). Status: phases 0, 1, 2, 2b, 2c and 3 are done, plus the server-side work of phase 6 (password-or-certificate, revocation of open connections); see the **Verification matrix** and the **TODO** list below for what is left. Work happens on branch `feat/ios-client-certificates`
 (worktree `.claude/worktrees/ios-client-certificates`), cut from `origin/feat/ios-client` — the iOS client is **not in
 `main` yet** (PR #203 is open); that branch already contains `main` with PR #205. Retarget the PR to `main` once #203 merges.
 
-## TODO — what is left (updated 2026-12-02)
+## TODO — what is left (updated 2026-12-03)
 
-Done: phases 0, 1, 2, 2b, 2c, 3. Pull request: **not opened yet**.
+Done: phases 0, 1, 2, 2b, 2c, 3, 6. Pull request: **#203** (`feat/ios-client`, which now contains this work).
 
 **Code**
 - [ ] **TODO-1** Open-in for `.pem` / `.key` / `.crt` (only `.cakerauth` is declared in `Info.plist` / `project.yml` today).
@@ -301,8 +301,8 @@ Done as designed, checked against a throwaway mutual-TLS `caked service listen` 
 - Server list rows show "Certificate expires in N days" (orange, under 14 days), "Certificate expired" or "Certificate not
   valid yet" (red), computed from the keychain secrets (`AppModel.certificates`, refreshed on init, save, remove and resume).
 - A failed connection offers "Try Again" and "Edit Server" (`VirtualMachineListView`), which opens the server editor.
-- An open connection is **not** closed when its certificate is deleted (documented limit of `caked auth delete`): the refusal
-  only appears on the next connection (relaunch the app, or reopen the server after the session dropped).
+- ~~An open connection is not closed when its certificate is deleted~~ — **fixed in phase 6**: the service now closes it within
+  about 2 seconds, so the refusal no longer waits for the next connection.
 - End to end with a per-client certificate: import from `.cakerauth` with a pairing code, save, "Live" with the VM list
   stream; a wrong pairing code re-asks with "Wrong pairing code, or the file was modified".
 - Simulator build note: a build with `CODE_SIGNING_ALLOWED=NO` while `CODE_SIGN_ENTITLEMENTS` is set can make the keychain
@@ -311,15 +311,15 @@ Done as designed, checked against a throwaway mutual-TLS `caked service listen` 
 
 ## Phase 4 — Optional: manage certificates from the app
 
-Only useful when the app is connected through an accepted client certificate (an mTLS service), since a passphrase
-service does not check client certificates.
+Only useful when the app is connected through an accepted client certificate (an mTLS service, or a service with a pass phrase
+since phase 6: it accepts a certificate or the password).
 
 - `CakerMobileKit/Management.swift`: `listClientCertificates()`, `createClientCertificate(name:days:)`,
   `deleteClientCertificate(_:)` over `Caked_CertificateRequest` (`authList` / `authCreate` / `authDelete`), mirroring how
   `cakectl auth` calls them (`Sources/cakectl/Commands/ClientAuth.swift`) and reusing `CertificateReply` handling.
   Reject an `authCreated` reply without a certificate ("caked may be too old for `auth create`") like cakectl does.
 - New `ClientCertificatesView` in the server's More menu: list (name, expiry, fingerprint prefix), swipe to delete with a
-  confirmation ("new connections with it are refused; open ones survive"), "New certificate…" with name + days (default
+  confirmation ("connections with it are refused, and open ones are closed within a few seconds"), "New certificate…" with name + days (default
   from the server), and a result sheet that offers `ShareLink` for the three files (`<name>.pem`, `<name>.key`, `ca.pem`
   written to a temporary directory with mode 0600, removed after sharing) — the private key is shown once, as on the Mac.
 - "Renew this device's certificate": create `<name>-<yyyymmdd>`, replace the keychain secrets, reconnect, then offer to
@@ -356,6 +356,59 @@ iCloud (phase 2b), after the phase 0 spike:
 
 Not verifiable here: AirDrop / Open-in from a real Mac to a real device, a physical device keychain, iCloud sync timing
 across two real devices, the portal-side capability setup.
+
+## Phase 6 — Password or certificate, and revocation of open connections (2026-12-03)
+
+Found on a real device: a service started with a pass phrase (a stored `CakedKeyConfig.passphrase` counts) never asked for a client
+certificate, so an imported certificate got "The password was refused". And a connection opened before `auth delete` kept working
+until the client left. Both fixed on the service (`Sources/cakedlib/Handlers/ServiceHandler.swift`,
+`Sources/caked/CakedPasswordAuthServerInterceptor.swift`); the iOS app needed no change.
+
+- **Password or certificate.** With a pass phrase **and** caked's own CA the handshake asks for a client certificate without
+  requiring one (`.optionalVerification`, same verifier). A connection that presents a valid one is recorded by
+  `ClientCertificateTracker` (`ClientCertificateConnections.shared`, keyed by peer address and port) and its calls skip the
+  password check; every other connection must send the password. A presented-but-refused certificate fails the handshake, it does
+  not fall back to the password. No CA, or `--no-pass-phrase`: unchanged.
+- **Revocation closes open connections.** The tracker keeps the fingerprint of the connection's certificate and asks the registry
+  again every 2 seconds (`revocationCheckInterval`, off the event loop); once it is deleted or expired the channel is closed. It
+  runs in password-less mutual TLS and in the password-or-certificate mode; with another CA there is no registry, so nothing is closed.
+- Tests: live, against throwaway services (certificate alone, password alone, wrong password, deleted certificate, and a connection
+  open across `auth delete` in both modes) via `LiveServiceTests`, including the opt-in
+  `testOpenConnectionIsClosedWhenTheCertificateIsDeleted` (`CAKER_MOBILE_TEST_REVOKE_COMMAND`). No unit test of the tracker itself.
+- Commits: `2e5cffa7` (password or certificate), `d6747319` (revocation).
+
+## Verification matrix (updated 2026-12-03)
+
+Legend: **Done** = built and checked as described; **Partly** = checked, with a stated gap; **Open** = not done (TODO number).
+
+| Item | Status | Evidence / gap |
+|---|---|---|
+| 0 Spike: signed `caked` writes in the container, Drive fallback | Done | Results above. Entitlement shapes fixed in `Caker/Caker/AppStore/**` and the stale `.mobile` bundle id replaced (the keychain service string `…mobile.servers` is kept on purpose). |
+| 1 PEM splitter, classify, validate (key match, CA signed, expiry) | Done | `ClientCredentials.swift`, 18 tests. |
+| 2 One "Import…", Paste PEM, status badges, strict `canSave` | Done | `ServerEditorView`. |
+| 2 Open-in for `.pem` / `.key` / `.crt` | Open | TODO-1 (only `.cakerauth` is declared). |
+| 2 Localization of the new iOS strings | Open | TODO-4 (the iOS target has no string catalog). |
+| 2b `.cakerauth` codec, AES-GCM + PBKDF2 pairing code | Done | `Sources/Grpc/ClientAuthBundle.swift`, shared with the kit. |
+| 2b Mac side: flags, PEM only with an explicit dir, rollback, delete removes the bundle | Done | `ClientAuthDelivery.swift`; written through `NSFileCoordinator` (`997cd6c8`) so the upload starts. |
+| 2b iOS library, import UI, remove after import, open-in `.cakerauth` | Done | Simulator, and a real device (below). |
+| 2b "Import from iCloud…" in the failure view | Open | TODO-2. |
+| 2c iCloud by default, `--no-icloud` | Done | Tests + a real `caked auth create`. TODO-5: `cakectl auth create` against a live service is not run. |
+| 3 Expired / not-yet-valid certificate refused with its date | Done | `tlsConfiguration`, `TLSFailureTests`. Works on a real device (user, 2026-12-03). |
+| 3 Refusal messages (unknown, required, verify failed) | Done | Texts captured from a live service. Works on a real device (user, 2026-12-03). |
+| 3 Expiry badge on the server list, Edit Server shortcut | Done | Simulator. Works on a real device (user, 2026-12-03). |
+| 4 Manage certificates from the app | Open (optional) | TODO-3. |
+| 5 Kit unit tests | Done | 2 `OSIconTests` fail, pre-existing (`darwin` vs `mac`), TODO-8. |
+| 5 Live mTLS with a certificate from `auth create`, then `auth delete` | Done | Throwaway services, both modes. Works on a real device (user, 2026-12-03). |
+| 6 Password **or** certificate on one service | Done | Live: certificate alone, password alone, wrong password, deleted certificate. Real device confirmed by the user (2026-12-03). |
+| 6 Deleted certificate closes the open connection | Done | Live in both modes (`testOpenConnectionIsClosedWhenTheCertificateIsDeleted`). Real device: the user reported the hole, the fix itself is not re-checked on the phone yet. |
+| Real iCloud container, signed `caked`/`cakectl`, device import | Partly | The import from iCloud on a real device reached a connection (user, 2026-12-03). Not checked: the pickers, AirDrop / Files, two devices and the sync delay, the device keychain after a reinstall (TODO-9, TODO-10). |
+| iPad layout | Open | TODO-7. |
+| `ClientAuthDeliveryTests` in the Xcode test target | Open | TODO-6. |
+| App Store Connect iOS platform on `com.aldunelabs.caker` | Open | TODO-11. |
+
+Known limits: a client behind NAT or a proxy is identified by address and port in the password-or-certificate mode; any
+authenticated client can issue certificates (as with `cakectl certificate add`); a service that falls back to a stored pass
+phrase is in the password case even when started without `--pass-phrase`.
 
 ## Files
 
