@@ -38,7 +38,6 @@
 		3D7893D4D2C2878E1D29EAA1 /* CachedImageKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1276B7682990108E5C70CEB6 /* CachedImageKind.swift */; };
 		3E37394BF9F3997D5D93C13E /* ClientAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF1AEBA93AC4F025F46ED7E /* ClientAuth.swift */; };
 		483692A9362CB6A7A0C0FB06 /* ClientCertificateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E904B7372B37D866B14F85FC /* ClientCertificateStore.swift */; };
-		9BC1A0010000000000A1B004 /* ClientAuthDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */; };
 		4DC8C504E8D8CE368B125D4E /* GuestApplicationLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0974B3C8FBA6953ED9914849 /* GuestApplicationLauncher.swift */; };
 		50B325E5494C4C8396E606DB /* compose-template.yml in Resources */ = {isa = PBXBuildFile; fileRef = 22EDDA1F8CBD4E2A917F75C0 /* compose-template.yml */; };
 		5E39C3BB0186C94FD57C2CA8 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CCE8AF62ECD75A912E40688 /* Agent.swift */; };
@@ -427,7 +426,6 @@
 		9B9C4E912E23BF1300C13D23 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C4E8E2E23BF1300C13D23 /* AppState.swift */; };
 		9B9C4E932E23C92900C13D23 /* TemplatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C4E922E23C92900C13D23 /* TemplatesView.swift */; };
 		9B9C56592DCA09DF00F89C71 /* CakedAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9C56582DCA09DF00F89C71 /* CakedAliases.swift */; };
-		9BC1A0010000000000A1B002 /* ClientAuthBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */; };
 		9B9DCB362F6EB09900E07852 /* NSVNCView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB332F6EB09900E07852 /* NSVNCView.swift */; };
 		9B9DCB372F6EB09900E07852 /* VNCFramebufferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB342F6EB09900E07852 /* VNCFramebufferView.swift */; };
 		9B9DCB382F6EB09900E07852 /* KeyboardModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9DCB322F6EB09900E07852 /* KeyboardModifiers.swift */; };
@@ -611,6 +609,8 @@
 		9BBF92EF30A9B2FE0054FF7E /* redis-alpine.yml in Compose Library */ = {isa = PBXBuildFile; fileRef = 9BBF92CB30A9B27B0054FF7E /* redis-alpine.yml */; };
 		9BC0A1D22FD8A00100CA4E01 /* WaitWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC0A1D12FD8A00100CA4E01 /* WaitWindow.swift */; };
 		9BC0A1E22FD8B00100CA4E01 /* IsolatedCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC0A1E12FD8B00100CA4E01 /* IsolatedCommand.swift */; };
+		9BC1A0010000000000A1B002 /* ClientAuthBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */; };
+		9BC1A0010000000000A1B004 /* ClientAuthDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */; };
 		9BC1F55B2F617B3400A83B33 /* CakedServiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1F55A2F617B3200A83B33 /* CakedServiceClient.swift */; };
 		9BC1F6832F66B20E00A83B33 /* VirtualMachineTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1F6822F66B20B00A83B33 /* VirtualMachineTerminalView.swift */; };
 		9BC1F6852F66B25C00A83B33 /* ColorWell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1F6842F66B25A00A83B33 /* ColorWell.swift */; };
@@ -1847,7 +1847,6 @@
 		9B9C4E8F2E23BF1300C13D23 /* RemoteData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteData.swift; sourceTree = "<group>"; };
 		9B9C4E922E23C92900C13D23 /* TemplatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplatesView.swift; sourceTree = "<group>"; };
 		9B9C56582DCA09DF00F89C71 /* CakedAliases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakedAliases.swift; sourceTree = "<group>"; };
-		9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthBundle.swift; sourceTree = "<group>"; };
 		9B9D5DAD30C07A810082585B /* cakectl.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = cakectl.entitlements; sourceTree = "<group>"; };
 		9B9D5DAE30C07A810082585B /* caked.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = caked.entitlements; sourceTree = "<group>"; };
 		9B9D5DAF30C07A810082585B /* caker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = caker.entitlements; sourceTree = "<group>"; };
@@ -1960,6 +1959,8 @@
 		9BBF92CB30A9B27B0054FF7E /* redis-alpine.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "redis-alpine.yml"; sourceTree = "<group>"; };
 		9BC0A1D12FD8A00100CA4E01 /* WaitWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitWindow.swift; sourceTree = "<group>"; };
 		9BC0A1E12FD8B00100CA4E01 /* IsolatedCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolatedCommand.swift; sourceTree = "<group>"; };
+		9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthBundle.swift; sourceTree = "<group>"; };
+		9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthDelivery.swift; sourceTree = "<group>"; };
 		9BC1F55A2F617B3200A83B33 /* CakedServiceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakedServiceClient.swift; sourceTree = "<group>"; };
 		9BC1F6822F66B20B00A83B33 /* VirtualMachineTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineTerminalView.swift; sourceTree = "<group>"; };
 		9BC1F6842F66B25A00A83B33 /* ColorWell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorWell.swift; sourceTree = "<group>"; };
@@ -2235,7 +2236,6 @@
 		DF2B0651E51F47D5AEF8715F /* fedora-server.packerlite.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "fedora-server.packerlite.yaml"; sourceTree = "<group>"; };
 		DFBFAD2D529C4FA49915B306 /* VMImageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMImageCatalog.swift; sourceTree = "<group>"; };
 		E904B7372B37D866B14F85FC /* ClientCertificateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificateStore.swift; sourceTree = "<group>"; };
-		9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthDelivery.swift; sourceTree = "<group>"; };
 		ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibraryTemplateEditorView.swift; sourceTree = "<group>"; };
 		EF8F73695BF3F4878F568C32 /* Seamless.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Seamless.swift; sourceTree = "<group>"; };
 		F055332C6C565995AED3355D /* ComposeDNSRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSRegistry.swift; sourceTree = "<group>"; };
@@ -2923,12 +2923,12 @@
 		9B464A862D5A3E0300164BF5 /* Commands */ = {
 			isa = PBXGroup;
 			children = (
-				9BFB8902303F4FA7007AFA2A /* Aliases.swift */,
-				4BF1AEBA93AC4F025F46ED7E /* ClientAuth.swift */,
 				0206337FCD54C9FAE3180B7F /* Agent.swift */,
+				9BFB8902303F4FA7007AFA2A /* Aliases.swift */,
 				C37308C5590BFBFAD9C4D499 /* App.swift */,
 				9B464A682D5A3E0300164BF5 /* Build.swift */,
 				9B1835172FAE4FB200D150FD /* Certificate.swift */,
+				4BF1AEBA93AC4F025F46ED7E /* ClientAuth.swift */,
 				9BDC059C2FEADB6900802A3C /* Compose.swift */,
 				9B464A6B2D5A3E0300164BF5 /* Configure.swift */,
 				9B464A6D2D5A3E0300164BF5 /* Delete.swift */,
@@ -3464,19 +3464,18 @@
 		9BEBC6B12DF4400A0092B196 /* Commands */ = {
 			isa = PBXGroup;
 			children = (
-				9BFB8904303F4FBA007AFA2A /* Aliases.swift */,
-				374CE152B4725083224F23B2 /* ClientAuth.swift */,
 				6CCE8AF62ECD75A912E40688 /* Agent.swift */,
+				9BFB8904303F4FBA007AFA2A /* Aliases.swift */,
 				CC885C356BB01EBC9BF7161F /* App.swift */,
 				9BD685AC30A47D7900031AE8 /* AuthorizationCommand.swift */,
 				9BEBC6972DF4400A0092B196 /* Build.swift */,
 				9B612FA22FEC345B0045F79F /* CakeHome.swift */,
 				9BEBC6982DF4400A0092B196 /* Certificates.swift */,
+				374CE152B4725083224F23B2 /* ClientAuth.swift */,
 				9BDC05942FEADB5800802A3C /* Compose.swift */,
 				9BEBC69A2DF4400A0092B196 /* Configure.swift */,
 				9B081CBB2FC88D110029B259 /* Convert.swift */,
 				9BEBC69B2DF4400A0092B196 /* Delete.swift */,
-				8AAF1B9B0ED80677FA4B04C6 /* SeamlessDemo.swift */,
 				9BDC05952FEADB5800802A3C /* Down.swift */,
 				9BEBC69C2DF4400A0092B196 /* Duplicate.swift */,
 				9BDC05962FEADB5800802A3C /* EnvInit.swift */,
@@ -3499,6 +3498,7 @@
 				9BEBC6A72DF4400A0092B196 /* Remote.swift */,
 				9BEBC6A82DF4400A0092B196 /* Rename.swift */,
 				9BBF7B362F3E058A00F37D2C /* Restart.swift */,
+				8AAF1B9B0ED80677FA4B04C6 /* SeamlessDemo.swift */,
 				9BEBC6A92DF4400A0092B196 /* Service.swift */,
 				9BEBC6AA2DF4400A0092B196 /* Sh.swift */,
 				9B09566E2FDDC7E60027FF96 /* Spawn.swift */,
