@@ -11,6 +11,7 @@ import GRPC
 import GRPCLib
 import NIO
 import NIOSSL
+import NIOTLS
 import ServiceManagement
 
 public struct ServiceHandler {
@@ -195,6 +196,22 @@ public struct ServiceHandler {
 					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
 						caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .noHostnameVerification,
 						customVerificationCallback: try Self.clientCertificateVerification(caCert: caCert, runMode: runMode))
+				} else if let caCert = caCert {
+					// A password and a CA: both ways in. A client certificate is asked for but not required, and if one is
+					// presented it must be valid (the handshake fails otherwise, so a deleted certificate gets a clear
+					// refusal rather than a password prompt). A connection that presented one is remembered so that its calls
+					// skip the password check; every other connection must send the password.
+					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
+						caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .optionalVerification,
+						customVerificationCallback: try Self.clientCertificateVerification(caCert: caCert, runMode: runMode))
+					serverConfiguration.debugChannelInitializer = { channel in
+						channel.eventLoop.makeCompletedFuture {
+							let sync = channel.pipeline.syncOperations
+							let ssl = try sync.handler(type: NIOSSLServerHandler.self)
+
+							try sync.addHandler(ClientCertificateTracker(), position: .after(ssl))
+						}
+					}
 				} else {
 					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(caCert: nil, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .none)
 				}
@@ -619,5 +636,67 @@ public struct ServiceHandler {
 			caCert: caCert,
 			tlsCert: tlsCert,
 			tlsKey: tlsKey)
+	}
+}
+
+/// The connections that presented a valid client certificate when the service also accepts a password. A call on one of them
+/// is authenticated by the TLS handshake, so the password check is skipped for it.
+public final class ClientCertificateConnections: @unchecked Sendable {
+	public static let shared = ClientCertificateConnections()
+
+	private let lock = NSLock()
+	private var peers = Set<String>()
+
+	/// Whether the call comes from a connection that authenticated with a client certificate. The peer address (address and
+	/// port) identifies the connection for as long as it is open, and the tracker forgets it when it closes.
+	public func contains(_ address: SocketAddress?) -> Bool {
+		guard let address else {
+			return false
+		}
+
+		return self.lock.withLock { self.peers.contains(address.description) }
+	}
+
+	func insert(_ address: SocketAddress) {
+		_ = self.lock.withLock { self.peers.insert(address.description) }
+	}
+
+	func remove(_ address: SocketAddress) {
+		_ = self.lock.withLock { self.peers.remove(address.description) }
+	}
+}
+
+/// Added after the TLS handler of each accepted connection: once the handshake is done it records the connection when the peer
+/// presented a certificate. Only a validated one can get that far (a certificate that fails verification fails the handshake).
+final class ClientCertificateTracker: ChannelInboundHandler, RemovableChannelHandler {
+	typealias InboundIn = NIOAny
+
+	private var peer: SocketAddress?
+
+	func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+		if case .handshakeCompleted = event as? TLSUserEvent, let remote = context.channel.remoteAddress {
+			if let ssl = try? context.pipeline.syncOperations.handler(type: NIOSSLServerHandler.self), ssl.peerCertificate != nil {
+				self.peer = remote
+				ClientCertificateConnections.shared.insert(remote)
+			}
+		}
+
+		context.fireUserInboundEventTriggered(event)
+	}
+
+	func channelInactive(context: ChannelHandlerContext) {
+		self.forget()
+		context.fireChannelInactive()
+	}
+
+	func handlerRemoved(context: ChannelHandlerContext) {
+		self.forget()
+	}
+
+	private func forget() {
+		if let peer = self.peer {
+			ClientCertificateConnections.shared.remove(peer)
+			self.peer = nil
+		}
 	}
 }
