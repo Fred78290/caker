@@ -140,7 +140,11 @@ a mail attachment: Share → Caker) shows its name, expiry and service, asks whi
 preselected, else *New server*) and the pairing code, then opens that server's editor with the certificate filled in. The copy the
 system made in the app is deleted afterwards.
 
-A client certificate that expires within 14 days, or already has, is flagged on the server's row in the list; connecting with an expired one fails at once with the date, and a certificate the service refuses (deleted with `caked auth delete`, or issued by another CA) says so, with **Edit Server** next to **Try Again** to import a new one. An open connection stays up after its certificate is deleted on the Mac; the refusal shows on the next connection.
+A client certificate that expires within 14 days, or already has, is flagged on the server's row in the list; connecting with an expired one fails at once with the date, and a certificate the service refuses (deleted with `caked auth delete`, or issued by another CA) says so, with **Edit Server** next to **Try Again** to import a new one. A deleted certificate also stops working for a connection that is already open: the service closes it within a few seconds.
+
+### Managing client certificates from the app
+
+In a server's **More** menu, **Client Certificates** lists what the service has issued (`caked auth list`): name, expiry and the start of the fingerprint, with **This device** on the one the app connects with. **+** creates a certificate (name, validity) and shows a result sheet: the private key is shown once, so share `<name>.pem`, `<name>.key` and `ca.pem` right away (share sheet, files written to a private temporary directory and removed afterwards) or tap **Use on This Device**. Swipe a row to delete it (after a confirmation). **Renew This Device's Certificate** (only when the server uses *TLS + client certificate*) creates `<name>-<yyyymmdd>`, switches the app to it, waits until the connection works with it and only then offers to delete the old one; if the connection doesn't come up, the old certificate is kept. These are the same calls as `cakectl auth create|list|delete`; no new RPC.
 
 To change a saved server, tap its ⓘ button (in Edit mode too), or swipe it, or long-press it. Pasting the address caked prints (`tcps://:secret@host:5101`) fills the form. A service found with Bonjour comes with the right
 security mode already chosen (from its TXT record). Passwords and certificates are kept in the device keychain, never in iCloud.

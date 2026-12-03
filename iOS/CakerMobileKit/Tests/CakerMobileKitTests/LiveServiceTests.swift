@@ -130,6 +130,32 @@ final class LiveServiceTests: XCTestCase {
 		await connection.close()
 	}
 
+	/// Creates a client certificate on the service, finds it in the list, and deletes it again (`auth create`, `list`, `delete`).
+	func testClientCertificateLifecycle() async throws {
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+		let name = "kit-test-\(UUID().uuidString.prefix(8).lowercased())"
+
+		let issued = try await connection.createClientCertificate(name: name, days: 1)
+
+		XCTAssertEqual(issued.entry.name, name)
+		XCTAssertNotNil(ClientAuthBundle.fingerprint(ofCertificatePEM: issued.certificatePEM))
+		XCTAssertTrue(issued.entry.isCertificate(pem: issued.certificatePEM))
+		XCTAssertTrue(issued.keyPEM.contains("PRIVATE KEY"))
+
+		let listed = try await connection.clientCertificates()
+
+		XCTAssertTrue(listed.contains { $0.fingerprint == issued.entry.fingerprint })
+
+		try await connection.deleteClientCertificate(issued.entry)
+
+		let after = try await connection.clientCertificates()
+
+		XCTAssertFalse(after.contains { $0.fingerprint == issued.entry.fingerprint })
+
+		await connection.close()
+	}
+
 	func testEventStreamOpensAndCancels() async throws {
 		let (profile, password) = try server()
 		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))

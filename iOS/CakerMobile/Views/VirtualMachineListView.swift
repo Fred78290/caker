@@ -9,6 +9,7 @@ struct VirtualMachineListView: View {
 	private enum Sheet: String, Identifiable {
 		case create
 		case tasks
+		case certificates
 
 		var id: String { rawValue }
 	}
@@ -113,6 +114,10 @@ struct VirtualMachineListView: View {
 						sheet = .tasks
 					}
 
+					Button("Client Certificates", systemImage: "person.badge.key") {
+						sheet = .certificates
+					}
+
 					Divider()
 
 					Button("Reconnect", systemImage: "arrow.triangle.2.circlepath") {
@@ -134,6 +139,8 @@ struct VirtualMachineListView: View {
 					NavigationStack {
 						TasksView(session: session)
 					}
+				case .certificates:
+					ClientCertificatesView(session: session)
 				}
 			}
 			.presentationSizing(.page)

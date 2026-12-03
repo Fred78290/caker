@@ -12,13 +12,13 @@ Done: phases 0, 1, 2, 2b, 2c, 3, 6. Pull request: **#203** (`feat/ios-client`, w
 **Code**
 - [ ] **TODO-1** Open-in for `.pem` / `.key` / `.crt` (only `.cakerauth` is declared in `Info.plist` / `project.yml` today).
 - [x] **TODO-2** "Import from iCloud…" from the failure view — closed 2026-12-03 as covered by **Edit Server** (`VirtualMachineListView`), which opens the editor where "Import from iCloud…" lives. Checked on a real device: delete the certificate with `auth delete`, the failure view shows Try Again / Edit Server, Edit Server, import a new certificate, it works. There is no dedicated import button in the failure view itself.
-- [ ] **TODO-3** Phase 4 (optional): manage client certificates from the app (list, create, delete, renew via the `Certificate` RPC).
+- [x] **TODO-3** Phase 4 (optional): manage client certificates from the app (list, create, delete, renew via the `Certificate` RPC).
 - [x] **TODO-4** Localize the new iOS strings — done 2026-12-03: `iOS/CakerMobile/Resources/Localizable.xcstrings` (French) added in `c8ff44de`.
 
 **Tests / verification**
 - [x] **TODO-5** Run `cakectl auth create` (default iCloud delivery) against a live service: the address hint comes from `Client.Options.address`.
 - [x] **TODO-6** Dropped 2026-12-03: tests run through SwiftPM only (`swift test`), not through the Xcode test target `CakerTests`, which no longer builds anyway (missing module dependencies, deleted test plan). Nothing was added to the `.pbxproj` files.
-- [ ] **TODO-7** Check the iPad Pro 13" simulator layout (import sheet, failure view, badge).
+- [x] **TODO-7** Check the iPad Pro 13" simulator layout (import sheet, failure view, badge) — done 2026-12-03 (user).
 - [x] **TODO-8** Fix the 2 pre-existing `OSIconTests` failures (`darwin` vs `mac`), unrelated to this work.
 
 **Needs a physical device or the account owner**
@@ -396,13 +396,13 @@ Legend: **Done** = built and checked as described; **Partly** = checked, with a 
 | 3 Expired / not-yet-valid certificate refused with its date | Done | `tlsConfiguration`, `TLSFailureTests`. Works on a real device (user, 2026-12-03). |
 | 3 Refusal messages (unknown, required, verify failed) | Done | Texts captured from a live service. Works on a real device (user, 2026-12-03). |
 | 3 Expiry badge on the server list, Edit Server shortcut | Done | Simulator. Works on a real device (user, 2026-12-03). |
-| 4 Manage certificates from the app | Open (optional) | TODO-3. |
+| 4 Manage certificates from the app | Done (simulator) | List, delete, renew (reconnect, sheet survives, "Delete the old certificate?" offered, old one removed from `caked auth list`) checked on the iPhone 17 simulator against a throwaway mTLS service; create call covered by `LiveServiceTests.testClientCertificateLifecycle`; the create form could not be typed into by the simulator tool, and ShareLink was not exercised. French strings added. Real device not checked. |
 | 5 Kit unit tests | Done | 51 tests, 5 live ones skipped, 0 failures; the two `OSIconTests` assertions now expect `darwin` (TODO-8, 2026-12-03). |
 | 5 Live mTLS with a certificate from `auth create`, then `auth delete` | Done | Throwaway services, both modes. Works on a real device (user, 2026-12-03). |
 | 6 Password **or** certificate on one service | Done | Live: certificate alone, password alone, wrong password, deleted certificate. Real device confirmed by the user (2026-12-03). |
 | 6 Deleted certificate closes the open connection | Done | Live in both modes (`testOpenConnectionIsClosedWhenTheCertificateIsDeleted`). Real device: the user reported the hole, the fix itself is not re-checked on the phone yet. |
 | Real iCloud container, signed `caked`/`cakectl`, device import | Partly | Sync from a signed `caked` / `cakectl` to a real device, import and connection work (TODO-9, user, 2026-12-03). Not checked: the pickers, AirDrop / Files, two devices and the sync delay, the device keychain after a reinstall (TODO-10). |
-| iPad layout | Open | TODO-7. |
+| iPad layout | Done | TODO-7: import sheet, failure view and badge checked on the iPad Pro 13" simulator (user, 2026-12-03). |
 | `ClientAuthDeliveryTests` in the Xcode test target | Dropped | TODO-6: no tests through Xcode, SwiftPM only (`swift test`). The Xcode `CakerTests` target does not build before or after (`VirtualInstallSPI`, `CVaporBcrypt`) and the `Caker` scheme refers to a deleted test plan; left as is. |
 | App Store Connect iOS platform on `com.aldunelabs.caker` | Open | TODO-11. |
 

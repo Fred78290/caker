@@ -96,6 +96,23 @@ final class AppModel {
 		}
 	}
 
+	/// Makes a server use a certificate the service just issued: the CA, certificate and key replace the stored ones, the server
+	/// switches to mutual TLS and the session reconnects with them. The password is kept: a service that has one accepts either.
+	func useCertificate(_ issued: IssuedClientCertificate, for id: UUID) {
+		guard var profile = servers.first(where: { $0.id == id }) else {
+			return
+		}
+
+		var secrets = self.secrets(for: id)
+
+		secrets.caCertificatePEM = issued.caCertificatePEM
+		secrets.clientCertificatePEM = issued.certificatePEM
+		secrets.clientKeyPEM = issued.keyPEM
+		profile.security = .mutualTLS
+
+		save(profile, secrets: secrets)
+	}
+
 	func remove(_ id: UUID) {
 		do {
 			if id == selectedServerID {
