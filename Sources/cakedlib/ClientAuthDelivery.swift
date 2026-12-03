@@ -73,6 +73,25 @@ public struct ICloudAuthLocation: Sendable {
 		return ICloudAuthLocation(directory: directory, kind: .drive)
 	}
 
+	/// Writes through `NSFileCoordinator`. A plain write into the iCloud container is not noticed by the iCloud daemon until
+	/// something looks at the folder (Finder opening it), so the upload would not start by itself.
+	public static func writeCoordinated(_ data: Data, to url: URL) throws {
+		var coordinationError: NSError?
+		var writeError: Error?
+
+		NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { target in
+			do {
+				try data.write(to: target, options: .atomic)
+			} catch {
+				writeError = error
+			}
+		}
+
+		if let error = coordinationError ?? writeError {
+			throw error
+		}
+	}
+
 	/// Whether `auth create` can put a bundle in iCloud on this Mac. Creates nothing.
 	public static func isAvailable(override: String? = nil) -> Bool {
 		(try? resolve(override: override, create: false)) != nil
@@ -236,7 +255,7 @@ public enum ClientAuthDelivery {
 				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
 			}
 
-			try bundle.encoded().write(to: url, options: .atomic)
+			try ICloudAuthLocation.writeCoordinated(bundle.encoded(), to: url)
 
 			bundleURL = url
 			icloud = .init(bundle: url.path(percentEncoded: false), location: location.kind, encrypted: code != nil, pairingCode: options.passphrase == nil ? code : nil)
