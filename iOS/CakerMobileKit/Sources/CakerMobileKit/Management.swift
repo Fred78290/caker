@@ -9,6 +9,7 @@ import Foundation
 import GRPC
 
 public typealias ProtoImageSource = Caked_Caked.Configuration.ImageSource
+public typealias ProtoDiskFormat = Caked_Caked.Configuration.DiskFormat
 
 // MARK: - Images
 
@@ -131,11 +132,33 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 	public var autoinstall: Bool
 	/// Start the VM once built (`Launch` instead of `Build`).
 	public var start: Bool
+	/// Forward the guest's listening ports to the host as they open (`--dynamic-port-forwarding`).
+	public var dynamicPortForwarding: Bool
+	/// Predictable network interface names in the guest (`--net-ifnames`); caked turns it off when a request doesn't say.
+	public var ifnames: Bool
+	/// macOS guests: allow suspending the VM.
+	public var suspendable: Bool
+	/// Linux guests: show the guest's windows on the Mac.
+	public var seamless: Bool
+	/// A PackerLite template (YAML) for the unattended installation of an ISO, replacing the built-in one of the distribution.
+	public var provisionTemplate: String
+	/// `${var.<key>}` values for the template of an unattended installation.
+	public var provisionVariables: [ProvisionVariable]
+	/// The root disk's format of an installer build; `nil` is caked's own default (ASIF on macOS 26, else raw). Cloud images are always raw.
+	public var diskFormat: ProtoDiskFormat?
+	/// The VM's display size; `nil` is caked's default (1024x768).
+	public var displaySize: DisplaySize?
+	/// Guest ports forwarded to the Mac.
+	public var portForwards: [PortForward]
+	/// Folders of the Mac shared with the guest.
+	public var directoryShares: [DirectoryShare]
 
 	public init(
 		name: String = "", image: String = "", catalogID: String? = nil, imageSource: ProtoImageSource = .cloud, cpuCount: UInt32 = 2, memoryMiB: UInt64 = 2048,
 		diskGiB: UInt64 = 20, user: String = "admin", password: String = "", sshPasswordAuthentication: Bool = false, sshAuthorizedKey: String = "",
-		autostart: Bool = false, nested: Bool = true, autoinstall: Bool = true, start: Bool = true
+		autostart: Bool = false, nested: Bool = true, autoinstall: Bool = true, start: Bool = true, dynamicPortForwarding: Bool = false, ifnames: Bool = true,
+		suspendable: Bool = false, seamless: Bool = false, provisionTemplate: String = "", provisionVariables: [ProvisionVariable] = [],
+		diskFormat: ProtoDiskFormat? = nil, displaySize: DisplaySize? = nil, portForwards: [PortForward] = [], directoryShares: [DirectoryShare] = []
 	) {
 		self.name = name
 		self.image = image
@@ -152,6 +175,35 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 		self.nested = nested
 		self.autoinstall = autoinstall
 		self.start = start
+		self.dynamicPortForwarding = dynamicPortForwarding
+		self.ifnames = ifnames
+		self.suspendable = suspendable
+		self.seamless = seamless
+		self.provisionTemplate = provisionTemplate
+		self.provisionVariables = provisionVariables
+		self.diskFormat = diskFormat
+		self.displaySize = displaySize
+		self.portForwards = portForwards
+		self.directoryShares = directoryShares
+	}
+
+	/// Whether the image is a Windows installer (caked installs those itself, and they have no seamless windows).
+	public var isWindows: Bool {
+		[image, catalogID ?? ""].contains { text in
+			let lowered = text.lowercased()
+
+			return lowered.contains("windows") || lowered.contains("win11") || lowered.contains("win10")
+		}
+	}
+
+	/// Seamless windows exist for Linux guests only (not macOS, not Windows, not a template).
+	public var supportsSeamless: Bool {
+		imageSource != .ipsw && imageSource != .template && isWindows == false
+	}
+
+	/// Whether the unattended installation reads a PackerLite template and variables (ISO and IPSW installers, not Windows).
+	public var usesProvisioning: Bool {
+		ImageReference.isInstaller(imageSource) && autoinstall && isWindows == false
 	}
 
 	/// VM names caked accepts (`[A-Za-z0-9._-]`, no slash).
@@ -161,8 +213,39 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 
 	/// What's wrong with the draft, checked like `cakectl build` does, nil when it can be sent.
 	public var problem: String? {
+		problem(existingNames: [])
+	}
+
+	/// User names caked accepts for the VM's account.
+	public static func isValidUser(_ user: String) -> Bool {
+		user.range(of: #"^[A-Za-z_][A-Za-z0-9._-]{0,31}$"#, options: .regularExpression) != nil
+	}
+
+	/// Whether every line of the field looks like a public key (`ssh-ed25519 AAAA… comment`); an empty field is fine.
+	public static func isValidPublicKey(_ text: String) -> Bool {
+		let prefixes = ["ssh-", "ecdsa-sha2-", "sk-ssh-", "sk-ecdsa-"]
+
+		return text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.isEmpty == false }.allSatisfy { line in
+			prefixes.contains(where: { line.hasPrefix($0) }) && line.split(separator: " ").count >= 2
+		}
+	}
+
+	/// The same, also refusing a name the service already has.
+	public func problem(existingNames: Set<String>) -> String? {
 		if Self.isValidName(name) == false {
 			return String(localized: "Give the VM a name: letters, digits, '.', '_' and '-'")
+		}
+
+		if existingNames.contains(name) {
+			return String(localized: "A virtual machine named \(name) already exists")
+		}
+
+		if Self.isValidUser(user) == false {
+			return String(localized: "Give the user a name: letters, digits, '.', '_' and '-', starting with a letter")
+		}
+
+		if Self.isValidPublicKey(sshAuthorizedKey) == false {
+			return String(localized: "The SSH public key must look like 'ssh-ed25519 AAAA… name'")
 		}
 
 		if image.trimmingCharacters(in: .whitespaces).isEmpty && catalogID == nil {
@@ -179,8 +262,57 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 			}
 		}
 
+		if usesProvisioning {
+			if provisionTemplate.utf8.count > Self.maximumTemplateBytes {
+				return String(localized: "The provisioning template is too large")
+			}
+
+			if let variable = provisionVariables.first(where: { $0.problem != nil }), let problem = variable.problem {
+				return problem
+			}
+
+			let keys = usedProvisionVariables.map(\.key)
+
+			if Set(keys).count != keys.count {
+				return String(localized: "A provisioning variable is defined twice")
+			}
+		}
+
+		if let problem = displaySize?.problem ?? usedPortForwards.compactMap(\.problem).first ?? usedDirectoryShares.compactMap(\.problem).first {
+			return problem
+		}
+
+		let hostPorts = usedPortForwards.filter { $0.kind == .port }.compactMap { Int($0.host) }
+
+		if Set(hostPorts).count != hostPorts.count {
+			return String(localized: "A host port is forwarded twice")
+		}
+
+		let hostSockets = usedPortForwards.filter { $0.kind == .socket }.map(\.hostPath)
+
+		if Set(hostSockets).count != hostSockets.count {
+			return String(localized: "A socket of the Mac is forwarded twice")
+		}
+
 		return nil
 	}
+
+	/// The forwards and shares that are sent: the rows nothing was typed in are left out.
+	public var usedPortForwards: [PortForward] {
+		portForwards.filter { $0.isBlank == false }
+	}
+
+	public var usedDirectoryShares: [DirectoryShare] {
+		directoryShares.filter { $0.isBlank == false }
+	}
+
+	/// The variables that are sent: the rows nothing was typed in are left out.
+	public var usedProvisionVariables: [ProvisionVariable] {
+		provisionVariables.filter { $0.isBlank == false }
+	}
+
+	/// A YAML template is a few kilobytes; this only keeps a wrong file (a disk image) from being sent.
+	public static let maximumTemplateBytes = 512 * 1024
 
 	var request: Caked_Caked.VMRequest.CommonBuildRequest {
 		.with {
@@ -194,6 +326,45 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 			$0.nested = nested
 			$0.imageSource = imageSource
 			$0.autoinstall = ImageReference.isInstaller(imageSource) && autoinstall
+			$0.dynamicPortForwarding = dynamicPortForwarding
+			$0.ifnames = ifnames
+
+			if imageSource == .ipsw {
+				$0.suspendable = suspendable
+			} else if supportsSeamless {
+				$0.seamless = seamless
+			}
+
+			if ImageReference.isInstaller(imageSource), let diskFormat {
+				$0.diskFormat = diskFormat
+			}
+
+			if let displaySize {
+				$0.screenSize = .with {
+					$0.width = Int32(displaySize.width)
+					$0.height = Int32(displaySize.height)
+				}
+			}
+
+			if usedPortForwards.isEmpty == false {
+				$0.forwardedPort = usedPortForwards.map(\.wireValue).joined(separator: "|")
+			}
+
+			if usedDirectoryShares.isEmpty == false {
+				$0.mounts = usedDirectoryShares.map(\.wireValue).joined(separator: "|")
+			}
+
+			if usesProvisioning {
+				let template = provisionTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
+
+				if imageSource == .iso && template.isEmpty == false {
+					$0.provisionTemplate = Data(provisionTemplate.utf8)
+				}
+
+				if usedProvisionVariables.isEmpty == false {
+					$0.provisionVars = usedProvisionVariables.map(\.wireValue).joined(separator: "|")
+				}
+			}
 
 			let image = self.image.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -215,6 +386,337 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 				$0.sshAuthorizedKey = key
 			}
 		}
+	}
+}
+
+/// The VM's display size in pixels.
+public struct DisplaySize: Hashable, Sendable {
+	public static let standard = DisplaySize(width: 1024, height: 768)
+	public static let range = 320...7680
+
+	public var width: Int
+	public var height: Int
+
+	public init(width: Int, height: Int) {
+		self.width = width
+		self.height = height
+	}
+
+	public var problem: String? {
+		Self.range.contains(width) && Self.range.contains(height) ? nil : String(localized: "The display size must be between \(Self.range.lowerBound) and \(Self.range.upperBound) pixels")
+	}
+}
+
+/// A guest port or Unix socket forwarded to the Mac (`--forward-port host:guest/proto`, or `proto:/mac/socket:/guest/socket`).
+public struct PortForward: Identifiable, Hashable, Sendable {
+	public enum Proto: String, CaseIterable, Sendable {
+		case tcp
+		case udp
+		case both
+	}
+
+	public enum Kind: Sendable {
+		case port
+		case socket
+	}
+
+	public var id = UUID()
+	public var kind: Kind
+	/// The port on the Mac.
+	public var host: String
+	/// The port in the guest; the Mac's own number when empty.
+	public var guest: String
+	/// For a socket, the path on the Mac (`~` for its home) and in the guest.
+	public var hostPath: String
+	public var guestPath: String
+	public var proto: Proto
+
+	/// The longest socket path macOS accepts.
+	public static let maximumPathBytes = 103
+
+	public init(host: String = "", guest: String = "", proto: Proto = .tcp) {
+		self.kind = .port
+		self.host = host
+		self.guest = guest
+		self.hostPath = ""
+		self.guestPath = ""
+		self.proto = proto
+	}
+
+	public init(hostPath: String, guestPath: String, proto: Proto = .tcp) {
+		self.kind = .socket
+		self.host = ""
+		self.guest = ""
+		self.hostPath = hostPath
+		self.guestPath = guestPath
+		self.proto = proto
+	}
+
+	public var isBlank: Bool {
+		kind == .port ? host.isEmpty && guest.isEmpty : hostPath.isEmpty && guestPath.isEmpty
+	}
+
+	/// `<host>:<guest>/<proto>`, or `<proto>:<host path>:<guest path>` for a socket: what `TunnelAttachement(argument:)` reads.
+	public var wireValue: String {
+		switch kind {
+		case .port:
+			"\(host):\(guest.isEmpty ? host : guest)/\(proto.rawValue)"
+		case .socket:
+			"\(proto.rawValue):\(hostPath):\(guestPath)"
+		}
+	}
+
+	public var problem: String? {
+		if isBlank {
+			return nil
+		}
+
+		switch kind {
+		case .port:
+			func valid(_ text: String) -> Bool {
+				text.allSatisfy(\.isASCII) && text.allSatisfy(\.isNumber) && (UInt16(text).map { $0 > 0 } ?? false)
+			}
+
+			if valid(host) == false || (guest.isEmpty == false && valid(guest) == false) {
+				return String(localized: "Ports are numbers from 1 to 65535")
+			}
+		case .socket:
+			if hostPath.isEmpty || guestPath.isEmpty {
+				return String(localized: "Give the socket on the Mac and the one in the VM")
+			}
+
+			if [hostPath, guestPath].contains(where: { $0.contains(":") || $0.contains(",") || $0.contains("|") }) {
+				return String(localized: "Paths can't contain ':', ',' or '|'")
+			}
+
+			if hostPath.hasPrefix("/") == false && hostPath.hasPrefix("~") == false || guestPath.hasPrefix("/") == false {
+				return String(localized: "The socket on the Mac starts with / or ~, the one in the VM with /")
+			}
+
+			if proto == .both {
+				return String(localized: "A socket is tcp or udp")
+			}
+
+			if hostPath.utf8.count > Self.maximumPathBytes || guestPath.utf8.count > Self.maximumPathBytes {
+				return String(localized: "A socket path is too long")
+			}
+		}
+
+		return nil
+	}
+}
+
+/// A well-known service, to forward its port without knowing the number.
+public struct KnownService: Identifiable, Hashable, Sendable {
+	public enum Category: String, CaseIterable, Sendable {
+		case remoteAccess
+		case web
+		case database
+		case messaging
+		case files
+		case infrastructure
+	}
+
+	public var id: String { "\(name)-\(guestPort)-\(proto.rawValue)" }
+	public let name: String
+	public let category: Category
+	public let guestPort: Int
+	public let proto: PortForward.Proto
+	/// The port to use on the Mac: the same number, except below 1024 (reserved, and often taken by the Mac itself).
+	public let suggestedHostPort: Int
+	/// A Unix socket service: its path on the Mac and in the guest (the ports are then 0).
+	public let hostSocket: String?
+	public let guestSocket: String?
+
+	public var isSocket: Bool { hostSocket != nil }
+
+	public init(_ name: String, _ category: Category, _ guestPort: Int, _ proto: PortForward.Proto = .tcp, host: Int? = nil) {
+		self.name = name
+		self.category = category
+		self.guestPort = guestPort
+		self.proto = proto
+		self.suggestedHostPort = host ?? (guestPort < 1024 ? guestPort + (guestPort < 100 ? 2200 : 8000) : guestPort)
+		self.hostSocket = nil
+		self.guestSocket = nil
+	}
+
+	public init(_ name: String, _ category: Category, hostSocket: String, guestSocket: String) {
+		self.name = name
+		self.category = category
+		self.guestPort = 0
+		self.proto = .tcp
+		self.suggestedHostPort = 0
+		self.hostSocket = hostSocket
+		self.guestSocket = guestSocket
+	}
+
+	public static let all: [KnownService] = [
+		KnownService("SSH", .remoteAccess, 22, host: 2222),
+		KnownService("RDP", .remoteAccess, 3389),
+		KnownService("VNC", .remoteAccess, 5900),
+		KnownService("Cockpit", .remoteAccess, 9090),
+
+		KnownService("HTTP", .web, 80, host: 8080),
+		KnownService("HTTPS", .web, 443, host: 8443),
+		KnownService("HTTP (alternate)", .web, 8080, host: 18080),
+		KnownService("Node.js / Grafana", .web, 3000),
+
+		KnownService("MySQL / MariaDB", .database, 3306),
+		KnownService("PostgreSQL", .database, 5432),
+		KnownService("Redis", .database, 6379),
+		KnownService("MongoDB", .database, 27017),
+		KnownService("Elasticsearch", .database, 9200),
+
+		KnownService("RabbitMQ", .messaging, 5672),
+		KnownService("RabbitMQ management", .messaging, 15672),
+		KnownService("MQTT", .messaging, 1883),
+		KnownService("Kafka", .messaging, 9092),
+		KnownService("SMTP", .messaging, 25, host: 2525),
+
+		KnownService("FTP", .files, 21, host: 2121),
+		KnownService("SMB", .files, 445, host: 4445),
+		KnownService("NFS", .files, 2049),
+
+		KnownService("DNS", .infrastructure, 53, .udp, host: 5353),
+		KnownService("Kubernetes API", .infrastructure, 6443),
+		KnownService("Docker", .infrastructure, 2375),
+		KnownService("Docker socket", .infrastructure, hostSocket: "~/.docker/run/docker.sock", guestSocket: "/var/run/docker.sock"),
+		KnownService("containerd socket", .infrastructure, hostSocket: "~/.containerd/containerd.sock", guestSocket: "/run/containerd/containerd.sock"),
+		KnownService("Prometheus", .infrastructure, 9090),
+	]
+
+	public static func services(in category: Category) -> [KnownService] {
+		all.filter { $0.category == category }
+	}
+}
+
+extension PortForward {
+	/// The forward of a known service, on its suggested port of the Mac or the next free one (not in `used`).
+	public init(service: KnownService, avoiding used: Set<Int>) {
+		if let hostSocket = service.hostSocket, let guestSocket = service.guestSocket {
+			self.init(hostPath: hostSocket, guestPath: guestSocket)
+			return
+		}
+
+		var host = service.suggestedHostPort
+
+		while used.contains(host) && host < 65535 {
+			host += 1
+		}
+
+		self.init(host: String(host), guest: String(service.guestPort), proto: service.proto)
+	}
+}
+
+/// A folder of the Mac shared with the guest (`--mount source[:destination][,ro]`).
+public struct DirectoryShare: Identifiable, Hashable, Sendable {
+	public var id = UUID()
+	/// A path on the Mac, `~` for its home.
+	public var source: String
+	/// Where it appears in the guest; caked chooses when empty.
+	public var destination: String
+	public var readOnly: Bool
+
+	public init(source: String = "", destination: String = "", readOnly: Bool = false) {
+		self.source = source
+		self.destination = destination
+		self.readOnly = readOnly
+	}
+
+	public var isBlank: Bool { source.isEmpty && destination.isEmpty }
+
+	/// `<source>[:<destination>][,ro]`; `:`, `,` and `|` are separators there, so they can't be part of a path.
+	public var wireValue: String {
+		var value = source
+
+		if destination.isEmpty == false {
+			value += ":\(destination)"
+		}
+
+		return readOnly ? value + ",ro" : value
+	}
+
+	public var problem: String? {
+		if isBlank {
+			return nil
+		}
+
+		if source.isEmpty {
+			return String(localized: "Give the folder to share")
+		}
+
+		if [source, destination].contains(where: { $0.contains(":") || $0.contains(",") || $0.contains("|") }) {
+			return String(localized: "Paths can't contain ':', ',' or '|'")
+		}
+
+		if source.hasPrefix("/") == false && source.hasPrefix("~") == false {
+			return String(localized: "The folder is a path on the Mac, starting with / or ~")
+		}
+
+		return nil
+	}
+}
+
+/// A `${var.<key>}` value of an unattended installation's template (`--var key=value`).
+public struct ProvisionVariable: Identifiable, Hashable, Sendable, Codable {
+	public var id = UUID()
+	public var key: String
+	public var value: String
+
+	public init(key: String = "", value: String = "") {
+		self.key = key
+		self.value = value
+	}
+
+	/// What goes on the wire; `=` and `|` are the separators there, so they can't be part of a key or a value.
+	public var wireValue: String { "\(key)=\(value)" }
+
+	/// A row nothing was typed in (just added): it is ignored, not an error.
+	public var isBlank: Bool { key.isEmpty && value.isEmpty }
+
+	public var problem: String? {
+		if isBlank {
+			return nil
+		}
+
+		if key.isEmpty {
+			return String(localized: "A provisioning variable needs a name")
+		}
+
+		if [key, value].contains(where: { $0.contains("=") || $0.contains("|") }) {
+			return String(localized: "Provisioning variables can't contain '=' or '|'")
+		}
+
+		if key.contains(where: \.isWhitespace) {
+			return String(localized: "A provisioning variable name can't contain spaces")
+		}
+
+		return nil
+	}
+
+	/// Values that must not be shown as typed (`password`, `redhat_password`…).
+	public var isSecret: Bool { key.lowercased().contains("password") }
+}
+
+/// The provisioning variables last used, kept on the device so the next VM starts with them (like the Mac's `ProvisionVariables.json`).
+public struct ProvisionVariableStore {
+	private let defaults: UserDefaults
+	private static let key = "ProvisionVariables"
+
+	public init(defaults: UserDefaults = .standard) {
+		self.defaults = defaults
+	}
+
+	public func load() -> [ProvisionVariable] {
+		guard let data = defaults.data(forKey: Self.key), let list = try? JSONDecoder().decode([ProvisionVariable].self, from: data) else {
+			return []
+		}
+
+		return list
+	}
+
+	public func save(_ variables: [ProvisionVariable]) {
+		defaults.set(try? JSONEncoder().encode(variables), forKey: Self.key)
 	}
 }
 

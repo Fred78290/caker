@@ -497,7 +497,7 @@ struct ServerEditorView: View {
 	}
 }
 
-extension CredentialProblem: Hashable {
+extension CredentialProblem {
 	var message: String {
 		switch self {
 		case .missingCertificate:

@@ -19,6 +19,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
 	<string>Caker</string>
 	<key>CFBundleExecutable</key>
