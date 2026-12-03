@@ -1,0 +1,7 @@
+# GitGuardian: the test fixtures hold throwaway certificates, keys and passwords that never leave the tests
+# (made with openssl for CredentialFixtures, fake passwords for the live and relay tests), not real secrets.
+version: 2
+secret:
+  ignored-paths:
+    - iOS/CakerMobileKit/Tests/**
+    - Tests/**
