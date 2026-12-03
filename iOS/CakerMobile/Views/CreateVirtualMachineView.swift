@@ -88,7 +88,12 @@ struct CreateVirtualMachineView: View {
 
 	/// Why Create is disabled, nil when the form can be sent.
 	private var blockingProblem: String? {
-		urlError ?? draft.problem(existingNames: Set(session.virtualMachines.map(\.name)), capabilities: session.capabilities)
+		// While the VM is being created it shows up in the service's list (built, not started yet): that is this very creation.
+		if running {
+			return nil
+		}
+
+		return urlError ?? draft.problem(existingNames: Set(session.virtualMachines.map(\.name)), capabilities: session.capabilities)
 	}
 
 	private var urlError: String? {
