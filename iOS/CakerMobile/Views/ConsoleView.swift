@@ -46,6 +46,7 @@ struct ConsoleView: View {
 		var viewSize: CGSize
 		var connected: Bool
 		var enabled: Bool
+		var keyboardUp: Bool
 	}
 
 	init(session: ServerSession, name: String) {
@@ -62,10 +63,17 @@ struct ConsoleView: View {
 				VNCDisplay(vnc: vnc, showKeyboard: $showKeyboard, resetZoomToken: resetZoomToken, keyboardMode: keyboardMode)
 					// The keyboard never shrinks the screen: it overlaps it, or the picture scrolls (see `ConsoleKeyboardMode`).
 					.ignoresSafeArea(.keyboard)
-					.onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
+					.onGeometryChange(for: CGSize.self) { $0.size } action: {
+						// While the keyboard is up the console keeps the size it had: whatever the layout does meanwhile must not
+						// reach the VM's display.
+						if showKeyboard == false {
+							viewSize = $0
+						}
+					}
 
 				overlay
 			}
+			.ignoresSafeArea(.keyboard)
 			.navigationTitle(name)
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbarBackground(.visible, for: .navigationBar)
@@ -121,7 +129,7 @@ struct ConsoleView: View {
 		.task {
 			await vnc.start(with: session)
 		}
-		.task(id: FitRequest(viewSize: viewSize, connected: vnc.state == .connected, enabled: fitsVMDisplay)) {
+		.task(id: FitRequest(viewSize: viewSize, connected: vnc.state == .connected, enabled: fitsVMDisplay, keyboardUp: showKeyboard)) {
 			await fitVMDisplay()
 		}
 		.onChange(of: fitsVMDisplay) {
@@ -134,7 +142,7 @@ struct ConsoleView: View {
 
 	/// Resizes the VM's display to the console once its size has settled (a rotation goes through several sizes).
 	private func fitVMDisplay() async {
-		guard fitsVMDisplay, vnc.state == .connected, let target = ConsoleDisplayFit.size(for: viewSize, screenScale: UIScreen.main.scale) else {
+		guard fitsVMDisplay, showKeyboard == false, vnc.state == .connected, let target = ConsoleDisplayFit.size(for: viewSize, screenScale: UIScreen.main.scale) else {
 			return
 		}
 
@@ -237,7 +245,9 @@ private struct VNCDisplay: UIViewRepresentable {
 /// - keyboard (software, with Esc/Tab/Ctrl/Alt/arrow keys above it, or hardware).
 final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 	private let vnc: VNCSession
-	private let imageLayer = CALayer()
+	/// The picture lives in a subview, not a bare sublayer, so the keyboard's animation can move it (UIKit only animates backing layers).
+	private let imageHost = UIView()
+	private var imageLayer: CALayer { imageHost.layer }
 	private var zoom: CGFloat = 1
 	private var offset: CGPoint = .zero
 	private var dragButtonDown = false
@@ -276,10 +286,10 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		isMultipleTouchEnabled = true
 		clipsToBounds = true
 
+		imageHost.isUserInteractionEnabled = false
 		imageLayer.contentsGravity = .resize
 		imageLayer.magnificationFilter = .linear
-		imageLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
-		layer.addSublayer(imageLayer)
+		addSubview(imageHost)
 
 		vnc.onFrame = { [weak self] image in
 			self?.imageLayer.contents = image
@@ -341,10 +351,12 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		}
 
 		let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? TimeInterval ?? 0.25
+		let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? UInt(UIView.AnimationCurve.easeInOut.rawValue)
 
 		keyboardOverlap = overlap
 		setNeedsLayout()
-		UIView.animate(withDuration: duration) {
+		// The same duration and curve as the keyboard, so the picture moves with it.
+		UIView.animate(withDuration: duration, delay: 0, options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState]) {
 			self.layoutIfNeeded()
 		}
 	}
@@ -352,7 +364,7 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 	override func layoutSubviews() {
 		super.layoutSubviews()
 		clampOffset()
-		imageLayer.frame = imageFrame
+		imageHost.frame = imageFrame
 	}
 
 	/// A view point in framebuffer pixels.
