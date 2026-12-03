@@ -261,10 +261,14 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
 	/// How much of the view the keyboard (with its key bar) covers.
 	private var keyboardOverlap: CGFloat = 0
+	/// How far the user moved the picture up while the keyboard is up; `nil` is the mode's own position (all the way up in scroll
+	/// mode, not at all in overlap mode). Forgotten when the keyboard shows or hides.
+	private var keyboardScroll: CGFloat?
 
 	var keyboardMode: ConsoleKeyboardMode = .scroll {
 		didSet {
 			if keyboardMode != oldValue {
+				keyboardScroll = nil
 				setNeedsLayout()
 			}
 		}
@@ -310,6 +314,13 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
 	/// Where the whole framebuffer is drawn, in view points.
 	private var imageFrame: CGRect {
+		let frame = baseImageFrame
+
+		return frame.offsetBy(dx: 0, dy: -keyboardShift(for: frame))
+	}
+
+	/// The same, before the keyboard moves it.
+	private var baseImageFrame: CGRect {
 		guard framebufferSize.width > 0, framebufferSize.height > 0, bounds.width > 0, bounds.height > 0 else {
 			return bounds
 		}
@@ -317,18 +328,27 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		let fit = min(bounds.width / framebufferSize.width, bounds.height / framebufferSize.height) * zoom
 		let size = CGSize(width: framebufferSize.width * fit, height: framebufferSize.height * fit)
 
-		let frame = CGRect(x: (bounds.width - size.width) / 2 + offset.x, y: (bounds.height - size.height) / 2 + offset.y, width: size.width, height: size.height)
-
-		return frame.offsetBy(dx: 0, dy: -keyboardShift(for: frame))
+		return CGRect(x: (bounds.width - size.width) / 2 + offset.x, y: (bounds.height - size.height) / 2 + offset.y, width: size.width, height: size.height)
 	}
 
-	/// In scroll mode, how far the picture moves up so its bottom is above the keyboard (never more than the keyboard's height).
-	private func keyboardShift(for frame: CGRect) -> CGFloat {
-		guard keyboardMode == .scroll, keyboardOverlap > 0 else {
+	/// How far the picture can move up so that its bottom is above the keyboard (never more than the keyboard's height).
+	private func maxKeyboardShift(for frame: CGRect) -> CGFloat {
+		guard keyboardOverlap > 0 else {
 			return 0
 		}
 
 		return min(max(frame.maxY - (bounds.height - keyboardOverlap), 0), keyboardOverlap)
+	}
+
+	/// How far the picture is moved up now: where the user left it, else the mode's own position.
+	private func keyboardShift(for frame: CGRect) -> CGFloat {
+		let maxShift = maxKeyboardShift(for: frame)
+
+		guard maxShift > 0 else {
+			return 0
+		}
+
+		return min(max(keyboardScroll ?? (keyboardMode == .scroll ? maxShift : 0), 0), maxShift)
 	}
 
 	@objc private func keyboardFrameChanged(_ notification: Notification) {
@@ -354,6 +374,7 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? UInt(UIView.AnimationCurve.easeInOut.rawValue)
 
 		keyboardOverlap = overlap
+		keyboardScroll = nil
 		setNeedsLayout()
 		// The same duration and curve as the keyboard, so the picture moves with it.
 		UIView.animate(withDuration: duration, delay: 0, options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState]) {
@@ -499,6 +520,13 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		if zoom > 1.01 {
 			offset.x += translation.x
 			offset.y += translation.y
+			recognizer.setTranslation(.zero, in: self)
+			setNeedsLayout()
+		} else if maxKeyboardShift(for: baseImageFrame) > 0 {
+			// The keyboard covers part of the picture: the fingers move the picture above it, to reach the input.
+			let frame = baseImageFrame
+
+			keyboardScroll = min(max(keyboardShift(for: frame) - translation.y, 0), maxKeyboardShift(for: frame))
 			recognizer.setTranslation(.zero, in: self)
 			setNeedsLayout()
 		} else {
