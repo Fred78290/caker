@@ -96,6 +96,40 @@ final class LiveServiceTests: XCTestCase {
 		await connection.close()
 	}
 
+	/// With `CAKER_MOBILE_TEST_REVOKE_COMMAND` (a shell command that deletes the client certificate in use, e.g.
+	/// `CAKE_HOME=… caked auth delete phone`): a connection that is already open stops working once the certificate is deleted.
+	func testOpenConnectionIsClosedWhenTheCertificateIsDeleted() async throws {
+		guard let command = ProcessInfo.processInfo.environment["CAKER_MOBILE_TEST_REVOKE_COMMAND"] else {
+			throw XCTSkip("CAKER_MOBILE_TEST_REVOKE_COMMAND is not set")
+		}
+
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+
+		_ = try await connection.listVirtualMachines()
+
+		let process = Process()
+
+		process.executableURL = URL(fileURLWithPath: "/bin/sh")
+		process.arguments = ["-c", command]
+		try process.run()
+		process.waitUntilExit()
+		XCTAssertEqual(process.terminationStatus, 0, "the revoke command failed")
+
+		// The service looks again every couple of seconds.
+		try await Task.sleep(for: .seconds(6))
+
+		do {
+			_ = try await connection.listVirtualMachines()
+			XCTFail("the connection must be closed once its certificate is deleted")
+		} catch {
+			// The service closed the connection: gRPC reports it as unavailable.
+			XCTAssertNotNil(error)
+		}
+
+		await connection.close()
+	}
+
 	func testEventStreamOpensAndCancels() async throws {
 		let (profile, password) = try server()
 		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))

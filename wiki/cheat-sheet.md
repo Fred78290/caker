@@ -311,7 +311,7 @@ Against a remote service, every `cakectl` command keeps the connection options (
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert <name>.pem --tls-key <name>.key list`
 - List:
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert client.pem --tls-key client.key auth list`
-- Delete (new connections are refused, open ones stay open):
+- Delete (new connections are refused, and the service closes a connection that is already open within a few seconds):
   - `cakectl --connect tcp://<host>:5101 --ca-cert ca.pem --tls-cert client.pem --tls-key client.key auth delete <name-or-fingerprint>`
 
 ## Guest access (`cakectl`)
