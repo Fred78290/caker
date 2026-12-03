@@ -556,6 +556,13 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		return VMImageCatalog.reloadIfChanged().aliasesReply
 	}
 
+	/// The limits of this caked (name lengths, socket path length, sandbox) and the verdict on each host unix socket path asked about.
+	func capabilities(request: Caked_CapabilitiesRequest, context: GRPCAsyncServerCallContext) async throws -> Caked_Reply {
+		Caked_Reply.with {
+			$0.capabilities = CapabilitiesHandler.capabilities(socketPaths: request.socketPaths, runMode: self.runMode)
+		}
+	}
+
 	func build(request: Caked_BuildRequest, responseStream: GRPCAsyncResponseStreamWriter<Caked_BuildStreamReply>, context: GRPCAsyncServerCallContext) async throws {
 		guard let taskID = UUID(uuidString: request.taskID) else {
 			throw ServiceError(String(format: String(localized: "'%@' is not a valid task id"), request.taskID))

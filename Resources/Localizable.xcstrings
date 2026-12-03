@@ -196,6 +196,17 @@
         }
       }
     },
+    "A host unix socket path to check, repeatable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un chemin de socket unix de l'hôte à vérifier, répétable"
+          }
+        }
+      }
+    },
     "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -339,6 +350,28 @@
         }
       }
     },
+    "Show the limits of the connected caked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les limites du caked connecté"
+          }
+        }
+      }
+    },
+    "Shows the maximum length of virtual machine and network names, the longest unix socket path, whether caked is the sandboxed App Store build and where it can create sockets. Each --socket-path is checked the way caked would when it is used to forward a socket or as a socket device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche la longueur maximale des noms de machines virtuelles et de réseaux, le plus long chemin de socket unix, si caked est la version App Store (sandboxée) et où il peut créer des sockets. Chaque --socket-path est vérifié comme caked le ferait pour rediriger un socket ou comme périphérique socket."
+          }
+        }
+      }
+    },
     "The file is not a Caker client certificate bundle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -357,6 +390,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La phrase de passe doit comporter au moins %lld caractères"
+          }
+        }
+      }
+    },
+    "The socket path is %lld bytes long, the limit is %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chemin du socket fait %lld octets, la limite est de %lld"
+          }
+        }
+      }
+    },
+    "The socket path must be absolute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chemin du socket doit être absolu"
+          }
+        }
+      }
+    },
+    "The socket path must be defined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chemin du socket doit être défini"
+          }
+        }
+      }
+    },
+    "The socket path must be inside the sandbox folder %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chemin du socket doit se trouver dans le dossier du bac à sable %@"
           }
         }
       }

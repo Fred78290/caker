@@ -232,7 +232,7 @@ struct CreateNetworkView: View {
 				} header: {
 					Text("Addresses")
 				} footer: {
-					if let problem = draft.problem {
+					if let problem = draft.problem(capabilities: session.capabilities) {
 						Text(problem)
 							.foregroundStyle(.red)
 					} else {
@@ -262,7 +262,7 @@ struct CreateNetworkView: View {
 						Button("Create") {
 							create()
 						}
-						.disabled(draft.problem != nil)
+						.disabled(draft.problem(capabilities: session.capabilities) != nil)
 					}
 				}
 			}

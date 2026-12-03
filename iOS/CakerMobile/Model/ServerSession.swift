@@ -106,6 +106,8 @@ final class ServerSession {
 	/// Whether the live stream is up (screenshots and states are current).
 	private(set) var isLive = false
 	private(set) var hasLoaded = false
+	/// The service's limits (name lengths, where it can create sockets), read once per connection; nil from a caked that predates them.
+	private(set) var capabilities: ServerCapabilities?
 	var lastError: String?
 
 	init(profile: ServerProfile, secrets: ServerSecrets) {
@@ -284,6 +286,10 @@ final class ServerSession {
 			virtualMachines = list
 			state = .connected
 			hasLoaded = true
+
+			if capabilities == nil {
+				capabilities = (try? await connection.capabilities())?.capabilities
+			}
 
 			let names = Set(list.map(\.name))
 

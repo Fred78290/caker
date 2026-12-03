@@ -231,9 +231,26 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 	}
 
 	/// The same, also refusing a name the service already has.
-	public func problem(existingNames: Set<String>) -> String? {
+	///
+	/// With the service's `capabilities`, also checks what depends on it: the longest VM name, the Mac side of a socket forward
+	/// (the App Store caked only creates sockets in its own container) and the guest types it can install.
+	public func problem(existingNames: Set<String>, capabilities: ServerCapabilities? = nil) -> String? {
 		if Self.isValidName(name) == false {
 			return String(localized: "Give the VM a name: letters, digits, '.', '_' and '-'")
+		}
+
+		if let problem = capabilities?.problem(virtualMachineName: name) {
+			return problem
+		}
+
+		if let capabilities {
+			if isWindows && capabilities.supportsWindowsGuests == false {
+				return String(localized: "This service can't install Windows")
+			}
+
+			if imageSource == .ipsw && capabilities.supportsMacOSGuests == false {
+				return String(localized: "This service can't install macOS")
+			}
 		}
 
 		if existingNames.contains(name) {
@@ -278,7 +295,7 @@ public struct VirtualMachineDraft: Sendable, Equatable {
 			}
 		}
 
-		if let problem = displaySize?.problem ?? usedPortForwards.compactMap(\.problem).first ?? usedDirectoryShares.compactMap(\.problem).first {
+		if let problem = displaySize?.problem ?? usedPortForwards.compactMap({ $0.problem(capabilities: capabilities) }).first ?? usedDirectoryShares.compactMap(\.problem).first {
 			return problem
 		}
 
@@ -467,6 +484,11 @@ public struct PortForward: Identifiable, Hashable, Sendable {
 	}
 
 	public var problem: String? {
+		problem(capabilities: nil)
+	}
+
+	/// With the service's `capabilities`, a socket's path on the Mac is also checked against where that service can create one.
+	public func problem(capabilities: ServerCapabilities?) -> String? {
 		if isBlank {
 			return nil
 		}
@@ -497,8 +519,14 @@ public struct PortForward: Identifiable, Hashable, Sendable {
 				return String(localized: "A socket is tcp or udp")
 			}
 
-			if hostPath.utf8.count > Self.maximumPathBytes || guestPath.utf8.count > Self.maximumPathBytes {
+			let limit = capabilities?.maxSocketPathLength ?? Self.maximumPathBytes
+
+			if guestPath.utf8.count > limit || (capabilities == nil && hostPath.utf8.count > limit) {
 				return String(localized: "A socket path is too long")
+			}
+
+			if let problem = capabilities?.problem(hostSocketPath: hostPath) {
+				return problem
 			}
 		}
 
@@ -848,8 +876,17 @@ public struct NetworkDraft: Sendable, Equatable {
 	}
 
 	public var problem: String? {
+		problem(capabilities: nil)
+	}
+
+	/// With the service's `capabilities`, also checks the longest network name it accepts.
+	public func problem(capabilities: ServerCapabilities?) -> String? {
 		if name.range(of: #"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"#, options: .regularExpression) == nil {
 			return String(localized: "Give the network a name: letters, digits, '_' and '-'")
+		}
+
+		if let problem = capabilities?.problem(networkName: name) {
+			return problem
 		}
 
 		if name == "default" || name == "nat" {
@@ -1065,7 +1102,11 @@ extension CakedConnection {
 
 	/// Builds a VM, and starts it when `draft.start`, reporting progress as it goes.
 	public func createVirtualMachine(_ draft: VirtualMachineDraft, progress: @escaping @Sendable (BuildEvent) -> Void) async throws {
-		if let problem = draft.problem {
+		// The service has the last word: its name limits and, for the App Store caked, where it can create the sockets.
+		let sockets = draft.usedPortForwards.filter { $0.kind == .socket }.map(\.hostPath)
+		let service = try? await capabilities(checking: sockets)
+
+		if let problem = draft.problem(existingNames: [], capabilities: service?.capabilities) ?? service?.sockets.first(where: { $0.isValid == false })?.reason {
 			throw CakedClientError.configuration(problem)
 		}
 
@@ -1168,7 +1209,9 @@ extension CakedConnection {
 	// MARK: Networks
 
 	public func createNetwork(_ draft: NetworkDraft) async throws {
-		if let problem = draft.problem {
+		let service = try? await capabilities()
+
+		if let problem = draft.problem(capabilities: service?.capabilities) {
 			throw CakedClientError.configuration(problem)
 		}
 

@@ -251,4 +251,8 @@ struct CakedPasswordAuthServerInterceptor: Caked_ServiceServerInterceptorFactory
 	func makeAliasesInterceptors() -> [ServerInterceptor<Caked_Empty, Caked_Reply>] {
 		return self.interceptors()
 	}
+
+	func makeCapabilitiesInterceptors() -> [ServerInterceptor<Caked_CapabilitiesRequest, Caked_Reply>] {
+		return self.interceptors()
+	}
 }

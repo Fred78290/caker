@@ -156,6 +156,32 @@ final class LiveServiceTests: XCTestCase {
 		await connection.close()
 	}
 
+	/// The service reports its limits, and judges the Mac side of a socket the way the form does.
+	func testCapabilitiesAndSocketPathVerdicts() async throws {
+		let (profile, password) = try server()
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+
+		let long = "/tmp/" + String(repeating: "x", count: 120)
+		let result = try await connection.capabilities(checking: ["/tmp/ok.sock", "relative.sock", long])
+		let (capabilities, sockets) = try XCTUnwrap(result, "this caked predates the Capabilities call")
+
+		XCTAssertFalse(capabilities.version.isEmpty)
+		XCTAssertGreaterThan(capabilities.maxVirtualMachineNameLength, 0)
+		XCTAssertGreaterThan(capabilities.maxNetworkNameLength, 0)
+		XCTAssertEqual(capabilities.maxSocketPathLength, 103)
+		XCTAssertFalse(capabilities.cakeHome.isEmpty)
+		XCTAssertEqual(sockets.map(\.path), ["/tmp/ok.sock", "relative.sock", long])
+		XCTAssertFalse(sockets[1].isValid)
+		XCTAssertFalse(sockets[2].isValid)
+
+		// The local check says the same as the service for every path.
+		for verdict in sockets {
+			XCTAssertEqual(capabilities.problem(hostSocketPath: verdict.path) == nil, verdict.isValid, verdict.path)
+		}
+
+		await connection.close()
+	}
+
 	func testEventStreamOpensAndCancels() async throws {
 		let (profile, password) = try server()
 		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))

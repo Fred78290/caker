@@ -107,9 +107,12 @@ service Service {
   rpc CancelTask (Caked.CancelTaskRequest) returns (Caked.Reply);
   // Aliases lists the VM image catalog ids (VMImages.json) the server accepts for build/launch --alias.
   rpc Aliases (Empty) returns (Caked.Reply);
+  // Capabilities reports the server's limits (name lengths, socket path length, sandbox) and checks the given host unix socket paths.
+  rpc Capabilities (Caked.CapabilitiesRequest) returns (Caked.Reply);
 }
 
 message Empty {}
+
 
 message Caked {
   message ComposeRequest {
@@ -499,6 +502,11 @@ message Caked {
     string id = 1;
   }
 
+  message CapabilitiesRequest {
+    // Host unix socket paths to check (port forwarding, sockets); the reply carries one verdict per path.
+    repeated string socketPaths = 1;
+  }
+
   message CurrentStatusRequest {
     string name      = 1;
     int32  frequency = 2;
@@ -861,6 +869,37 @@ message Caked {
       }
 
       repeated AliasEntry aliases = 1;
+    }
+
+    message CapabilitiesReply {
+      // The verdict on one host unix socket path of the request.
+      message SocketPathCheck {
+        string path     = 1; // As sent.
+        string resolved = 2; // After `~` expansion, the path the server would really use.
+        bool   valid    = 3;
+        string reason   = 4; // Why it is refused, empty when valid.
+      }
+
+      string version      = 1;
+      string architecture = 2; // arm64 or x86_64.
+      // The App Store build: sandboxed, so host unix sockets must live in `socketDirectories`.
+      bool   sandboxed    = 3;
+      string cakeHome     = 4;
+      // What `~` expands to for the server, in a host unix socket path.
+      string userHome     = 5;
+
+      uint32 maxVirtualMachineNameLength = 6; // Depends on the length of the server's cake home.
+      uint32 maxNetworkNameLength        = 7;
+      uint32 maxSocketPathLength         = 8; // In bytes, host and guest side.
+
+      // Where a host unix socket may be created. Empty: anywhere.
+      repeated string socketDirectories = 9;
+
+      bool            supportsMacOSGuests   = 10; // IPSW installs: Apple silicon only.
+      bool            supportsWindowsGuests = 11; // Not in the App Store build.
+      repeated string diskFormats           = 12;
+
+      repeated SocketPathCheck socketPaths = 13; // One per path of the request, in order.
     }
 
     message VirtualMachineReply {
@@ -1509,6 +1548,7 @@ message Caked {
       ComposeReply        compose      = 14;
       TaskReply           tasks        = 15;
       AliasesReply        aliases      = 16;
+      CapabilitiesReply   capabilities = 17;
     }
   }
 

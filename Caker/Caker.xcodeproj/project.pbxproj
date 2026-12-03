@@ -20,6 +20,8 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		D54DC89470113FE029A12D6C /* Capabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F476F60BC89AA8E6BF5FA0 /* Capabilities.swift */; };
+		01760E1A401CA48FB2C6B3BD /* CapabilitiesHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B489E29D97ECFF238CE54069 /* CapabilitiesHandler.swift */; };
 		06C42B843D3462FACFA7C9E3 /* SeamlessTunnelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E49B2A2D406663CD094CD5B /* SeamlessTunnelSession.swift */; };
 		09A9E951B9E177ACE3BA6B2C /* Seamless.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8F73695BF3F4878F568C32 /* Seamless.swift */; };
 		0B8EE5CCB0B8FD5D4E7CA6CC /* ComposeDNS.swift in Sources */ = {isa = PBXBuildFile; fileRef = C559FD91632D2F6CD943E8B3 /* ComposeDNS.swift */; };
@@ -1443,6 +1445,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C0F476F60BC89AA8E6BF5FA0 /* Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capabilities.swift; sourceTree = "<group>"; };
+		B489E29D97ECFF238CE54069 /* CapabilitiesHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilitiesHandler.swift; sourceTree = "<group>"; };
 		0206337FCD54C9FAE3180B7F /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		058B466BCACDBE36578DFB31 /* AgentHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentHandlerTests.swift; sourceTree = "<group>"; };
 		070CEA8AC4D83C5669773CE7 /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
@@ -2925,6 +2929,7 @@
 			children = (
 				0206337FCD54C9FAE3180B7F /* Agent.swift */,
 				9BFB8902303F4FA7007AFA2A /* Aliases.swift */,
+				C0F476F60BC89AA8E6BF5FA0 /* Capabilities.swift */,
 				C37308C5590BFBFAD9C4D499 /* App.swift */,
 				9B464A682D5A3E0300164BF5 /* Build.swift */,
 				9B1835172FAE4FB200D150FD /* Certificate.swift */,
@@ -3613,6 +3618,7 @@
 				9BEBC7222DF440720092B196 /* MountHandler.swift */,
 				9BEBC7232DF440720092B196 /* NetworksHandler.swift */,
 				9BA941162F3C890C00B51543 /* PingHandler.swift */,
+				B489E29D97ECFF238CE54069 /* CapabilitiesHandler.swift */,
 				9B32F98C302604790099D3A5 /* ProvisionHandler.swift */,
 				9BB1491B2EC74B9B0094D950 /* PullHandler.swift */,
 				9BEBC7242DF440720092B196 /* PurgeHandler.swift */,
@@ -4928,6 +4934,7 @@
 				9BDC05A22FEADB6900802A3C /* Down.swift in Sources */,
 				9BDC05A32FEADB6900802A3C /* EnvInit.swift in Sources */,
 				9BFB8903303F4FA7007AFA2A /* Aliases.swift in Sources */,
+				D54DC89470113FE029A12D6C /* Capabilities.swift in Sources */,
 				3E37394BF9F3997D5D93C13E /* ClientAuth.swift in Sources */,
 				F5E3E9693951055572148004 /* Agent.swift in Sources */,
 				F0711AAE9DCEC88C9109C7F8 /* App.swift in Sources */,
@@ -5332,6 +5339,7 @@
 				9B20D6062E01A74000BEFB41 /* INI.swift in Sources */,
 				9BA180A22EFBF9D8000D1424 /* ZlibInflateStream.swift in Sources */,
 				9BA180A32EFBF9D8000D1424 /* ZlibStream.swift in Sources */,
+				01760E1A401CA48FB2C6B3BD /* CapabilitiesHandler.swift in Sources */,
 				9B32F98D302604800099D3A5 /* ProvisionHandler.swift in Sources */,
 				CA2F8AECC06E0E7FDF5FA524 /* RecordHandler.swift in Sources */,
 				9B9DCD882F6FF19100E07852 /* VNCApp.swift in Sources */,

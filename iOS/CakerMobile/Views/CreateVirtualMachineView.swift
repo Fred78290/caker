@@ -88,7 +88,7 @@ struct CreateVirtualMachineView: View {
 
 	/// Why Create is disabled, nil when the form can be sent.
 	private var blockingProblem: String? {
-		urlError ?? draft.problem(existingNames: Set(session.virtualMachines.map(\.name)))
+		urlError ?? draft.problem(existingNames: Set(session.virtualMachines.map(\.name)), capabilities: session.capabilities)
 	}
 
 	private var urlError: String? {
@@ -124,10 +124,19 @@ struct CreateVirtualMachineView: View {
 							Text("Name")
 						} footer: {
 							// What blocks Create, where it is seen without scrolling to the options.
-							if let problem = blockingProblem {
-								Label(problem, systemImage: "exclamationmark.triangle.fill")
-									.font(.footnote)
-									.foregroundStyle(.red)
+							VStack(alignment: .leading, spacing: 4) {
+								if let problem = blockingProblem {
+									Label(problem, systemImage: "exclamationmark.triangle.fill")
+										.font(.footnote)
+										.foregroundStyle(.red)
+								}
+
+								// The longest name depends on the service (the length of its cake home).
+								if let limit = session.capabilities?.maxVirtualMachineNameLength {
+									Text("\(draft.name.count)/\(limit)")
+										.font(.caption.monospacedDigit())
+										.foregroundStyle(draft.name.count > limit ? Color.red : Color.secondary)
+								}
 							}
 						}
 
@@ -332,7 +341,7 @@ struct CreateVirtualMachineView: View {
 						}
 					}
 
-					if let problem = forward.problem {
+					if let problem = forward.problem(capabilities: session.capabilities) {
 						Text(problem)
 							.font(.caption)
 							.foregroundStyle(.red)

@@ -221,6 +221,7 @@ struct Client: ParsableCommand {
 			subcommands: [
 				Agent.self,
 				Aliases.self,
+				Capabilities.self,
 				Apps.self,
 				Build.self,
 				Configure.self,
