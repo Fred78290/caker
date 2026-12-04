@@ -28,6 +28,8 @@ struct CreateVirtualMachineView: View {
 	@State private var catalogID = ""
 	@State private var catalogError: String?
 	@State private var urlText = ""
+	@State private var cachedID: String
+	@State private var cacheError: String?
 	@State private var running = false
 	@State private var steps: [String] = []
 	@State private var fraction: Double?
@@ -54,6 +56,17 @@ struct CreateVirtualMachineView: View {
 
 		self._draft = State(initialValue: draft)
 		self._source = State(initialValue: preset == nil ? .catalog : .cached)
+		self._cachedID = State(initialValue: preset?.id ?? "")
+	}
+
+	/// The cache entries a VM can be built from (Caker.app's "Image cache" list, its create button enabled).
+	private var buildableCachedImages: [CachedImage] {
+		session.cachedImages.filter { $0.buildSource != nil }
+	}
+
+	/// The chosen entry: the one picked in the list, else the one the form was opened from.
+	private var cachedImage: CachedImage? {
+		session.cachedImages.first { $0.id == cachedID } ?? (preset?.id == cachedID ? preset : nil)
 	}
 
 	private static let progressID = "progress"
@@ -200,13 +213,15 @@ struct CreateVirtualMachineView: View {
 				Text("Catalog").tag(Source.catalog)
 				Text("URL").tag(Source.url)
 
-				if preset != nil {
-					Text("Cached").tag(Source.cached)
-				}
+				Text("Cached").tag(Source.cached)
 			}
 			.pickerStyle(.segmented)
 			.onChange(of: source) {
 				applySource()
+
+				if source == .cached {
+					Task { await loadCache() }
+				}
 			}
 
 			switch source {
@@ -250,9 +265,25 @@ struct CreateVirtualMachineView: View {
 						.foregroundStyle(.red)
 				}
 			case .cached:
-				if let preset {
-					LabeledContent(preset.kindLabel, value: preset.name)
-					Text(preset.fqn.first ?? "")
+				if buildableCachedImages.isEmpty && preset == nil {
+					Text(cacheError ?? String(localized: "The image cache has nothing to build a VM from yet. Images caked downloads appear here."))
+						.foregroundStyle(.secondary)
+				} else {
+					Picker("Image", selection: $cachedID) {
+						Text("Choose…").tag("")
+
+						ForEach(buildableCachedImages) { image in
+							Text("\(image.kindLabel) · \(image.name)").tag(image.id)
+						}
+					}
+					.pickerStyle(.navigationLink)
+					.onChange(of: cachedID) {
+						applySource()
+					}
+				}
+
+				if let cachedImage {
+					Text(cachedImage.fqn.first ?? "")
 						.font(.caption.monospaced())
 						.foregroundStyle(.secondary)
 				}
@@ -604,6 +635,19 @@ struct CreateVirtualMachineView: View {
 		}
 	}
 
+	private func loadCache() async {
+		do {
+			try await session.reloadCachedImages()
+			cacheError = nil
+		} catch {
+			guard Task.isCancelled == false else {
+				return
+			}
+
+			cacheError = error.localizedDescription
+		}
+	}
+
 	private func applySource() {
 		switch source {
 		case .catalog:
@@ -623,10 +667,13 @@ struct CreateVirtualMachineView: View {
 			draft.image = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
 			draft.imageSource = (try? ImageReference.source(of: urlText)) ?? .cloud
 		case .cached:
-			if let preset, let fqn = preset.fqn.first, let source = preset.buildSource {
+			if let cachedImage, let fqn = cachedImage.fqn.first, let source = cachedImage.buildSource {
 				draft.catalogID = nil
 				draft.image = fqn
 				draft.imageSource = source
+			} else {
+				draft.catalogID = nil
+				draft.image = ""
 			}
 		}
 

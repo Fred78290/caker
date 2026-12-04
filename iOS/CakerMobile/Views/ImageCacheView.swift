@@ -43,7 +43,9 @@ struct ImageCacheView: View {
 			ForEach(groups, id: \.title) { group in
 				Section(group.title) {
 					ForEach(group.images) { image in
-						CachedImageRow(image: image, isBusy: deleting.contains(image.id))
+						CachedImageRow(image: image, isBusy: deleting.contains(image.id)) {
+							createFrom = image
+						}
 							.swipeActions(edge: .trailing) {
 								Button("Delete", systemImage: "trash", role: .destructive) {
 									pendingDelete = image
@@ -139,6 +141,8 @@ struct ImageCacheView: View {
 private struct CachedImageRow: View {
 	let image: CachedImage
 	let isBusy: Bool
+	/// Builds a VM from the entry; nil when caked can't build from this kind of entry.
+	let onCreate: () -> Void
 
 	var body: some View {
 		HStack {
@@ -171,6 +175,14 @@ private struct CachedImageRow: View {
 
 			if isBusy {
 				ProgressView()
+			} else if image.buildSource != nil {
+				// Visible, like Caker.app's "+" on the row: the swipe and the context menu are easy to miss.
+				Button(action: onCreate) {
+					Image(systemName: "plus.circle")
+						.imageScale(.large)
+				}
+				.buttonStyle(.borderless)
+				.accessibilityLabel("New Virtual Machine…")
 			}
 		}
 	}
