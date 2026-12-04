@@ -357,12 +357,9 @@ struct ServiceListView: View {
 					isPresentingPasswordPrompt = false
 					enteredPassword = ""
 				}
-				AsyncButton("Connect") { done in
+				PasswordConnectButton(certificates: certificates, password: $enteredPassword) { done in
 					handlePasswordSubmit { done() }
 				}
-				.withButtonStyle(.borderedProminent)
-				.keyboardShortcut(.defaultAction)
-				.disabled(enteredPassword.isEmpty && certificates.isUsable == false)
 			}
 		}
 		.padding()
@@ -625,3 +622,21 @@ struct ServiceRowView: View {
 	ServiceListView()
 }
 
+
+/// The Connect button of the password prompt. It reads the certificate model itself: the prompt is shown in an AppKit sheet whose
+/// content is rebuilt outside SwiftUI's observation, so neither a certificate imported nor a password typed while it is open
+/// would enable a button whose state the parent view computed.
+private struct PasswordConnectButton: View {
+	@Bindable var certificates: RemoteCertificateModel
+	@Binding var password: String
+	let action: (@escaping () -> Void) -> Void
+
+	var body: some View {
+		AsyncButton("Connect") { done in
+			action(done)
+		}
+		.withButtonStyle(.borderedProminent)
+		.keyboardShortcut(.defaultAction)
+		.disabled(password.isEmpty && certificates.isUsable == false)
+	}
+}
