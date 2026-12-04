@@ -130,6 +130,35 @@ public enum AuthBundleLibrary {
 		try? ICloudAuthLocation.resolve(override: override, create: false).directory
 	}
 
+	/// Every folder a bundle may be waiting in: the app's iCloud container and `iCloud Drive/Caker` (a `caked` without the iCloud
+	/// entitlement writes to the second, a signed one to the first), or only the directory given or named by the environment. Only
+	/// the ones that exist; empty when iCloud isn't available.
+	public static func directories(override: String? = nil) -> [URL] {
+		if let first = directory(override: override), override != nil || ProcessInfo.processInfo.environment[ICloudAuthLocation.environmentOverride]?.isEmpty == false {
+			return [first]
+		}
+
+		let fileManager = FileManager.default
+		var candidates: [URL] = []
+
+		if let container = fileManager.url(forUbiquityContainerIdentifier: ICloudAuthLocation.containerIdentifier) {
+			candidates.append(container.appending(path: "Documents/Auth", directoryHint: .isDirectory))
+		}
+
+		candidates.append(fileManager.homeDirectoryForCurrentUser.appending(path: "Library/Mobile Documents/com~apple~CloudDocs/Caker", directoryHint: .isDirectory))
+
+		return candidates.filter {
+			var isDirectory: ObjCBool = false
+
+			return fileManager.fileExists(atPath: $0.path(percentEncoded: false), isDirectory: &isDirectory) && isDirectory.boolValue
+		}
+	}
+
+	/// The bundles of several folders, newest first.
+	public static func list(in directories: [URL]) -> [AuthBundleFile] {
+		directories.flatMap { list(in: $0) }.sorted { ($0.header?.createdAt ?? .distantPast) > ($1.header?.createdAt ?? .distantPast) }
+	}
+
 	/// The bundles of `directory`, newest first. A file iCloud hasn't downloaded yet is listed (its download is started) with no
 	/// header, so the user sees it arriving.
 	public static func list(in directory: URL) -> [AuthBundleFile] {

@@ -113,23 +113,43 @@ final class RemoteCertificateModel {
 	}
 
 	func refreshICloud() {
-		guard let directory = AuthBundleLibrary.directory() else {
+		let directories = AuthBundleLibrary.directories()
+
+		guard directories.isEmpty == false else {
 			iCloudFiles = []
 			iCloudNotice = String(localized: "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings.")
 
 			return
 		}
 
-		iCloudFiles = AuthBundleLibrary.list(in: directory)
+		iCloudFiles = AuthBundleLibrary.list(in: directories)
 		iCloudNotice = iCloudFiles.isEmpty ? String(localized: "No bundle found. Run `caked auth create <name>` on the server: it leaves <name>.cakerauth in iCloud.") : nil
 	}
 
-	/// Opens a bundle and uses its certificate.
-	func open(_ file: AuthBundleFile, code: String?) -> Bool {
+	/// Opens a bundle and uses its certificate, then deletes the bundle from iCloud when `deleteAfterUse` is set. The certificate is
+	/// kept either way: a bundle that can't be deleted is only reported.
+	func open(_ file: AuthBundleFile, code: String?, deleteAfterUse: Bool = false) -> Bool {
 		do {
 			let contents = try AuthBundleLibrary.open(file, code: code)
 
 			use(ClientCredentials(caCertificatePEM: contents.caCertificatePEM, clientCertificatePEM: contents.clientCertificatePEM, clientKeyPEM: contents.clientKeyPEM))
+
+			if deleteAfterUse {
+				var coordinationError: NSError?
+				var removalError: Error?
+
+				NSFileCoordinator().coordinate(writingItemAt: file.url, options: .forDeleting, error: &coordinationError) { url in
+					do {
+						try FileManager.default.removeItem(at: url)
+					} catch {
+						removalError = error
+					}
+				}
+
+				if let failure = coordinationError ?? removalError {
+					self.error = String(format: String(localized: "The certificate was imported, but the bundle could not be deleted from iCloud: %@"), failure.localizedDescription)
+				}
+			}
 
 			return true
 		} catch {
@@ -292,6 +312,7 @@ struct RemoteCertificateICloudView: View {
 
 	@State private var selection: AuthBundleFile.ID?
 	@State private var code = ""
+	@State private var deleteAfterUse = false
 
 	private var files: [AuthBundleFile] {
 		model.iCloudFiles.sorted { $0.relevance(host: host) > $1.relevance(host: host) }
@@ -307,6 +328,15 @@ struct RemoteCertificateICloudView: View {
 		}
 
 		return selected.isEncrypted == false || code.isEmpty == false
+	}
+
+	/// Keeps the selection while its file is still listed, else picks the bundle made for this service (or the first readable one).
+	private func selectDefaultIfNeeded() {
+		if let selection, files.contains(where: { $0.id == selection }) {
+			return
+		}
+
+		selection = files.first { $0.relevance(host: host) > 0 && $0.header != nil }?.id ?? files.first { $0.header != nil }?.id
 	}
 
 	var body: some View {
@@ -360,6 +390,9 @@ struct RemoteCertificateICloudView: View {
 					.disableAutocorrection(true)
 			}
 
+			Toggle("Delete the bundle from iCloud after use", isOn: $deleteAfterUse)
+				.toggleStyle(.checkbox)
+
 			if let error = model.error {
 				Text(error)
 					.font(.caption)
@@ -369,7 +402,9 @@ struct RemoteCertificateICloudView: View {
 
 			HStack {
 				Button("Refresh") {
+					model.error = nil
 					model.refreshICloud()
+					selectDefaultIfNeeded()
 				}
 				.withButtonStyle(.bordered)
 
@@ -381,7 +416,7 @@ struct RemoteCertificateICloudView: View {
 				.withButtonStyle(.bordered)
 
 				Button("Use") {
-					if let selected, model.open(selected, code: selected.isEncrypted ? code : nil) {
+					if let selected, model.open(selected, code: selected.isEncrypted ? code : nil, deleteAfterUse: deleteAfterUse) {
 						dismiss()
 					}
 				}
@@ -393,7 +428,7 @@ struct RemoteCertificateICloudView: View {
 		.padding()
 		.frame(width: 420)
 		.onAppear {
-			selection = files.first { $0.relevance(host: host) > 0 && $0.header != nil }?.id ?? files.first { $0.header != nil }?.id
+			selectDefaultIfNeeded()
 		}
 	}
 

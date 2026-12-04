@@ -251,6 +251,17 @@
         }
       }
     },
+    "Delete the bundle from iCloud after use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le bundle d'iCloud après utilisation"
+          }
+        }
+      }
+    },
     "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -610,6 +621,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le certificat de l'autorité est illisible"
+          }
+        }
+      }
+    },
+    "The certificate was imported, but the bundle could not be deleted from iCloud: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat a été importé, mais le bundle n'a pas pu être supprimé d'iCloud : %@"
           }
         }
       }
