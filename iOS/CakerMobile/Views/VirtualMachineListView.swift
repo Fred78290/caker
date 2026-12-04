@@ -114,8 +114,11 @@ struct VirtualMachineListView: View {
 						sheet = .tasks
 					}
 
-					Button("Client Certificates", systemImage: "person.badge.key") {
-						sheet = .certificates
+					// A certificate is only used over TLS: a plain connection has nothing to do with them.
+					if session.profile.security != .plain {
+						Button("Client Certificates", systemImage: "person.badge.key") {
+							sheet = .certificates
+						}
 					}
 
 					Divider()

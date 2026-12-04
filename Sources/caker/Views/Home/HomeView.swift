@@ -47,6 +47,8 @@ struct HomeView: View {
 			return navigationModel.selectedCachedImage == nil
 		case .compose:
 			return navigationModel.selectedComposeProject == nil
+		case .certificates:
+			return navigationModel.selectedCertificate == nil
 		case .tasks:
 			// Cancellation is done per-row, not via the toolbar Delete button.
 			return true
@@ -245,6 +247,8 @@ struct HomeView: View {
 				navigationModel.selectedCachedImage = nil
 			case .compose:
 				navigationModel.selectedComposeProject = nil
+			case .certificates:
+				navigationModel.selectedCertificate = nil
 			}
 		}
 
@@ -262,7 +266,7 @@ struct HomeView: View {
 		}
 
 		// A task entry (id + title) is too sparse to warrant its own detail column.
-		guard self.selectedCategory != .tasks, self.selectedCategory != .cache else {
+		guard self.selectedCategory != .tasks, self.selectedCategory != .cache, self.selectedCategory != .certificates else {
 			return false
 		}
 
@@ -303,7 +307,7 @@ struct HomeView: View {
 			guard navigationModel.selectedComposeProject != nil else {
 				return false
 			}
-		case .tasks, .cache:
+		case .tasks, .cache, .certificates:
 			return false
 		}
 
@@ -318,7 +322,7 @@ struct HomeView: View {
 			return nil
 		case .networks:
 			return nil
-		case .tasks, .cache, .compose:
+		case .tasks, .cache, .compose, .certificates:
 			return nil
 		case .virtualMachine:
 			guard self.navigationModel.virtualMachinesViewMode == .mosaic else {
@@ -337,7 +341,7 @@ struct HomeView: View {
 			return 200
 		case .networks:
 			return 200
-		case .tasks, .cache, .compose:
+		case .tasks, .cache, .compose, .certificates:
 			return 200
 		case .virtualMachine:
 			guard self.navigationModel.virtualMachinesViewMode == .mosaic else {
@@ -356,7 +360,7 @@ struct HomeView: View {
 			return 400
 		case .networks:
 			return 450
-		case .tasks, .cache:
+		case .tasks, .cache, .certificates:
 			return 400
 		case .compose:
 			return 380
@@ -373,7 +377,7 @@ struct HomeView: View {
 			return 200
 		case .networks:
 			return 200
-		case .tasks, .cache, .compose:
+		case .tasks, .cache, .compose, .certificates:
 			return 200
 		case .virtualMachine:
 			return (VirtualMachinesView.cellWidth + VirtualMachinesView.cellSpacing * 2) * max(1, min(3, CGFloat(self.navigationModel.documents.count)))
@@ -429,6 +433,8 @@ struct HomeView: View {
 				ImageCacheView(navigationModel: navigationModel)
 			case .compose:
 				ComposeView(navigationModel: navigationModel)
+			case .certificates:
+				CertificatesView(navigationModel: navigationModel)
 			}
 		}.navigationSplitViewColumnWidth(min: self.minContentSize, ideal: self.idealContentSize)
 	}
@@ -495,7 +501,7 @@ struct HomeView: View {
 				} else {
 					EmptyView()
 				}
-			case .tasks, .cache:
+			case .tasks, .cache, .certificates:
 				EmptyView()
 			}
 		}
@@ -577,6 +583,13 @@ struct HomeView: View {
 					} onCancel: {
 					}
 				}
+			case .certificates:
+				if let certificate = navigationModel.selectedCertificate {
+					CertificatesView.confirmAndDelete(certificate) {
+						self.navigationModel.selectedCertificate = nil
+						self.navigationModel.certificatesReloadToken += 1
+					}
+				}
 			case .tasks:
 				// Cancellation is done per-row by TasksView, not this toolbar button
 				// (see deleteButtonDisabled, which keeps it disabled for this category).
@@ -601,6 +614,10 @@ struct HomeView: View {
 			self.presented = navigationModel.selectedCachedImage != nil
 		case .compose:
 			self.presented = true
+		case .certificates:
+			// CertificatesView presents its own creation sheet when this token changes.
+			self.presented = false
+			self.navigationModel.certificateCreateToken += 1
 		}
 	}
 }

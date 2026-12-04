@@ -86,6 +86,24 @@ extension NetService {
 		return stringValue.lowercased() == "true"
 	}
 
+	/// Whether a client certificate can be used with this service. A recent `caked` announces it (`clientcert`: TLS with a CA); an older
+	/// one doesn't, and then only a TLS service without a password is known to take one (it can't be reached otherwise).
+	var acceptsClientCertificates: Bool {
+		guard let txtRecordData = self.txtRecordData() else {
+			return false
+		}
+
+		let txtRecord = NetService.dictionary(fromTXTRecord: txtRecordData)
+
+		if let value = txtRecord["clientcert"], let stringValue = String(data: value, encoding: .utf8) {
+			return stringValue.lowercased() == "true"
+		}
+
+		let secure = txtRecord["secure"].flatMap { String(data: $0, encoding: .utf8) }?.lowercased() == "true"
+
+		return self.tlsIsRequired && secure == false
+	}
+
 	func serviceURL(_ password: String? = nil) -> URL {
 		var serviceURL = URLComponents()
 
@@ -200,7 +218,7 @@ struct ServiceListView: View {
 
 	/// A TLS service without a password is reached with a client certificate: ask for one when neither this service nor this Mac has one.
 	private func needsCertificate(_ service: NetService) -> Bool {
-		guard service.tlsIsRequired else {
+		guard service.acceptsClientCertificates else {
 			return false
 		}
 
@@ -347,7 +365,7 @@ struct ServiceListView: View {
 					handlePasswordSubmit { }
 				}
 
-			if let service = selectedService, service.tlsIsRequired {
+			if let service = selectedService, service.acceptsClientCertificates {
 				Divider()
 
 				RemoteCertificateSection(model: certificates, serviceURL: service.serviceURL())
@@ -363,7 +381,7 @@ struct ServiceListView: View {
 			}
 		}
 		.padding()
-		.frame(width: 330)
+		.frame(width: 440)
 	}
 
 	func askManualConnection() -> some View {
@@ -447,7 +465,7 @@ struct ServiceListView: View {
 									})
 									.tag(service)
 									.contextMenu {
-										if service.tlsIsRequired {
+										if service.acceptsClientCertificates {
 											Button("Choose Client Certificate…") {
 												self.selectedService = service
 												self.enteredPassword = ""

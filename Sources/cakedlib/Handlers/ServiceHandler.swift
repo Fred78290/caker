@@ -253,6 +253,8 @@ public struct ServiceHandler {
 						"host": listeningAddress.host ?? "localhost",
 						"tls": serverConfiguration.tlsConfiguration != nil ? "true" : "false",
 						"secure": (password ?? "").isEmpty ? "false" : "true",
+						// Whether a client certificate can be used: TLS with a CA (certificate required without a password, optional with one).
+						"clientcert": serverConfiguration.tlsConfiguration != nil && caCert != nil ? "true" : "false",
 					]
 
 					Logger("ServiceHandler").info("Publishing Bonjour service on port \(boundPort) with type '\(serviceType)'")

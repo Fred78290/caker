@@ -265,6 +265,7 @@ struct RemoteCertificateSection: View {
 				Text("No certificate: this Mac's own certificate is used, if the service accepts it.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
+					.fixedSize(horizontal: false, vertical: true)
 			}
 
 			HStack {
@@ -272,6 +273,7 @@ struct RemoteCertificateSection: View {
 					importing = true
 				}
 				.withButtonStyle(.bordered)
+				.frame(maxWidth: .infinity)
 
 				Button("Import from iCloud…") {
 					model.error = nil
@@ -279,6 +281,7 @@ struct RemoteCertificateSection: View {
 					showingICloud = true
 				}
 				.withButtonStyle(.bordered)
+				.frame(maxWidth: .infinity)
 			}
 
 			if let error = model.error {

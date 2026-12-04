@@ -20,6 +20,9 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		3C32B39C613C9B336BB90605 /* CertificatesHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC5368B9A02D07C068F4E9B /* CertificatesHandler.swift */; };
+		FA7D844FC837A8CA4B3636C5 /* CertificateCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A85C2F45A1A747352C30DF0 /* CertificateCreateView.swift */; };
+		F0F9D407458B191A56512D01 /* CertificatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61FE6443A65A30079361465E /* CertificatesView.swift */; };
 		BB99A844B6F34681D1FD7CB7 /* RemoteCertificateSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75F1166ADF5EFFCCF1B08A56 /* RemoteCertificateSection.swift */; };
 		CEC8D37746984E5D74886FF7 /* RemoteServerCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19FFAA7855EB1017148CDEB6 /* RemoteServerCredentials.swift */; };
 		4A56829C0A85476E062A42B9 /* ClientCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2B257796E2FC036A3268E4 /* ClientCredentials.swift */; };
@@ -1448,6 +1451,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5DC5368B9A02D07C068F4E9B /* CertificatesHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatesHandler.swift; sourceTree = "<group>"; };
+		8A85C2F45A1A747352C30DF0 /* CertificateCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateCreateView.swift; sourceTree = "<group>"; };
+		61FE6443A65A30079361465E /* CertificatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatesView.swift; sourceTree = "<group>"; };
 		75F1166ADF5EFFCCF1B08A56 /* RemoteCertificateSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCertificateSection.swift; sourceTree = "<group>"; };
 		19FFAA7855EB1017148CDEB6 /* RemoteServerCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServerCredentials.swift; sourceTree = "<group>"; };
 		EB2B257796E2FC036A3268E4 /* ClientCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCredentials.swift; sourceTree = "<group>"; };
@@ -3280,6 +3286,8 @@
 				9B44388F2EBDE9AD008BB2BB /* RemoteWizard.swift */,
 				9B9C4E572E23BC8B00C13D23 /* SideBarView.swift */,
 				94A112BBD0363BE74540B818 /* TasksView.swift */,
+				8A85C2F45A1A747352C30DF0 /* CertificateCreateView.swift */,
+				61FE6443A65A30079361465E /* CertificatesView.swift */,
 				9B001B8D3001703F0048894C /* TemplateDetailView.swift */,
 				9B9C4E922E23C92900C13D23 /* TemplatesView.swift */,
 				61F51FFCEBD6BF972E6B15F0 /* VirtualMachineDetailView.swift */,
@@ -3392,6 +3400,7 @@
 				9BB213CC2F37548300B45692 /* RemoteHandler.swift */,
 				9B48B664302BD16600B18C35 /* RenameHandler.swift */,
 				13849751EACAEB14CBF45D1A /* TasksHandler.swift */,
+				5DC5368B9A02D07C068F4E9B /* CertificatesHandler.swift */,
 				118FCE99141BFA7C37EA1911 /* ComposeHandler.swift */,
 				9BBF7B3A2F3E098A00F37D2C /* RestartHandler.swift */,
 				9BBF7CB02F3F1F5300F37D2C /* ScreenSizeHandler.swift */,
@@ -4802,6 +4811,7 @@
 				9B30BA502E0BF38D00256A9D /* VZMacAddressParseableFormatStyle.swift in Sources */,
 				9BB213CF2F37548300B45692 /* RemoteHandler.swift in Sources */,
 				23A4C556139077AA750354DD /* TasksHandler.swift in Sources */,
+				3C32B39C613C9B336BB90605 /* CertificatesHandler.swift in Sources */,
 				19C69B9644E8133BFF5BD130 /* ComposeHandler.swift in Sources */,
 				9BB213D02F37548300B45692 /* ListHandler.swift in Sources */,
 				9BB213D12F37548300B45692 /* NetworksHandler.swift in Sources */,
@@ -4847,6 +4857,8 @@
 				9BFA7D852FA5F1DB00E981F6 /* VirtualMachineDocumentState.swift in Sources */,
 				9B9C4E5B2E23BC8B00C13D23 /* RemotesView.swift in Sources */,
 				36481741DA76E20FC5F50AA0 /* TasksView.swift in Sources */,
+				FA7D844FC837A8CA4B3636C5 /* CertificateCreateView.swift in Sources */,
+				F0F9D407458B191A56512D01 /* CertificatesView.swift in Sources */,
 				316202E4F9253C385E7E8204 /* ImageCacheView.swift in Sources */,
 				11228D037DE95B454ED84F9C /* ComposeEditorView.swift in Sources */,
 				AD69BD3097A52D119CD8ED44 /* ComposeView.swift in Sources */,

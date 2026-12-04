@@ -16,7 +16,9 @@ import _CryptoExtras
 
 /// A client certificate caked issued, as recorded in `certs/clients.json`.
 /// The private key is never stored: it is only handed out once, when the certificate is created.
-public struct ClientCertificateRecord: Codable, Equatable, Sendable {
+public struct ClientCertificateRecord: Codable, Equatable, Hashable, Identifiable, Sendable {
+	public var id: String { self.fingerprint }
+
 	public let name: String
 	public let fingerprint: String
 	public let serial: String
