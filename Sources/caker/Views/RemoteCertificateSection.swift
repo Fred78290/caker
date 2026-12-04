@@ -23,6 +23,9 @@ final class RemoteCertificateModel {
 	private(set) var problems: [String] = []
 	var error: String?
 
+	/// The iCloud bundle the imported certificate came from, to delete once the certificate is saved.
+	private var bundleToDelete: URL?
+
 	var iCloudFiles: [AuthBundleFile] = []
 	var iCloudNotice: String?
 
@@ -35,6 +38,7 @@ final class RemoteCertificateModel {
 	/// Reads what is saved for this service, forgetting an import that was not saved.
 	func load(for serviceURL: URL?) {
 		hasPendingImport = false
+		bundleToDelete = nil
 		error = nil
 
 		guard let serviceURL, let saved = RemoteServerCredentials.credentials(for: serviceURL, runMode: .user) else {
@@ -74,6 +78,7 @@ final class RemoteCertificateModel {
 			}
 
 			use(try ClientCredentials.classify(texts))
+			bundleToDelete = nil
 		} catch {
 			self.error = error.localizedDescription
 		}
@@ -98,9 +103,38 @@ final class RemoteCertificateModel {
 
 		hasPendingImport = false
 		isSaved = true
+
+		deletePendingBundle()
+	}
+
+	/// Deletes the iCloud bundle of the certificate that was just saved, when the user asked for it. The certificate is safe either
+	/// way: a bundle that can't be deleted is only reported.
+	private func deletePendingBundle() {
+		guard let url = bundleToDelete else {
+			return
+		}
+
+		bundleToDelete = nil
+
+		var coordinationError: NSError?
+		var removalError: Error?
+
+		NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { target in
+			do {
+				try FileManager.default.removeItem(at: target)
+			} catch {
+				removalError = error
+			}
+		}
+
+		if let failure = coordinationError ?? removalError {
+			self.error = String(format: String(localized: "The certificate was saved, but the bundle could not be deleted from iCloud: %@"), failure.localizedDescription)
+		}
 	}
 
 	func remove(for serviceURL: URL?) {
+		bundleToDelete = nil
+
 		if let serviceURL {
 			RemoteServerCredentials.remove(for: serviceURL, runMode: .user)
 		}
@@ -126,30 +160,16 @@ final class RemoteCertificateModel {
 		iCloudNotice = iCloudFiles.isEmpty ? String(localized: "No bundle found. Run `caked auth create <name>` on the server: it leaves <name>.cakerauth in iCloud.") : nil
 	}
 
-	/// Opens a bundle and uses its certificate, then deletes the bundle from iCloud when `deleteAfterUse` is set. The certificate is
-	/// kept either way: a bundle that can't be deleted is only reported.
+	/// Opens a bundle and uses its certificate. With `deleteAfterUse` the bundle is deleted from iCloud when `save(for:)` has kept the
+	/// certificate; cancelling, or importing something else first, leaves it where it is.
 	func open(_ file: AuthBundleFile, code: String?, deleteAfterUse: Bool = false) -> Bool {
 		do {
 			let contents = try AuthBundleLibrary.open(file, code: code)
 
 			use(ClientCredentials(caCertificatePEM: contents.caCertificatePEM, clientCertificatePEM: contents.clientCertificatePEM, clientKeyPEM: contents.clientKeyPEM))
 
-			if deleteAfterUse {
-				var coordinationError: NSError?
-				var removalError: Error?
-
-				NSFileCoordinator().coordinate(writingItemAt: file.url, options: .forDeleting, error: &coordinationError) { url in
-					do {
-						try FileManager.default.removeItem(at: url)
-					} catch {
-						removalError = error
-					}
-				}
-
-				if let failure = coordinationError ?? removalError {
-					self.error = String(format: String(localized: "The certificate was imported, but the bundle could not be deleted from iCloud: %@"), failure.localizedDescription)
-				}
-			}
+			// Deleted once the certificate is saved for the service, not before: until then it only lives in memory.
+			bundleToDelete = deleteAfterUse ? file.url : nil
 
 			return true
 		} catch {

@@ -639,6 +639,13 @@ struct CreateVirtualMachineView: View {
 		do {
 			try await session.reloadCachedImages()
 			cacheError = nil
+
+			// An entry removed from the cache since it was chosen must not stay submit-ready. Only while the Cached source is
+			// still the one showing: the user may have switched while the reload was pending.
+			if source == .cached, cachedID.isEmpty == false, cachedImage == nil {
+				cachedID = ""
+				applySource()
+			}
 		} catch {
 			guard Task.isCancelled == false else {
 				return

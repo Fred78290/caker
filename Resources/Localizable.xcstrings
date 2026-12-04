@@ -625,13 +625,13 @@
         }
       }
     },
-    "The certificate was imported, but the bundle could not be deleted from iCloud: %@" : {
+    "The certificate was saved, but the bundle could not be deleted from iCloud: %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le certificat a été importé, mais le bundle n'a pas pu être supprimé d'iCloud : %@"
+            "value" : "Le certificat a été enregistré, mais le bundle n'a pas pu être supprimé d'iCloud : %@"
           }
         }
       }
