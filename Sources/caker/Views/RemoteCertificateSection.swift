@@ -337,8 +337,37 @@ struct RemoteCertificateICloudView: View {
 	@State private var code = ""
 	@State private var deleteAfterUse = false
 
-	private var files: [AuthBundleFile] {
+	@State private var showAll = false
+
+	private var allFiles: [AuthBundleFile] {
 		model.iCloudFiles.sorted { $0.relevance(host: host) > $1.relevance(host: host) }
+	}
+
+	/// Whether a bundle can be used for this server: not expired, and not made for another host. A bundle that is still downloading, or
+	/// that names no host, can't be judged and stays; with no host to compare to (a manual address not typed yet) every bundle stays.
+	private func isEligible(_ file: AuthBundleFile) -> Bool {
+		guard let header = file.header else {
+			return true
+		}
+
+		if let expiresAt = header.expiresAt, expiresAt <= Date() {
+			return false
+		}
+
+		guard host != nil, header.service?.host != nil else {
+			return true
+		}
+
+		return file.relevance(host: host) > 0
+	}
+
+	/// What the list shows: the eligible bundles, or all of them when the user asks.
+	private var files: [AuthBundleFile] {
+		showAll ? allFiles : allFiles.filter(isEligible)
+	}
+
+	private var hiddenCount: Int {
+		allFiles.count - allFiles.filter(isEligible).count
 	}
 
 	private var selected: AuthBundleFile? {
@@ -372,6 +401,12 @@ struct RemoteCertificateICloudView: View {
 					.font(.callout)
 					.foregroundStyle(.secondary)
 					.fixedSize(horizontal: false, vertical: true)
+			}
+
+			if files.isEmpty, hiddenCount > 0 {
+				Text("No certificate in iCloud fits this server.")
+					.font(.callout)
+					.foregroundStyle(.secondary)
 			}
 
 			if files.isEmpty == false {
@@ -411,6 +446,14 @@ struct RemoteCertificateICloudView: View {
 				SecureField("Pairing code (XXXX-XXXX-XXXX)", text: $code)
 					.withTextFieldStyle(.roundedBorder)
 					.disableAutocorrection(true)
+			}
+
+			if hiddenCount > 0 {
+				Toggle(String(format: String(localized: "Show certificates for other servers, or expired (%lld)"), hiddenCount), isOn: $showAll)
+					.toggleStyle(.checkbox)
+					.onChange(of: showAll) {
+						selectDefaultIfNeeded()
+					}
 			}
 
 			Toggle("Delete the bundle from iCloud after use", isOn: $deleteAfterUse)

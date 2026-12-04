@@ -28,6 +28,7 @@ struct ICloudImportView: View {
 	@State private var imported = false
 	@State private var pickingFolder = false
 	@State private var pickingFile = false
+	@State private var showAll = false
 
 	/// What is waiting for a pairing code: a listed bundle, or a file picked by hand.
 	private struct Prompt: Identifiable {
@@ -68,7 +69,13 @@ struct ICloudImportView: View {
 						}
 					}
 
-					ForEach(sortedEntries) { entry in
+					if visibleEntries.isEmpty, hiddenCount > 0 {
+						Text("No certificate in iCloud fits this server.")
+							.font(.callout)
+							.foregroundStyle(.secondary)
+					}
+
+					ForEach(visibleEntries) { entry in
 						Button {
 							begin(entry)
 						} label: {
@@ -100,6 +107,12 @@ struct ICloudImportView: View {
 						}
 					} footer: {
 						Text("Without an iCloud container, choose the `Caker` folder of iCloud Drive once.")
+					}
+				}
+
+				if hiddenCount > 0 {
+					Section {
+						Toggle("Show certificates for other servers, or expired (\(hiddenCount))", isOn: $showAll)
 					}
 				}
 
@@ -193,6 +206,15 @@ struct ICloudImportView: View {
 
 			return left != right ? left > right : lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
 		}
+	}
+
+	/// The bundles that can be used for this server, or all of them when the user asks.
+	private var visibleEntries: [AuthBundleEntry] {
+		showAll ? sortedEntries : sortedEntries.filter { $0.isEligible(host: host, caFingerprint: caFingerprint) }
+	}
+
+	private var hiddenCount: Int {
+		sortedEntries.count - sortedEntries.filter { $0.isEligible(host: host, caFingerprint: caFingerprint) }.count
 	}
 
 	private func row(_ entry: AuthBundleEntry) -> some View {

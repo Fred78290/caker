@@ -108,6 +108,29 @@ struct ICloudAuthLibraryTests {
 		#expect(entries["b"]?.relevance(host: "", caFingerprint: nil) == 0)
 	}
 
+	@Test("A bundle for another server, or an expired one, is not eligible")
+	func eligibility() throws {
+		let directory = try directory()
+
+		defer { try? FileManager.default.removeItem(at: directory) }
+
+		try write("same", code: nil, service: .init(host: "mac.local", port: 5101, caFingerprint: "sha256:aa"), in: directory)
+		try write("sameCA", code: nil, service: .init(host: "other.local", port: 5101, caFingerprint: "sha256:aa"), in: directory)
+		try write("other", code: nil, service: .init(host: "other.local", port: 5101, caFingerprint: "sha256:bb"), in: directory)
+		try write("unknown", code: nil, service: nil, in: directory)
+
+		let entries = Dictionary(uniqueKeysWithValues: ICloudAuthLibrary.scan(directory: directory, source: .folder).map { ($0.name, $0) })
+
+		#expect(entries["same"]?.isEligible(host: "mac.local", caFingerprint: "sha256:aa") == true)
+		#expect(entries["sameCA"]?.isEligible(host: "mac.local", caFingerprint: "sha256:aa") == true)
+		#expect(entries["other"]?.isEligible(host: "mac.local", caFingerprint: "sha256:aa") == false)
+		#expect(entries["unknown"]?.isEligible(host: "mac.local", caFingerprint: "sha256:aa") == true)
+		// Nothing to compare to: everything stays.
+		#expect(entries["other"]?.isEligible(host: "", caFingerprint: nil) == true)
+		// Expired: never eligible.
+		#expect(entries["same"]?.isEligible(host: "mac.local", caFingerprint: "sha256:aa", now: Date().addingTimeInterval(10 * 365 * 86400)) == false)
+	}
+
 	@Test("Opening, a wrong code, and removing a bundle")
 	@MainActor
 	func openAndRemove() async throws {

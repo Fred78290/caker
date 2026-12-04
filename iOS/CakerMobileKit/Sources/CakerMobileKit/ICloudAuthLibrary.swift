@@ -64,6 +64,20 @@ public struct AuthBundleEntry: Identifiable, Equatable, Sendable {
 		Self.relevance(of: service, host: host, caFingerprint: caFingerprint)
 	}
 
+	/// Whether the bundle can be used for the server being edited: not expired, and not made for another server. One that is still
+	/// downloading or names no server can't be judged and stays, as does any bundle when there is nothing to compare it to.
+	public func isEligible(host: String, caFingerprint: String?, now: Date = Date()) -> Bool {
+		if expiry(now: now) == .expired {
+			return false
+		}
+
+		guard host.isEmpty == false || caFingerprint != nil, service?.host != nil || service?.caFingerprint != nil else {
+			return true
+		}
+
+		return relevance(host: host, caFingerprint: caFingerprint) > 0
+	}
+
 	/// The same for a bundle's service hint, whether it was listed or opened from a file.
 	public static func relevance(of service: ClientAuthBundle.ServiceHint?, host: String, caFingerprint: String?) -> Int {
 		if let wanted = caFingerprint, let hint = service?.caFingerprint, wanted.caseInsensitiveCompare(hint) == .orderedSame {

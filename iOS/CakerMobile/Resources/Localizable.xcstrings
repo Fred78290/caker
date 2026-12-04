@@ -4177,6 +4177,28 @@
           }
         }
       }
+    },
+    "No certificate in iCloud fits this server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat d'iCloud ne convient à ce serveur."
+          }
+        }
+      }
+    },
+    "Show certificates for other servers, or expired (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les certificats d'autres serveurs, ou expirés (%lld)"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
