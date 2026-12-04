@@ -51,9 +51,7 @@ struct ClientAuth: ParsableCommand {
 
 			try ClientCertificateStore.validate(name: self.name)
 			try ClientCertificateStore.validate(days: self.days)
-			let ca = (try? CertificatesLocation.getCertificats(runMode: self.common.runMode)).flatMap { try? String(contentsOf: $0.caCertURL, encoding: .utf8) }
-
-			try ClientAuthDelivery.checkCanDeliver(name: self.name, output: self.outputDirectory, options: self.delivery, force: self.force, caCertificatePEM: ca)
+			try ClientAuthDelivery.checkCanDeliver(name: self.name, output: self.outputDirectory, options: self.delivery, force: self.force)
 		}
 
 		func run() throws {

@@ -97,28 +97,14 @@ public struct ICloudAuthLocation: Sendable {
 		(try? resolve(override: override, create: false)) != nil
 	}
 
-	/// The first eight hex digits of a `sha256:<hex>` fingerprint, to tell bundles of the same name apart in a file name.
-	static func shortFingerprint(_ fingerprint: String) -> String {
-		String(fingerprint.split(separator: ":").last?.prefix(8) ?? "")
-	}
+	/// Where the bundle of the certificate called `name` with this fingerprint goes: `<name>-<first 16 hex digits of the fingerprint>.cakerauth`.
+	/// Services can issue the same name and share the iCloud folder, and iCloud merges a file written under a name another Mac also
+	/// wrote into a conflict copy, so the file name is made unique by the certificate itself: a new certificate never meets an
+	/// existing file, and nothing is ever replaced.
+	public func deliveryURL(name: String, certificateFingerprint: String) -> URL {
+		let digits = certificateFingerprint.lowercased().filter(\.isHexDigit).prefix(16)
 
-	/// Where the bundle of a certificate called `name`, issued by the service whose CA is `caFingerprint`, goes. Two services can each
-	/// issue a certificate with the same name, and they share the iCloud folder: `<name>.cakerauth` is kept for the first one, the
-	/// other gets `<name>-<CA fingerprint>.cakerauth` rather than replacing it (even with `--force`, which is about the same service
-	/// issuing the name again). A bundle with no CA in its header, or an unreadable one, is taken to be the same service's.
-	public func deliveryURL(name: String, caFingerprint: String?) -> URL {
-		let plain = self.bundleURL(name: name)
-
-		guard
-			let caFingerprint,
-			let data = try? Data(contentsOf: plain),
-			let other = (try? ClientAuthBundle.decode(data))?.service?.caFingerprint,
-			other != caFingerprint
-		else {
-			return plain
-		}
-
-		return self.bundleURL(name: "\(name)-\(Self.shortFingerprint(caFingerprint))")
+		return self.bundleURL(name: digits.isEmpty ? name : "\(name)-\(digits)")
 	}
 
 	/// The bundles in `directory` that belong to the certificate called `name` whose fingerprint is `fingerprint`: the ones whose
@@ -244,26 +230,16 @@ public enum ClientAuthDelivery {
 	}
 
 	/// Refuses, before a certificate is issued, what could not be saved afterwards.
-	///
-	/// `caCertificatePEM`, when the caller already knows it (`caked`), lets this tell a bundle of another service's from one of this
-	/// service's; without it, a bundle that names its CA is left for `deliver` to judge.
-	public static func checkCanDeliver(name: String, output: URL?, options: ClientAuthDeliveryOptions, force: Bool, caCertificatePEM: String? = nil) throws {
+	public static func checkCanDeliver(name: String, output: URL?, options: ClientAuthDeliveryOptions, force: Bool) throws {
 		try ClientCertificateStore.validate(name: name)
 
 		if let output {
 			try IssuedClientCertificate.checkCanWrite(name: name, to: output, force: force)
 		}
 
-		if options.deliversToICloud, force == false {
-			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
-			let plain = location.bundleURL(name: name)
-			let existing = (try? Data(contentsOf: plain)).flatMap { try? ClientAuthBundle.decode($0) }
-			let ca = caCertificatePEM.flatMap { ClientAuthBundle.fingerprint(ofCertificatePEM: $0) }
-			let url = ca == nil && existing?.service?.caFingerprint != nil ? nil : location.deliveryURL(name: name, caFingerprint: ca)
-
-			if let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
-			}
+		if options.deliversToICloud {
+			// The bundle's name holds the certificate's fingerprint, so it can't exist yet: only the folder must be usable.
+			_ = try ICloudAuthLocation.resolve(override: options.icloudDirectory, create: false)
 		}
 	}
 
@@ -291,7 +267,7 @@ public enum ClientAuthDelivery {
 		if options.deliversToICloud {
 			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
 			let service = Self.serviceHint(address: address, caCertificatePEM: issued.caCertificatePEM)
-			let url = location.deliveryURL(name: issued.record.name, caFingerprint: service.caFingerprint)
+			let url = location.deliveryURL(name: issued.record.name, certificateFingerprint: issued.record.fingerprint)
 			let code = options.noEncryption ? nil : (options.passphrase ?? ClientAuthBundle.generatePairingCode())
 
 			let bundle = try ClientAuthBundle.seal(
@@ -302,10 +278,6 @@ public enum ClientAuthDelivery {
 				service: service,
 				certificateFingerprint: issued.record.fingerprint,
 				code: code)
-
-			if force == false, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
-			}
 
 			try ICloudAuthLocation.writeCoordinated(bundle.encoded(), to: url)
 

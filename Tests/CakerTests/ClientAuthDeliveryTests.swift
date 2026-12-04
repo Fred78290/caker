@@ -44,7 +44,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		XCTAssertNil(created.files)
 		XCTAssertEqual(icloud.location, .custom)
 		XCTAssertTrue(icloud.encrypted)
-		XCTAssertTrue(icloud.bundle.hasSuffix("/cloud/phone.cakerauth"))
+		XCTAssertTrue(icloud.bundle.hasSuffix("/cloud/phone-abcd.cakerauth"))
 		XCTAssertEqual(bundle.name, "phone")
 		XCTAssertEqual(bundle.expiresAt, Date(timeIntervalSince1970: 1_900_000_000))
 		XCTAssertEqual(bundle.service?.host, "192.168.1.5")
@@ -82,15 +82,14 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		XCTAssertNotNil(created.icloud)
 	}
 
-	func testExistingBundleNeedsForce() throws {
+	func testReissuingTheNameWritesAnotherBundleInsteadOfReplacing() throws {
 		let options = try self.options([])
+		let first = try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa1111"), output: nil, options: options, force: false)
+		let second = try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa3333"), output: nil, options: options, force: false)
 
-		_ = try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: false)
-
-		XCTAssertThrowsError(try ClientAuthDelivery.checkCanDeliver(name: "phone", output: nil, options: options, force: false, caCertificatePEM: self.issued().caCertificatePEM))
-		XCTAssertThrowsError(try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: false))
-		XCTAssertNoThrow(try ClientAuthDelivery.checkCanDeliver(name: "phone", output: nil, options: options, force: true))
-		XCTAssertNoThrow(try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: true))
+		XCTAssertNotEqual(first.icloud?.bundle, second.icloud?.bundle)
+		XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(first.icloud?.bundle)))
+		XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(second.icloud?.bundle)))
 	}
 
 	func testBundleIsRemovedWhenThePEMFilesCannotBeWritten() throws {
@@ -117,7 +116,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 
 		let removed = ICloudAuthLocation.removeBundle(name: "phone", override: options.icloudDirectory)
 
-		XCTAssertEqual(removed?.lastPathComponent, "phone.cakerauth")
+		XCTAssertEqual(removed?.lastPathComponent, "phone-abcd.cakerauth")
 		XCTAssertFalse(ICloudAuthLocation.hasBundle(name: "phone", override: options.icloudDirectory))
 		XCTAssertNil(ICloudAuthLocation.removeBundle(name: "phone", override: options.icloudDirectory))
 		XCTAssertNil(ICloudAuthLocation.removeBundle(name: "../phone", override: options.icloudDirectory))
@@ -206,7 +205,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		let code = try XCTUnwrap(created.icloud?.pairingCode)
 
 		XCTAssertTrue(text.contains("Pairing code: \(code)"))
-		XCTAssertTrue(text.contains("phone.cakerauth"))
+		XCTAssertTrue(text.contains("phone-abcd.cakerauth"))
 		XCTAssertFalse(text.contains("SECRETKEYBYTES"))
 		XCTAssertTrue(Format.json.render(created).contains(code))
 
@@ -227,20 +226,13 @@ extension ClientAuthDeliveryTests {
 			caCertificatePEM: "-----BEGIN CERTIFICATE-----\n\(ca)\n-----END CERTIFICATE-----\n")
 	}
 
-	func testSameNameFromAnotherServiceDoesNotReplaceTheFirstBundle() throws {
+	func testBundleNameHoldsTheCertificateFingerprint() throws {
 		let options = try self.options([])
 		let first = try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa1111"), output: nil, options: options, force: false)
 		let second = try ClientAuthDelivery.deliver(self.issuedBy("BBBB", fingerprint: "bbbb2222"), output: nil, options: options, force: true)
-		let firstPath = try XCTUnwrap(first.icloud?.bundle)
-		let secondPath = try XCTUnwrap(second.icloud?.bundle)
 
-		XCTAssertNotEqual(firstPath, secondPath)
-		XCTAssertTrue(URL(fileURLWithPath: firstPath).lastPathComponent == "local.cakerauth")
-		XCTAssertTrue(FileManager.default.fileExists(atPath: firstPath))
-		XCTAssertTrue(FileManager.default.fileExists(atPath: secondPath))
-
-		// The same service issuing the name again still needs --force.
-		XCTAssertThrowsError(try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa3333"), output: nil, options: options, force: false))
+		XCTAssertEqual(URL(fileURLWithPath: try XCTUnwrap(first.icloud?.bundle)).lastPathComponent, "local-aaaa1111.cakerauth")
+		XCTAssertEqual(URL(fileURLWithPath: try XCTUnwrap(second.icloud?.bundle)).lastPathComponent, "local-bbbb2222.cakerauth")
 	}
 
 	func testDeleteRemovesOnlyTheBundleOfThatServicesCertificate() throws {

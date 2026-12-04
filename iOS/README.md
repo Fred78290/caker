@@ -127,7 +127,7 @@ three ways caked can be reached:
 
 ### Client certificates from iCloud
 
-`caked auth create <name>` (or `cakectl auth create`, which goes through the service) puts `<name>.cakerauth` in the app's
+`caked auth create <name>` (or `cakectl auth create`, which goes through the service) puts `<name>-<fingerprint>.cakerauth` in the app's
 iCloud container (`iCloud.com.aldunelabs.caker`, shown as `Caker` in Files and iCloud Drive), else in `iCloud Drive/Caker`, and prints a
 **pairing code** such as `4F7K-9QX2-M8TD`. The file holds the CA, the certificate and the private key, encrypted with that code
 (by default whenever iCloud is available on the Mac; `--no-icloud` writes the PEM files instead; `--passphrase` to choose your own, `--no-encryption` to leave it readable, not recommended). On the phone: edit the server, choose
