@@ -97,30 +97,73 @@ public struct ICloudAuthLocation: Sendable {
 		(try? resolve(override: override, create: false)) != nil
 	}
 
-	/// Deletes `<name>.cakerauth` where `auth create` would have put it, when it exists. Never throws: a Mac without iCloud
-	/// simply has nothing to remove. Returns the file that was removed.
+	/// The first eight hex digits of a `sha256:<hex>` fingerprint, to tell bundles of the same name apart in a file name.
+	static func shortFingerprint(_ fingerprint: String) -> String {
+		String(fingerprint.split(separator: ":").last?.prefix(8) ?? "")
+	}
+
+	/// Where the bundle of a certificate called `name`, issued by the service whose CA is `caFingerprint`, goes. Two services can each
+	/// issue a certificate with the same name, and they share the iCloud folder: `<name>.cakerauth` is kept for the first one, the
+	/// other gets `<name>-<CA fingerprint>.cakerauth` rather than replacing it (even with `--force`, which is about the same service
+	/// issuing the name again). A bundle with no CA in its header, or an unreadable one, is taken to be the same service's.
+	public func deliveryURL(name: String, caFingerprint: String?) -> URL {
+		let plain = self.bundleURL(name: name)
+
+		guard
+			let caFingerprint,
+			let data = try? Data(contentsOf: plain),
+			let other = (try? ClientAuthBundle.decode(data))?.service?.caFingerprint,
+			other != caFingerprint
+		else {
+			return plain
+		}
+
+		return self.bundleURL(name: "\(name)-\(Self.shortFingerprint(caFingerprint))")
+	}
+
+	/// The bundles in `directory` that belong to the certificate called `name` whose fingerprint is `fingerprint`: the ones whose
+	/// header carries that fingerprint, and, for a bundle without one (or when `fingerprint` is nil), the one whose name is `name`.
+	static func bundles(name: String, fingerprint: String?, in directory: URL) -> [URL] {
+		let wanted = fingerprint?.lowercased()
+
+		return AuthBundleLibrary.list(in: directory).compactMap { file in
+			guard file.isDownloaded, let header = file.header else {
+				return nil
+			}
+
+			if let known = header.certificateFingerprint, let wanted {
+				return known.lowercased() == wanted ? file.url : nil
+			}
+
+			// No fingerprint to compare (an old bundle, or the caller doesn't have one): the name decides.
+			return header.name == name ? file.url : nil
+		}
+	}
+
+	/// Deletes the bundle `auth create` left for the certificate `name` (`fingerprint` tells it from another service's certificate of
+	/// the same name), when there is one. Never throws: a Mac without iCloud simply has nothing to remove. Returns the file that was removed.
 	@discardableResult
-	public static func removeBundle(name: String, override: String? = nil) -> URL? {
+	public static func removeBundle(name: String, fingerprint: String? = nil, override: String? = nil) -> URL? {
 		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override, create: false) else {
 			return nil
 		}
 
-		let url = location.bundleURL(name: name)
+		var removed: URL?
 
-		guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)), (try? FileManager.default.removeItem(at: url)) != nil else {
-			return nil
+		for url in bundles(name: name, fingerprint: fingerprint, in: location.directory) where (try? FileManager.default.removeItem(at: url)) != nil {
+			removed = removed ?? url
 		}
 
-		return url
+		return removed
 	}
 
-	/// Whether `<name>.cakerauth` is waiting in the default location.
-	public static func hasBundle(name: String, override: String? = nil) -> Bool {
+	/// Whether a bundle for the certificate `name` is waiting in the default location.
+	public static func hasBundle(name: String, fingerprint: String? = nil, override: String? = nil) -> Bool {
 		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override, create: false) else {
 			return false
 		}
 
-		return FileManager.default.fileExists(atPath: location.bundleURL(name: name).path(percentEncoded: false))
+		return bundles(name: name, fingerprint: fingerprint, in: location.directory).isEmpty == false
 	}
 }
 
@@ -201,7 +244,10 @@ public enum ClientAuthDelivery {
 	}
 
 	/// Refuses, before a certificate is issued, what could not be saved afterwards.
-	public static func checkCanDeliver(name: String, output: URL?, options: ClientAuthDeliveryOptions, force: Bool) throws {
+	///
+	/// `caCertificatePEM`, when the caller already knows it (`caked`), lets this tell a bundle of another service's from one of this
+	/// service's; without it, a bundle that names its CA is left for `deliver` to judge.
+	public static func checkCanDeliver(name: String, output: URL?, options: ClientAuthDeliveryOptions, force: Bool, caCertificatePEM: String? = nil) throws {
 		try ClientCertificateStore.validate(name: name)
 
 		if let output {
@@ -209,9 +255,13 @@ public enum ClientAuthDelivery {
 		}
 
 		if options.deliversToICloud, force == false {
-			let url = try ICloudAuthLocation.resolve(override: options.icloudDirectory).bundleURL(name: name)
+			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
+			let plain = location.bundleURL(name: name)
+			let existing = (try? Data(contentsOf: plain)).flatMap { try? ClientAuthBundle.decode($0) }
+			let ca = caCertificatePEM.flatMap { ClientAuthBundle.fingerprint(ofCertificatePEM: $0) }
+			let url = ca == nil && existing?.service?.caFingerprint != nil ? nil : location.deliveryURL(name: name, caFingerprint: ca)
 
-			if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+			if let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
 				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
 			}
 		}
@@ -240,7 +290,8 @@ public enum ClientAuthDelivery {
 
 		if options.deliversToICloud {
 			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
-			let url = location.bundleURL(name: issued.record.name)
+			let service = Self.serviceHint(address: address, caCertificatePEM: issued.caCertificatePEM)
+			let url = location.deliveryURL(name: issued.record.name, caFingerprint: service.caFingerprint)
 			let code = options.noEncryption ? nil : (options.passphrase ?? ClientAuthBundle.generatePairingCode())
 
 			let bundle = try ClientAuthBundle.seal(
@@ -248,7 +299,8 @@ public enum ClientAuthDelivery {
 				name: issued.record.name,
 				createdAt: issued.record.createdAt,
 				expiresAt: issued.record.expiresAt,
-				service: Self.serviceHint(address: address, caCertificatePEM: issued.caCertificatePEM),
+				service: service,
+				certificateFingerprint: issued.record.fingerprint,
 				code: code)
 
 			if force == false, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {

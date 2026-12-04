@@ -51,7 +51,9 @@ struct ClientAuth: ParsableCommand {
 
 			try ClientCertificateStore.validate(name: self.name)
 			try ClientCertificateStore.validate(days: self.days)
-			try ClientAuthDelivery.checkCanDeliver(name: self.name, output: self.outputDirectory, options: self.delivery, force: self.force)
+			let ca = (try? CertificatesLocation.getCertificats(runMode: self.common.runMode)).flatMap { try? String(contentsOf: $0.caCertURL, encoding: .utf8) }
+
+			try ClientAuthDelivery.checkCanDeliver(name: self.name, output: self.outputDirectory, options: self.delivery, force: self.force, caCertificatePEM: ca)
 		}
 
 		func run() throws {
@@ -99,7 +101,7 @@ struct ClientAuth: ParsableCommand {
 
 		func run() throws {
 			let deleted = try ClientCertificateStore(runMode: self.common.runMode).delete(self.name)
-			let removed = ICloudAuthLocation.removeBundle(name: deleted.name)
+			let removed = ICloudAuthLocation.removeBundle(name: deleted.name, fingerprint: deleted.fingerprint)
 
 			Logger.appendNewLine(self.common.format.render(deleted: deleted, removedBundle: removed))
 		}

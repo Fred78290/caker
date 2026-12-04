@@ -571,7 +571,7 @@ extension CakeAgentLib.Format {
 	public func render(_ data: [ClientCertificateRecord]) -> String {
 		let now = Date()
 
-		return self.renderList(data.map { $0.row(at: now, iCloudBundle: ICloudAuthLocation.hasBundle(name: $0.name)) })
+		return self.renderList(data.map { $0.row(at: now, iCloudBundle: ICloudAuthLocation.hasBundle(name: $0.name, fingerprint: $0.fingerprint)) })
 	}
 
 	/// `auth delete` output; `removedBundle` is the iCloud bundle that was deleted with the certificate, if there was one.

@@ -128,7 +128,7 @@ struct ClientAuth: ParsableCommand {
 
 			let deleted = ClientCertificateRecord(reply.authDeleted)
 
-			return self.options.format.render(deleted: deleted, removedBundle: ICloudAuthLocation.removeBundle(name: deleted.name))
+			return self.options.format.render(deleted: deleted, removedBundle: ICloudAuthLocation.removeBundle(name: deleted.name, fingerprint: deleted.fingerprint))
 		}
 	}
 }

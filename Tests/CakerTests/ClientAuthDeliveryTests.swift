@@ -87,7 +87,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 
 		_ = try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: false)
 
-		XCTAssertThrowsError(try ClientAuthDelivery.checkCanDeliver(name: "phone", output: nil, options: options, force: false))
+		XCTAssertThrowsError(try ClientAuthDelivery.checkCanDeliver(name: "phone", output: nil, options: options, force: false, caCertificatePEM: self.issued().caCertificatePEM))
 		XCTAssertThrowsError(try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: false))
 		XCTAssertNoThrow(try ClientAuthDelivery.checkCanDeliver(name: "phone", output: nil, options: options, force: true))
 		XCTAssertNoThrow(try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: true))
@@ -214,5 +214,60 @@ final class ClientAuthDeliveryTests: XCTestCase {
 
 		XCTAssertTrue(Format.text.render(clear).contains("not encrypted"))
 		XCTAssertTrue(Format.text.render(deleted: self.issued().record, removedBundle: URL(fileURLWithPath: "/tmp/phone.cakerauth")).contains("/tmp/phone.cakerauth"))
+	}
+}
+
+/// Two services issuing a certificate with the same name share the iCloud folder.
+extension ClientAuthDeliveryTests {
+	private func issuedBy(_ ca: String, fingerprint: String, name: String = "local") -> IssuedClientCertificate {
+		IssuedClientCertificate(
+			record: ClientCertificateRecord(name: name, fingerprint: fingerprint, serial: "01", createdAt: Date(timeIntervalSince1970: 1_800_000_000), expiresAt: Date(timeIntervalSince1970: 1_900_000_000)),
+			certificatePEM: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+			privateKeyPEM: "-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n",
+			caCertificatePEM: "-----BEGIN CERTIFICATE-----\n\(ca)\n-----END CERTIFICATE-----\n")
+	}
+
+	func testSameNameFromAnotherServiceDoesNotReplaceTheFirstBundle() throws {
+		let options = try self.options([])
+		let first = try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa1111"), output: nil, options: options, force: false)
+		let second = try ClientAuthDelivery.deliver(self.issuedBy("BBBB", fingerprint: "bbbb2222"), output: nil, options: options, force: true)
+		let firstPath = try XCTUnwrap(first.icloud?.bundle)
+		let secondPath = try XCTUnwrap(second.icloud?.bundle)
+
+		XCTAssertNotEqual(firstPath, secondPath)
+		XCTAssertTrue(URL(fileURLWithPath: firstPath).lastPathComponent == "local.cakerauth")
+		XCTAssertTrue(FileManager.default.fileExists(atPath: firstPath))
+		XCTAssertTrue(FileManager.default.fileExists(atPath: secondPath))
+
+		// The same service issuing the name again still needs --force.
+		XCTAssertThrowsError(try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa3333"), output: nil, options: options, force: false))
+	}
+
+	func testDeleteRemovesOnlyTheBundleOfThatServicesCertificate() throws {
+		let options = try self.options([])
+		let first = try ClientAuthDelivery.deliver(self.issuedBy("AAAA", fingerprint: "aaaa1111"), output: nil, options: options, force: false)
+		let second = try ClientAuthDelivery.deliver(self.issuedBy("BBBB", fingerprint: "bbbb2222"), output: nil, options: options, force: false)
+		let override = options.icloudDirectory
+
+		XCTAssertTrue(ICloudAuthLocation.hasBundle(name: "local", fingerprint: "aaaa1111", override: override))
+		XCTAssertTrue(ICloudAuthLocation.hasBundle(name: "local", fingerprint: "bbbb2222", override: override))
+		XCTAssertFalse(ICloudAuthLocation.hasBundle(name: "local", fingerprint: "cccc3333", override: override))
+
+		let removed = ICloudAuthLocation.removeBundle(name: "local", fingerprint: "bbbb2222", override: override)
+
+		XCTAssertEqual(removed?.path(percentEncoded: false), second.icloud?.bundle)
+		XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(first.icloud?.bundle)))
+		XCTAssertFalse(ICloudAuthLocation.hasBundle(name: "local", fingerprint: "bbbb2222", override: override))
+	}
+
+	func testBundleWithoutFingerprintIsStillFoundByName() throws {
+		let options = try self.options([])
+		let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
+		let legacy = try ClientAuthBundle.seal(.init(caCertificatePEM: "ca", clientCertificatePEM: "c", clientKeyPEM: "k"), name: "old", code: nil)
+
+		try legacy.encoded().write(to: location.bundleURL(name: "old"))
+
+		XCTAssertTrue(ICloudAuthLocation.hasBundle(name: "old", fingerprint: "anything", override: options.icloudDirectory))
+		XCTAssertNotNil(ICloudAuthLocation.removeBundle(name: "old", fingerprint: "anything", override: options.icloudDirectory))
 	}
 }

@@ -94,6 +94,9 @@ public struct ClientAuthBundle: Codable, Equatable, Sendable {
 	/// When the certificate ends, to list the bundle without opening it.
 	public var expiresAt: Date?
 	public var service: ServiceHint?
+	/// The SHA-256 fingerprint (lowercase hex) of the client certificate, as `auth list` shows it: tells two certificates of the same
+	/// name, issued by different services, apart. Absent from bundles written before it existed.
+	public var certificateFingerprint: String?
 	public var encryption: Encryption?
 	/// The `Contents` as JSON, encrypted (ciphertext then the 16-byte GCM tag) or not.
 	public var payload: Data
@@ -140,12 +143,12 @@ public struct ClientAuthBundle: Codable, Equatable, Sendable {
 
 	/// Builds a bundle. With a `code` the contents are encrypted with AES-256-GCM under a key derived from it (PBKDF2-SHA256);
 	/// with `nil` they are only encoded, and anyone who can read the file has the private key.
-	public static func seal(_ contents: Contents, name: String, createdAt: Date = Date(), expiresAt: Date? = nil, service: ServiceHint? = nil, code: String?, iterations: Int = defaultIterations) throws -> ClientAuthBundle {
+	public static func seal(_ contents: Contents, name: String, createdAt: Date = Date(), expiresAt: Date? = nil, service: ServiceHint? = nil, certificateFingerprint: String? = nil, code: String?, iterations: Int = defaultIterations) throws -> ClientAuthBundle {
 		let json = try JSONEncoder().encode(contents)
 		let created = Date(timeIntervalSince1970: createdAt.timeIntervalSince1970.rounded(.down))
 		let expires = expiresAt.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded(.down)) }
 
-		var bundle = ClientAuthBundle(version: formatVersion, name: name, createdAt: created, expiresAt: expires, service: service, encryption: nil, payload: json)
+		var bundle = ClientAuthBundle(version: formatVersion, name: name, createdAt: created, expiresAt: expires, service: service, certificateFingerprint: certificateFingerprint, encryption: nil, payload: json)
 
 		guard let code else {
 			return bundle
