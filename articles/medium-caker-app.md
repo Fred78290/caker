@@ -8,7 +8,7 @@
 
 Caker is an open-source toolchain for running virtual machines on macOS, built on Apple's Virtualization framework. It includes a daemon (`caked`) and a command-line client (`cakectl`), but this article is about the third piece: **Caker.app**, the desktop application.
 
-The app does almost everything the command line does, through windows, sheets and menus. You can create a VM from a cloud image, an ISO (Linux or Windows 11) or a macOS restore image, watch it install itself, open its display or a terminal, run a Linux guest's applications as ordinary Mac windows, forward ports, share folders, and run several VMs together from a single YAML file. You never need to open Terminal, and if you do, the same VMs are available from `cakectl`.
+The app does almost everything the command line does, through windows, sheets and menus. You can create a VM from a cloud image, an ISO (Linux or Windows 11) or a macOS restore image, watch it install itself, open its display or a terminal, run a Linux guest's applications as ordinary Mac windows, forward ports, share folders, and run several VMs together from a single YAML file. You never need to open Terminal, and if you do, the same VMs are available from `cakectl`. A companion **iPhone and iPad app** manages the VMs of a Mac from your pocket, as described [near the end](#caker-on-iphone-and-ipad).
 
 Caker.app requires macOS 15 or later, and follows macOS 26's Liquid Glass design when it runs there. macOS guests require an Apple Silicon Mac, and a Windows 11 guest needs an ISO that matches your Mac (ARM on Apple Silicon, x64 on an Intel Mac). On an Intel Mac, Windows Server 2025 and Windows Server 2022 install the same way.
 
@@ -283,6 +283,21 @@ Caker.app can work in three modes:
 
 ![Tasks](images/caker-app/19-tasks.png)
 
+### Signing in with a client certificate
+
+A server can also be reached with a **client certificate** instead of a password. On the server, `caked auth create my-mac` (or `cakectl auth create my-mac`, which goes through the running service) issues a certificate signed by the server's own CA. When iCloud is available it leaves it there as `my-mac-<fingerprint>.cakerauth`, an encrypted bundle protected by a pairing code that the command prints once. The file name carries the certificate's fingerprint, so two servers that issue the same name never overwrite each other in iCloud.
+
+In Caker.app, the **Connect to a server…** sheet and the password prompt of a server found on the network have a **Client certificate** section:
+
+- **Import Files…** takes the PEM files in any number and any order (the CA, the certificate and the key) and sorts them out.
+- **Import from iCloud…** lists the bundles `caked auth create` left in iCloud, the one made for this server first. Pick one, type its pairing code, and optionally tick **Delete the bundle from iCloud after use** (off by default; the bundle is deleted once the certificate is saved, not before).
+
+Caker checks the files before connecting: the key must match the certificate, the certificate must come from the CA, and its dates are shown (green, orange when it expires within a few weeks, red once expired). The certificate is saved for that server address only, so each server can have its own, and **Connect** becomes available as soon as the certificate is usable, with or without a password. The server's context menu in the list has **Client Certificate…** to change it later.
+
+> 📸 **Screenshot 27 — Client certificate section.** *The password prompt of a discovered server with the "Client certificate" section showing an imported certificate (green dot, "Valid until …", "Will be saved when you connect"), the Import Files… and Import from iCloud… buttons, and the Connect button enabled.*
+
+> 📸 **Screenshot 28 — iCloud certificates sheet.** *The "iCloud certificates" sheet with two bundles listed (one tagged "This service"), the pairing code field, the "Delete the bundle from iCloud after use" checkbox unchecked, and the Refresh, Cancel and Use buttons.*
+
 ---
 
 ## The menu bar
@@ -305,18 +320,41 @@ The Settings window has three tabs.
 
 ---
 
+## Caker on iPhone and iPad
+
+The same VMs can be managed from an **iPhone or iPad**. The iOS app does not run VMs: it connects to a `caked` service on a Mac, over the same gRPC connection as `cakectl` and Caker.app. You find servers on your network through Bonjour or type an address, and the app supports the same three ways to sign in: no security on a trusted network, TLS with a password, or mutual TLS with a client certificate. Certificates arrive through the iCloud bundle described above (open it from the app, or import it from the server's settings), or from PEM files, and the app can renew and delete the certificates a server has issued.
+
+Once connected, the app has the same sections as the Mac app's sidebar:
+
+- **Virtual machines**: the list with live status and screenshots, and Start, Stop, Force stop, Suspend, Restart and Delete. A VM's page has a **console** (a live VNC view with a keyboard, which can resize the VM's display to your screen) and a **shell** in the guest through the agent.
+- **Create a virtual machine**: from the catalog, from a URL, or from an image already in the **Image cache**, with a **+** button on each cache entry. The form applies the same checks as the command line, and uses the limits the server reports (a VM or network name that is too long for its Cake home, a socket path an App Store `caked` would refuse) so errors show before the build starts.
+- **Compose**, with the template library, **Networks**, **Image cache** and **Tasks**.
+
+> 📸 **Screenshot 29 — iOS server list.** *The iPhone app's server list with a server connected (green), another one showing a certificate expiry badge, and a Bonjour-discovered server.*
+
+> 📸 **Screenshot 30 — iOS virtual machines.** *The iPhone app's VM list with live screenshots and OS icons, one VM running and one stopped.*
+
+> 📸 **Screenshot 31 — iOS shell.** *The iPhone app's shell on a running VM, the accessory key row visible above the keyboard.*
+
+> 📸 **Screenshot 32 — iOS create from the image cache.** *The "Create virtual machine" form on an iPad with the Cached source selected and a cache entry chosen, and the Image cache list with its + buttons beside it.*
+
+The iPhone and iPad app is the same App Store product as the Mac edition: **[Caker on the App Store](APP_STORE_URL)**.
+
+---
+
 ## Direct download or App Store
 
 Caker.app comes in two editions:
 
 - **Direct download** from [GitHub Releases](https://github.com/Fred78290/caker/releases), with automatic updates.
-- **App Store edition**, which runs in the macOS App Sandbox. A few features need privileges the sandbox does not allow: the Windows 11 installer, name resolution between VMs, the metadata service's `169.254.169.254` address, attaching physical disks, and resizing ASIF disks from the command line. The app lists them the first time it launches.
+- **App Store edition** ([Caker on the App Store](APP_STORE_URL)), which runs in the macOS App Sandbox. A few features need privileges the sandbox does not allow: the Windows 11 installer, name resolution between VMs, the metadata service's `169.254.169.254` address, attaching physical disks, and resizing ASIF disks from the command line. The app lists them the first time it launches.
 
 ---
 
 ## Try it
 
 - **Download and source code**: [github.com/Fred78290/caker](https://github.com/Fred78290/caker)
+- **Mac, iPhone and iPad on the App Store**: [Caker on the App Store](APP_STORE_URL)
 - **Documentation**: [caker.aldunelabs.com](https://caker.aldunelabs.com)
 
 Caker is open source, under the AGPL-3.0 license. If you try the app, I would like to hear what works for you and what is missing: issues and pull requests are welcome on GitHub.
