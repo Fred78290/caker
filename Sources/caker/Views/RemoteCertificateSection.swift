@@ -26,6 +26,10 @@ final class RemoteCertificateModel {
 	/// The iCloud bundle the imported certificate came from, to delete once the certificate is saved.
 	private var bundleToDelete: URL?
 
+	/// A `.cakerauth` file picked by hand, waiting for its pairing code. Its bytes were copied to a temporary file: the security scope
+	/// of the picked one ends with the import.
+	var pendingBundle: AuthBundleFile?
+
 	var iCloudFiles: [AuthBundleFile] = []
 	var iCloudNotice: String?
 
@@ -54,11 +58,48 @@ final class RemoteCertificateModel {
 		problems = Self.describe(saved.problems())
 	}
 
-	/// Sorts the PEM files the user picked (any number, any order) into CA, certificate and key.
+	/// The kinds of file "Import Files…" offers: the PEM files `caked auth create` writes (and the usual names of a certificate),
+	/// and the `.cakerauth` bundle, which asks for its pairing code.
+	static var importableTypes: [UTType] {
+		(["pem", "crt", "cer", "key", ClientCredentials.combinedFileExtension, ClientAuthBundle.fileExtension].compactMap { UTType(filenameExtension: $0) } + [.x509Certificate, .plainText]).reduce(into: []) { types, type in
+			if types.contains(type) == false {
+				types.append(type)
+			}
+		}
+	}
+
+	/// Sorts the files the user picked: PEM files (any number, any order) into CA, certificate and key, or one `.cakerauth` bundle.
 	func importFiles(_ urls: [URL]) {
 		error = nil
 
 		do {
+			if let bundle = urls.first(where: { $0.pathExtension.lowercased() == ClientAuthBundle.fileExtension }) {
+				guard urls.count == 1 else {
+					throw ServiceError(String(localized: "A .cakerauth bundle is imported on its own, with its pairing code"))
+				}
+
+				let accessing = bundle.startAccessingSecurityScopedResource()
+
+				defer {
+					if accessing {
+						bundle.stopAccessingSecurityScopedResource()
+					}
+				}
+
+				let copy = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).\(ClientAuthBundle.fileExtension)", directoryHint: .notDirectory)
+
+				try FileManager.default.copyItem(at: bundle, to: copy)
+
+				do {
+					pendingBundle = try AuthBundleFile(contentsOf: copy)
+				} catch {
+					try? FileManager.default.removeItem(at: copy)
+					throw error
+				}
+
+				return
+			}
+
 			var texts: [String] = []
 
 			for url in urls {
@@ -70,10 +111,6 @@ final class RemoteCertificateModel {
 					}
 				}
 
-				if url.pathExtension.lowercased() == ClientAuthBundle.fileExtension {
-					throw ServiceError(String(localized: "A .cakerauth bundle is opened from \"Import from iCloud…\", with its pairing code"))
-				}
-
 				texts.append(try String(contentsOf: url, encoding: .utf8))
 			}
 
@@ -82,6 +119,15 @@ final class RemoteCertificateModel {
 		} catch {
 			self.error = error.localizedDescription
 		}
+	}
+
+	/// Forgets the picked bundle and deletes its temporary copy.
+	func discardPendingBundle() {
+		if let url = pendingBundle?.url {
+			try? FileManager.default.removeItem(at: url)
+		}
+
+		pendingBundle = nil
 	}
 
 	func use(_ imported: ClientCredentials) {
@@ -291,13 +337,16 @@ struct RemoteCertificateSection: View {
 					.fixedSize(horizontal: false, vertical: true)
 			}
 		}
-		.fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+		.fileImporter(isPresented: $importing, allowedContentTypes: RemoteCertificateModel.importableTypes, allowsMultipleSelection: true) { result in
 			switch result {
 			case .success(let urls):
 				model.importFiles(urls)
 			case .failure(let error):
 				model.error = error.localizedDescription
 			}
+		}
+		.glassedSheet(item: $model.pendingBundle, onDismiss: { model.discardPendingBundle() }) { file in
+			RemoteCertificateBundleView(model: model, file: file)
 		}
 		.glassedSheet(isPresented: $showingICloud) {
 			RemoteCertificateICloudView(model: model, host: serviceURL?.host(percentEncoded: false))
@@ -498,7 +547,7 @@ struct RemoteCertificateICloudView: View {
 		}
 	}
 
-	private static func detail(_ header: ClientAuthBundle) -> String {
+	static func detail(_ header: ClientAuthBundle) -> String {
 		var parts: [String] = []
 
 		if let expiresAt = header.expiresAt {
@@ -512,5 +561,70 @@ struct RemoteCertificateICloudView: View {
 		parts.append(header.encryption == nil ? String(localized: "No pairing code") : String(localized: "Pairing code required"))
 
 		return parts.joined(separator: " · ")
+	}
+}
+
+
+/// The pairing code of a `.cakerauth` bundle picked with "Import Files…".
+struct RemoteCertificateBundleView: View {
+	@Environment(\.dismissGlassedSheet) private var dismiss
+
+	@Bindable var model: RemoteCertificateModel
+	let file: AuthBundleFile
+
+	@State private var code = ""
+
+	private var canUse: Bool {
+		file.isEncrypted == false || code.isEmpty == false
+	}
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("Client certificate bundle")
+				.font(.headline)
+
+			VStack(alignment: .leading, spacing: 2) {
+				Text(file.name)
+
+				if let header = file.header {
+					Text(RemoteCertificateICloudView.detail(header))
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+			}
+
+			if file.isEncrypted {
+				SecureField("Pairing code (XXXX-XXXX-XXXX)", text: $code)
+					.withTextFieldStyle(.roundedBorder)
+					.disableAutocorrection(true)
+			}
+
+			if let error = model.error {
+				Text(error)
+					.font(.caption)
+					.foregroundStyle(.red)
+					.fixedSize(horizontal: false, vertical: true)
+			}
+
+			HStack {
+				Spacer()
+
+				Button("Cancel") {
+					dismiss()
+				}
+				.withButtonStyle(.bordered)
+
+				Button("Use") {
+					if model.open(file, code: file.isEncrypted ? code : nil) {
+						dismiss()
+					}
+				}
+				.withButtonStyle(.borderedProminent)
+				.keyboardShortcut(.defaultAction)
+				.disabled(canUse == false)
+			}
+		}
+		.padding()
+		.frame(width: 400)
 	}
 }

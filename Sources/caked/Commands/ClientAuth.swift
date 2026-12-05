@@ -22,7 +22,7 @@ struct ClientAuth: ParsableCommand {
 	struct Create: ParsableCommand {
 		static let configuration = CommandConfiguration(
 			abstract: String(localized: "Create a client certificate"),
-			discussion: String(localized: "When iCloud is available the certificate goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import; the PEM files are then only written in the output directory when one is given. Otherwise, or with --no-icloud, <name>.pem, <name>.key and ca.pem are written in the output directory (the current directory by default). The private key is not kept by caked."))
+			discussion: String(localized: "<name>.cakercert (certificate, private key and CA in one PEM file) is written in the output directory (the current directory by default). When iCloud is available the certificate also goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import (--no-icloud to skip it). The private key is not kept by caked."))
 
 		@OptionGroup(title: String(localized: "Global options"))
 		var common: CommonOptions
@@ -33,7 +33,7 @@ struct ClientAuth: ParsableCommand {
 		@Option(name: [.short, .customLong("days")], help: ArgumentHelp(String(localized: "Validity in days")))
 		var days: Int = ClientCertificateStore.defaultValidityDays
 
-		@Option(name: [.short, .customLong("output"), .customLong("dir")], help: ArgumentHelp(String(localized: "Directory where the certificate files are written (the current directory, or none when the certificate goes to iCloud)"), valueName: "directory"))
+		@Option(name: [.short, .customLong("output"), .customLong("dir")], help: ArgumentHelp(String(localized: "Directory where the certificate file is written (the current directory by default, also when the certificate goes to iCloud)"), valueName: "directory"))
 		var output: String?
 
 		@OptionGroup(title: String(localized: "iCloud options"))

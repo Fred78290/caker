@@ -140,6 +140,7 @@ struct Client: ParsableCommand {
 				"--ca-cert",
 				"--tls-cert",
 				"--tls-key",
+				"--cakercert",
 			]
 
 			for argument in CommandLine.arguments.dropFirst() {
@@ -177,6 +178,9 @@ struct Client: ParsableCommand {
 		@Option(name: [.customLong("tls-key")], help: ArgumentHelp(String(localized: "Client private key"), valueName: "path"))
 		public var tlsKey: String? = nil
 
+		@Option(name: [.customLong("cakercert")], help: ArgumentHelp(String(localized: "Client credentials in one PEM file (the <name>.cakercert `auth create` writes: CA, certificate and key) instead of --ca-cert, --tls-cert and --tls-key"), valueName: "path"))
+		public var cakercert: String? = nil
+
 		@Option(name: [.customLong("log-level")], help: ArgumentHelp(String(localized: "Log level")))
 		public var logLevel: CakeAgentLib.Logger.LogLevel = .info
 
@@ -196,6 +200,16 @@ struct Client: ParsableCommand {
 				self.caCert = nil
 				self.tlsCert = nil
 				self.tlsKey = nil
+			} else if let cakercert = self.cakercert {
+				if self.caCert != nil || self.tlsCert != nil || self.tlsKey != nil {
+					throw ValidationError(String(localized: "--cakercert can't be used with --ca-cert, --tls-cert or --tls-key"))
+				}
+
+				let files = try CombinedCredentialFiles(contentsOf: cakercert)
+
+				self.caCert = files.caCert
+				self.tlsCert = files.tlsCert
+				self.tlsKey = files.tlsKey
 			} else {
 				if self.tlsCert == nil && self.tlsKey == nil {
 					let certs = try ClientCertificatesLocation.getCertificats(runMode: self.asSystem ? .system : .user)

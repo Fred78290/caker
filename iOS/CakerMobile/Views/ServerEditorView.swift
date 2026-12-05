@@ -15,7 +15,7 @@ struct ServerEditorView: View {
 		var id: String { rawValue }
 	}
 
-	/// What the file picker is used for: one slot, or everything `caked auth create` wrote.
+	/// What the file picker is used for: the CA of a TLS server, or the `<name>.cakercert` file `auth create` wrote.
 	private enum ImportTarget: Equatable {
 		case all
 		case slot(PEMSlot)
@@ -133,36 +133,27 @@ struct ServerEditorView: View {
 				}
 
 				Section {
-					pemRow(String(localized: "CA certificate"), value: secrets.caCertificatePEM, slot: .ca)
+					// A TLS server with a password only needs the CA; a client certificate comes in one `.cakercert` file, never piece by piece.
+					pemRow(String(localized: "CA certificate"), value: secrets.caCertificatePEM, slot: .ca, importable: profile.security != .mutualTLS)
 
 					if profile.security == .mutualTLS {
-						pemRow(String(localized: "Client certificate"), value: secrets.clientCertificatePEM, slot: .certificate)
-						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key)
+						pemRow(String(localized: "Client certificate"), value: secrets.clientCertificatePEM, slot: .certificate, importable: false)
+						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key, importable: false)
 						certificateStatus
 
 						Button("Import from iCloud…", systemImage: "icloud.and.arrow.down") {
 							importingFromICloud = true
 						}
 
-						Button("Import Files…", systemImage: "square.and.arrow.down") {
+						Button("Import Certificate File…", systemImage: "square.and.arrow.down") {
 							importing = .all
-						}
-
-						// The system paste button reads the clipboard without the "allow paste" prompt a plain button triggers.
-						HStack {
-							Text("Paste PEM from the clipboard")
-							Spacer()
-							PasteButton(payloadType: String.self) { strings in
-								pastePEM(strings)
-							}
-							.labelStyle(.iconOnly)
 						}
 					}
 				} header: {
 					Text("Certificates")
 				} footer: {
 					if profile.security == .mutualTLS {
-						Text("Run `cakectl auth create <name>` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the three files `caked auth create <name>` writes (`<name>.pem`, `<name>.key`, `ca.pem`) in one go. They stay in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
+						Text("Run `cakectl auth create <name>` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the `<name>.cakercert` file it writes. It stays in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
 					} else if profile.security == .tls {
 						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
 					}
@@ -209,8 +200,8 @@ struct ServerEditorView: View {
 			}
 			.fileImporter(
 				isPresented: Binding(get: { importing != nil }, set: { if $0 == false { importing = nil } }),
-				allowedContentTypes: [.x509Certificate, .data, .plainText, .text],
-				allowsMultipleSelection: importing == .all
+				allowedContentTypes: importing == .all ? Self.certificateFileTypes : [.x509Certificate, .data, .plainText, .text],
+				allowsMultipleSelection: false
 			) { result in
 				importPEM(result)
 			}
@@ -250,7 +241,10 @@ struct ServerEditorView: View {
 		}
 	}
 
-	private func pemRow(_ title: String, value: String?, slot: PEMSlot) -> some View {
+	/// `<name>.cakercert`, declared by the app (`com.aldunelabs.caker.cert`); the extension covers a picker that doesn't know the type.
+	private static let certificateFileTypes: [UTType] = [UTType("com.aldunelabs.caker.cert"), UTType(filenameExtension: ClientCredentials.combinedFileExtension)].compactMap { $0 }
+
+	private func pemRow(_ title: String, value: String?, slot: PEMSlot, importable: Bool) -> some View {
 		HStack {
 			VStack(alignment: .leading) {
 				Text(title)
@@ -268,10 +262,12 @@ struct ServerEditorView: View {
 				.buttonStyle(.borderless)
 			}
 
-			Button("Import…") {
-				importing = .slot(slot)
+			if importable {
+				Button("Import…") {
+					importing = .slot(slot)
+				}
+				.buttonStyle(.borderless)
 			}
-			.buttonStyle(.borderless)
 		}
 	}
 
@@ -321,17 +317,6 @@ struct ServerEditorView: View {
 		}
 	}
 
-	private func pastePEM(_ strings: [String]) {
-		let texts = strings.filter { $0.contains("-----BEGIN ") }
-
-		guard texts.isEmpty == false else {
-			importError = String(localized: "The clipboard holds no PEM text. Copy the certificate and the key first.")
-			return
-		}
-
-		apply(texts, to: .all)
-	}
-
 	/// Sorts what was imported and fills the parts it holds. For a single slot the file must be of that kind.
 	private func apply(_ texts: [String], to target: ImportTarget) {
 		let found: ClientCredentials
@@ -366,6 +351,11 @@ struct ServerEditorView: View {
 			set(value, for: slot)
 
 		case .all:
+			guard found.caCertificatePEM != nil, found.clientCertificatePEM != nil, found.clientKeyPEM != nil else {
+				importError = String(localized: "The file must hold the CA, the client certificate and its private key.")
+				return
+			}
+
 			if let value = found.caCertificatePEM {
 				secrets.caCertificatePEM = value
 			}

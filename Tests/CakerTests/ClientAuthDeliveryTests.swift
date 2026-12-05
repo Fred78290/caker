@@ -69,16 +69,17 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		XCTAssertEqual(try bundle.open(code: nil).clientKeyPEM, self.issued().privateKeyPEM)
 	}
 
-	func testPEMFilesAreOnlyWrittenWhenAnOutputDirectoryIsGiven() throws {
+	func testCertificateFileIsWrittenAlongsideTheICloudBundle() throws {
 		let output = self.directory.appending(path: "pem")
 		let options = try self.options([])
 
-		XCTAssertNil(ClientAuthDelivery.outputDirectory(nil, options: options))
+		// The current directory by default, iCloud or not.
+		XCTAssertNotNil(ClientAuthDelivery.outputDirectory(nil, options: options))
 
 		let created = try ClientAuthDelivery.deliver(self.issued(), output: output, options: options, force: false)
 
 		XCTAssertNotNil(created.files)
-		XCTAssertTrue(FileManager.default.fileExists(atPath: output.appending(path: "phone.key").path(percentEncoded: false)))
+		XCTAssertTrue(FileManager.default.fileExists(atPath: output.appending(path: "phone.cakercert").path(percentEncoded: false)))
 		XCTAssertNotNil(created.icloud)
 	}
 
@@ -177,7 +178,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		}
 	}
 
-	func testNoICloudWritesOnlyPEMFilesInTheOutputDirectory() throws {
+	func testNoICloudWritesOnlyTheCertificateFileInTheOutputDirectory() throws {
 		let output = self.directory.appending(path: "pem")
 		let options = try ClientAuthDeliveryOptions.parse(["--no-icloud"])
 
@@ -187,7 +188,7 @@ final class ClientAuthDeliveryTests: XCTestCase {
 
 		XCTAssertNil(created.icloud)
 		XCTAssertNotNil(created.files)
-		XCTAssertTrue(FileManager.default.fileExists(atPath: output.appending(path: "phone.pem").path(percentEncoded: false)))
+		XCTAssertTrue(FileManager.default.fileExists(atPath: output.appending(path: "phone.cakercert").path(percentEncoded: false)))
 	}
 
 	func testAvailabilityProbeCreatesNothing() throws {

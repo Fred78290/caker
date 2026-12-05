@@ -103,6 +103,17 @@ public struct AuthBundleFile: Identifiable, Equatable, Sendable {
 	/// Whether the file's content is on this Mac (iCloud lists a file it hasn't downloaded yet by a placeholder).
 	public let isDownloaded: Bool
 
+	public init(url: URL, header: ClientAuthBundle?, isDownloaded: Bool) {
+		self.url = url
+		self.header = header
+		self.isDownloaded = isDownloaded
+	}
+
+	/// A `.cakerauth` file picked by hand, read from `url`. Throws when it isn't a bundle.
+	public init(contentsOf url: URL) throws {
+		self.init(url: url, header: try ClientAuthBundle.decode(Data(contentsOf: url)), isDownloaded: true)
+	}
+
 	public var id: String { url.path(percentEncoded: false) }
 
 	public var name: String {

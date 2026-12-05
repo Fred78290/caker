@@ -140,6 +140,10 @@ public enum CredentialProblem: Equatable, Sendable {
 
 /// The CA, the client certificate and its key, as PEM texts, sorted out of whatever the user imported.
 public struct ClientCredentials: Equatable, Sendable {
+	/// `<name>.cakercert`: one PEM file holding the client certificate, its private key and the CA, which Caker (Mac and iPhone/iPad)
+	/// imports in one go. A plain PEM text, so `classify` reads it like the three separate files.
+	public static let combinedFileExtension = "cakercert"
+
 	public var caCertificatePEM: String?
 	/// The client certificate first, then the intermediate certificates if the files had any.
 	public var clientCertificatePEM: String?

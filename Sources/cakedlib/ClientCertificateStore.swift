@@ -476,29 +476,27 @@ extension IssuedClientCertificate {
 		}
 	}
 
-	/// Where `write(to:force:)` put the files.
+	/// Where `write(to:force:)` put the file.
 	public struct Files: Codable, Sendable {
 		public let name: String
 		public let fingerprint: String
 		public let expires: String
-		public let caCert: String
-		public let tlsCert: String
-		public let tlsKey: String
+		/// `<name>.cakercert`: the certificate, the key and the CA in one PEM file.
+		public let combined: String
 	}
 
-	/// Writes `<name>.pem`, `<name>.key` (mode 0600) and `ca.pem` into `directory`. An existing file is
-	/// only replaced with `force`, except a `ca.pem` that already holds the same CA.
-	/// The files `write(to:force:)` creates for a certificate named `name`.
-	public static func outputURLs(name: String, directory: URL) -> (cert: URL, key: URL, ca: URL) {
-		(
-			directory.appending(path: "\(name).pem", directoryHint: .notDirectory),
-			directory.appending(path: "\(name).key", directoryHint: .notDirectory),
-			directory.appending(path: "ca.pem", directoryHint: .notDirectory)
-		)
+	/// The certificate, its private key and the CA as one PEM text (`<name>.cakercert`).
+	public var combinedPEM: String {
+		[self.certificatePEM, self.privateKeyPEM, self.caCertificatePEM].map { $0.hasSuffix("\n") ? $0 : $0 + "\n" }.joined()
 	}
 
-	/// Fails when the certificate or key file of `name` already exists and `force` is false, so a
-	/// command can refuse before asking for a certificate it could not save.
+	/// The file `write(to:force:)` creates for a certificate named `name`.
+	public static func outputURL(name: String, directory: URL) -> URL {
+		directory.appending(path: "\(name).\(ClientCredentials.combinedFileExtension)", directoryHint: .notDirectory)
+	}
+
+	/// Fails when the file of `name` already exists and `force` is false, so a command can refuse before asking for a
+	/// certificate it could not save.
 	public static func checkCanWrite(name: String, to directory: URL, force: Bool) throws {
 		try ClientCertificateStore.validate(name: name)
 
@@ -506,53 +504,40 @@ extension IssuedClientCertificate {
 			return
 		}
 
-		let urls = Self.outputURLs(name: name, directory: directory)
+		let url = Self.outputURL(name: name, directory: directory)
 
-		for url in [urls.cert, urls.key] where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+		if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
 			throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
 		}
 	}
 
+	/// Writes `<name>.cakercert` (certificate, private key and CA in one PEM file, mode 0600) into `directory`. An existing file is
+	/// only replaced with `force`.
 	public func write(to directory: URL, force: Bool) throws -> Files {
 		// The name comes from the service when `cakectl` writes it: it must not name another path.
 		try ClientCertificateStore.validate(name: self.record.name)
 
-		let (certURL, keyURL, caURL) = Self.outputURLs(name: self.record.name, directory: directory)
+		let url = Self.outputURL(name: self.record.name, directory: directory)
+		let path = url.path(percentEncoded: false)
 		let fileManager = FileManager.default
 
 		try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 
-		var writes: [(URL, String, Int)] = [(certURL, self.certificatePEM, 0o644), (keyURL, self.privateKeyPEM, 0o600)]
-
-		if let existing = try? String(contentsOf: caURL, encoding: .utf8), existing.trimmingCharacters(in: .whitespacesAndNewlines) == self.caCertificatePEM.trimmingCharacters(in: .whitespacesAndNewlines) {
-			// Same CA, nothing to write.
-		} else {
-			writes.append((caURL, self.caCertificatePEM, 0o644))
+		if force == false, fileManager.fileExists(atPath: path) {
+			throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), path))
 		}
 
-		if force == false {
-			for (url, _, _) in writes where fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
-				throw ServiceError(String(format: String(localized: "%@ already exists, use --force to replace it"), url.path(percentEncoded: false)))
-			}
-		}
+		try? fileManager.removeItem(at: url)
 
-		for (url, content, mode) in writes {
-			let path = url.path(percentEncoded: false)
-
-			try? fileManager.removeItem(at: url)
-
-			guard fileManager.createFile(atPath: path, contents: Data(content.utf8), attributes: [.posixPermissions: mode]) else {
-				throw ServiceError(String(format: String(localized: "Unable to write %@"), path))
-			}
+		guard fileManager.createFile(atPath: path, contents: Data(self.combinedPEM.utf8), attributes: [.posixPermissions: 0o600]) else {
+			throw ServiceError(String(format: String(localized: "Unable to write %@"), path))
 		}
 
 		return Files(
 			name: self.record.name,
 			fingerprint: self.record.fingerprint,
 			expires: self.record.expiresAt.formatted(date: .numeric, time: .shortened),
-			caCert: caURL.path(percentEncoded: false),
-			tlsCert: certURL.path(percentEncoded: false),
-			tlsKey: keyURL.path(percentEncoded: false))
+			combined: path)
 	}
 }
 
@@ -599,15 +584,13 @@ extension CakeAgentLib.Format {
 			return self.renderSingle(data)
 		case .text:
 			let usage = String(
-				format: String(localized: "Connect with: cakectl --connect <address> --ca-cert %@ --tls-cert %@ --tls-key %@ <command>"),
-				Self.shellQuoted(data.caCert), Self.shellQuoted(data.tlsCert), Self.shellQuoted(data.tlsKey))
+				format: String(localized: "Connect with: cakectl --connect <address> --cakercert %@ <command>"),
+				Self.shellQuoted(data.combined))
 
 			let lines = [
 				String(format: String(localized: "Client certificate '%@' created, expires %@"), data.name, data.expires),
 				String(format: String(localized: "Fingerprint: %@"), data.fingerprint),
-				String(format: String(localized: "CA certificate: %@"), data.caCert),
-				String(format: String(localized: "Client certificate: %@"), data.tlsCert),
-				String(format: String(localized: "Client private key: %@"), data.tlsKey),
+				String(format: String(localized: "Certificate, private key and CA in one file, to import in Caker: %@"), data.combined),
 				"",
 				usage,
 			]

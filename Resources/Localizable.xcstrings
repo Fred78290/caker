@@ -95,6 +95,28 @@
         }
       }
     },
+    "%@ is not a client certificate file: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est pas un fichier de certificat client : %@"
+          }
+        }
+      }
+    },
+    "%@ must hold the CA, the client certificate and its private key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ doit contenir la CA, le certificat client et sa clé privée"
+          }
+        }
+      }
+    },
     "--all and --library can't be used together" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -106,6 +128,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "--cakercert can't be used with --ca-cert, --tls-cert or --tls-key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--cakercert ne peut pas être utilisé avec --ca-cert, --tls-cert ou --tls-key"
+          }
+        }
+      }
     },
     "--from-library needs --from" : {
       "extractionState" : "stale",
@@ -192,6 +225,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "A .cakerauth bundle is imported on its own, with its pairing code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bundle .cakerauth s'importe seul, avec son code d'appairage"
+          }
+        }
+      }
+    },
+    "Certificate, private key and CA in one file, to import in Caker: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat, clé privée et CA dans un seul fichier, à importer dans Caker : %@"
+          }
+        }
+      }
+    },
+    "Can't read %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire %@ : %@"
+          }
+        }
+      }
+    },
+    "Client certificate bundle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bundle de certificat client"
+          }
+        }
+      }
+    },
+    "Client credentials in one PEM file (the <name>.cakercert `auth create` writes: CA, certificate and key) instead of --ca-cert, --tls-cert and --tls-key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants client dans un seul fichier PEM (le <nom>.cakercert écrit par `auth create` : CA, certificat et clé) au lieu de --ca-cert, --tls-cert et --tls-key"
+          }
+        }
+      }
+    },
+    "Connect with: cakectl --connect <address> --cakercert %@ <command>" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec : cakectl --connect <adresse> --cakercert %@ <commande>"
           }
         }
       }
@@ -1744,13 +1843,13 @@
         }
       }
     },
-    "Also save the PEM files" : {
+    "Also save the certificate file" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer aussi les fichiers PEM"
+            "value" : "Enregistrer aussi le fichier du certificat"
           }
         }
       }
@@ -3563,13 +3662,13 @@
         }
       }
     },
-    "Choose a folder for the PEM files" : {
+    "Choose a folder for the certificate file" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un dossier pour les fichiers PEM"
+            "value" : "Choisissez un dossier pour le fichier du certificat"
           }
         }
       }
@@ -4451,17 +4550,7 @@
         }
       }
     },
-    "Connect with: cakectl --connect <address> --ca-cert %@ --tls-cert %@ --tls-key %@ <command>" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connectez-vous avec : cakectl --connect <adresse> --ca-cert %@ --tls-cert %@ --tls-key %@ <commande>"
-          }
-        }
-      }
-    },
+
     "connected" : {
       "localizations" : {
         "fr" : {
@@ -6091,13 +6180,13 @@
         }
       }
     },
-    "Directory where the certificate files are written (the current directory, or none when the certificate goes to iCloud)" : {
+    "Directory where the certificate file is written (the current directory by default, also when the certificate goes to iCloud)" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répertoire où les fichiers du certificat sont écrits (le répertoire courant, ou aucun quand le certificat va dans iCloud)"
+            "value" : "Répertoire où le fichier du certificat est écrit (le répertoire courant par défaut, y compris quand le certificat va aussi dans iCloud)"
           }
         }
       }
@@ -6388,13 +6477,13 @@
         }
       }
     },
-    "Do not put the certificate in iCloud: write the PEM files only. By default it goes to iCloud, as a bundle the Caker iOS app can import protected by a pairing code, when iCloud is available" : {
+    "Do not put the certificate in iCloud. By default, when iCloud is available, it also goes there as a bundle the Caker iOS app can import, protected by a pairing code" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ne pas mettre le certificat dans iCloud : écrire seulement les fichiers PEM. Par défaut il va dans iCloud, sous forme d'un lot que l'app iOS Caker peut importer, protégé par un code d'appairage, quand iCloud est disponible"
+            "value" : "Ne pas mettre le certificat dans iCloud. Par défaut, quand iCloud est disponible, il y va aussi, sous la forme d'un lot que l'app iOS Caker peut importer, protégé par un code d'appairage"
           }
         }
       }
@@ -9001,13 +9090,13 @@
         }
       }
     },
-    "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings. The PEM files are written instead." : {
+    "iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings. The certificate file is written instead." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud n'est pas disponible : connectez-vous à iCloud et activez iCloud Drive dans Réglages Système. Les fichiers PEM sont écrits à la place."
+            "value" : "iCloud n'est pas disponible : connectez-vous à iCloud et activez iCloud Drive dans Réglages Système. Le fichier du certificat est écrit à la place."
           }
         }
       }
@@ -15192,13 +15281,13 @@
         }
       }
     },
-    "PEM files" : {
+    "Certificate file" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fichiers PEM"
+            "value" : "Fichier du certificat"
           }
         }
       }
@@ -26413,13 +26502,13 @@
         }
       }
     },
-    "When iCloud is available the certificate goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import; the PEM files are then only written in the output directory when one is given. Otherwise, or with --no-icloud, <name>.pem, <name>.key and ca.pem are written in the output directory (the current directory by default). The private key is not kept by caked." : {
+    "<name>.cakercert (certificate, private key and CA in one PEM file) is written in the output directory (the current directory by default). When iCloud is available the certificate also goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import (--no-icloud to skip it). The private key is not kept by caked." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quand iCloud est disponible, le certificat va dans iCloud sous la forme <nom>.cakerauth, protégé par un code d'appairage, pour que l'app iOS Caker l'importe ; les fichiers PEM ne sont alors écrits dans le répertoire de sortie que si un répertoire est donné. Sinon, ou avec --no-icloud, <nom>.pem, <nom>.key et ca.pem sont écrits dans le répertoire de sortie (le répertoire courant par défaut). La clé privée n'est pas conservée par caked."
+            "value" : "<nom>.cakercert (certificat, clé privée et CA dans un seul fichier PEM) est écrit dans le répertoire de sortie (le répertoire courant par défaut). Quand iCloud est disponible, le certificat va aussi dans iCloud sous la forme <nom>.cakerauth, protégé par un code d'appairage, pour que l'app iOS Caker l'importe (--no-icloud pour s'en passer). La clé privée n'est pas conservée par caked."
           }
         }
       }

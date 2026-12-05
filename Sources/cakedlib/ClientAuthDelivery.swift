@@ -157,7 +157,7 @@ public struct ICloudAuthLocation: Sendable {
 public struct ClientAuthDeliveryOptions: ParsableArguments {
 	public static let minimumPassphraseLength = 8
 
-	@Flag(name: .customLong("no-icloud"), help: ArgumentHelp(String(localized: "Do not put the certificate in iCloud: write the PEM files only. By default it goes to iCloud, as a bundle the Caker iOS app can import protected by a pairing code, when iCloud is available")))
+	@Flag(name: .customLong("no-icloud"), help: ArgumentHelp(String(localized: "Do not put the certificate in iCloud. By default, when iCloud is available, it also goes there as a bundle the Caker iOS app can import, protected by a pairing code")))
 	public var noICloud: Bool = false
 
 	@Option(name: .customLong("icloud-dir"), help: ArgumentHelp(String(localized: "Directory for the iCloud bundle instead of the iCloud container or iCloud Drive/Caker"), valueName: "directory"))
@@ -220,13 +220,10 @@ public struct ClientAuthCreated: Codable, Sendable {
 }
 
 public enum ClientAuthDelivery {
-	/// The directory for the PEM files: the one given, else the current directory unless the certificate goes to iCloud.
+	/// The directory for the PEM files and `<name>.cakercert`: the one given, else the current directory, whether or not the
+	/// certificate also goes to iCloud.
 	public static func outputDirectory(_ output: String?, options: ClientAuthDeliveryOptions) -> URL? {
-		guard let output = output ?? (options.deliversToICloud ? nil : ".") else {
-			return nil
-		}
-
-		return URL(fileURLWithPath: NSString(string: output).expandingTildeInPath).standardizedFileURL
+		URL(fileURLWithPath: NSString(string: output ?? ".").expandingTildeInPath).standardizedFileURL
 	}
 
 	/// Refuses, before a certificate is issued, what could not be saved afterwards.

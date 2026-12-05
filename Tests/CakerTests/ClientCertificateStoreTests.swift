@@ -1,5 +1,6 @@
 import CakeAgentLib
 import Foundation
+import GRPCLib
 import NIOSSL
 import Synchronization
 import X509
@@ -165,11 +166,12 @@ final class ClientCertificateStoreTests: XCTestCase {
 		XCTAssertEqual(Format.shellQuoted("$(id)"), "'$(id)'")
 		XCTAssertEqual(Format.shellQuoted(""), "''")
 
-		let files = IssuedClientCertificate.Files(name: "x", fingerprint: "ff", expires: "soon", caCert: "/a b/ca.pem", tlsCert: "/a b/x.pem", tlsKey: "/a b/x.key")
+		let files = IssuedClientCertificate.Files(name: "x", fingerprint: "ff", expires: "soon", combined: "/a b/x.cakercert")
 		let text = Format.text.render(files)
 
-		XCTAssertTrue(text.contains("--ca-cert '/a b/ca.pem' --tls-cert '/a b/x.pem' --tls-key '/a b/x.key'"), text)
-		XCTAssertTrue(Format.json.render(files).contains("\"/a b/ca.pem\""), "JSON keeps the plain paths")
+		XCTAssertTrue(text.contains("--cakercert '/a b/x.cakercert'"), text)
+		XCTAssertFalse(text.contains("--ca-cert"), text)
+		XCTAssertTrue(Format.json.render(files).contains("\"/a b/x.cakercert\""), "JSON keeps the plain path")
 	}
 
 	// MARK: - Cache invalidation
@@ -346,20 +348,33 @@ final class ClientCertificateStoreTests: XCTestCase {
 		let issued = try self.store.create(name: "files", days: 1)
 		let files = try issued.write(to: directory, force: false)
 
-		XCTAssertEqual(try String(contentsOfFile: files.tlsCert, encoding: .utf8), issued.certificatePEM)
-		XCTAssertEqual(try String(contentsOfFile: files.tlsKey, encoding: .utf8), issued.privateKeyPEM)
-		XCTAssertEqual(try String(contentsOfFile: files.caCert, encoding: .utf8), issued.caCertificatePEM)
-		XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: files.tlsKey)[.posixPermissions] as? Int, 0o600)
+		// `<name>.cakercert` holds the three in one PEM file, private like the key, and reads back as the same credentials.
+		XCTAssertTrue(files.combined.hasSuffix("/files.cakercert"))
+		XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: files.combined)[.posixPermissions] as? Int, 0o600)
 
-		// The written files load as a NIOSSL client identity.
-		XCTAssertNoThrow(try GRPCLibClientIdentity.load(cert: files.tlsCert, key: files.tlsKey))
+		let credentials = try ClientCredentials.classify([String(contentsOfFile: files.combined, encoding: .utf8)])
+
+		XCTAssertEqual(credentials.clientCertificatePEM?.trimmingCharacters(in: .whitespacesAndNewlines), issued.certificatePEM.trimmingCharacters(in: .whitespacesAndNewlines))
+		XCTAssertEqual(credentials.clientKeyPEM?.trimmingCharacters(in: .whitespacesAndNewlines), issued.privateKeyPEM.trimmingCharacters(in: .whitespacesAndNewlines))
+		XCTAssertEqual(credentials.caCertificatePEM?.trimmingCharacters(in: .whitespacesAndNewlines), issued.caCertificatePEM.trimmingCharacters(in: .whitespacesAndNewlines))
+		XCTAssertEqual(credentials.problems(), [])
+
+		// Only that one file is written, and `cakectl --cakercert` splits it into files a NIOSSL client identity loads from.
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)), ["files.cakercert"])
+
+		let split = try CombinedCredentialFiles(contentsOf: files.combined)
+
+		XCTAssertNoThrow(try GRPCLibClientIdentity.load(cert: split.tlsCert, key: split.tlsKey))
+		XCTAssertEqual(try String(contentsOfFile: split.caCert, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), issued.caCertificatePEM.trimmingCharacters(in: .whitespacesAndNewlines))
+		XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: split.tlsKey)[.posixPermissions] as? Int, 0o600)
+		XCTAssertThrowsError(try CombinedCredentialFiles(contentsOf: directory.appending(path: "missing.cakercert").path(percentEncoded: false)))
 
 		XCTAssertThrowsError(try IssuedClientCertificate.checkCanWrite(name: "files", to: directory, force: false))
 		XCTAssertNoThrow(try IssuedClientCertificate.checkCanWrite(name: "files", to: directory, force: true))
 		XCTAssertThrowsError(try issued.write(to: directory, force: false))
 		XCTAssertNoThrow(try issued.write(to: directory, force: true))
 
-		// Another certificate from the same CA can go in the same directory: ca.pem is the same.
+		// Another certificate can go in the same directory.
 		let other = try self.store.create(name: "other", days: 1)
 
 		XCTAssertNoThrow(try IssuedClientCertificate.checkCanWrite(name: "other", to: directory, force: false))

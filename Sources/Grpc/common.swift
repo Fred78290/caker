@@ -298,6 +298,87 @@ public struct ClientCertificatesLocation: Codable {
 	}
 }
 
+/// A `<name>.cakercert` (certificate, private key and CA in one PEM file) split into the three files the TLS configuration reads.
+/// They live in a private temporary directory (0700, files 0600) that is removed when the process exits.
+public struct CombinedCredentialFiles {
+	public let caCert: String
+	public let tlsCert: String
+	public let tlsKey: String
+
+	public init(contentsOf path: String) throws {
+		let expanded = NSString(string: path).expandingTildeInPath
+		let text: String
+
+		do {
+			text = try String(contentsOfFile: expanded, encoding: .utf8)
+		} catch {
+			throw ValidationError(String(format: String(localized: "Can't read %@: %@"), path, error.localizedDescription))
+		}
+
+		let credentials: ClientCredentials
+
+		do {
+			credentials = try ClientCredentials.classify([text])
+		} catch {
+			throw ValidationError(String(format: String(localized: "%@ is not a client certificate file: %@"), path, error.localizedDescription))
+		}
+
+		guard let ca = credentials.caCertificatePEM, let certificate = credentials.clientCertificatePEM, let key = credentials.clientKeyPEM else {
+			throw ValidationError(String(format: String(localized: "%@ must hold the CA, the client certificate and its private key"), path))
+		}
+
+		let directory = FileManager.default.temporaryDirectory.appending(path: "cakercert-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+
+		func write(_ name: String, _ content: String) throws -> String {
+			let url = directory.appending(path: name, directoryHint: .notDirectory)
+
+			try Data((content.hasSuffix("\n") ? content : content + "\n").utf8).write(to: url, options: .atomic)
+			try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path(percentEncoded: false))
+
+			return url.path(percentEncoded: false)
+		}
+
+		self.caCert = try write("ca.pem", ca)
+		self.tlsCert = try write("client.pem", certificate)
+		self.tlsKey = try write("client.key", key)
+
+		Self.cleanup.register(directory)
+	}
+
+	private final class Cleanup: @unchecked Sendable {
+		private let lock = NSLock()
+		private var directories: [URL] = []
+		private var installed = false
+
+		func register(_ directory: URL) {
+			self.lock.lock()
+			defer { self.lock.unlock() }
+
+			self.directories.append(directory)
+
+			if self.installed == false {
+				self.installed = true
+				atexit { CombinedCredentialFiles.cleanup.removeAll() }
+			}
+		}
+
+		func removeAll() {
+			self.lock.lock()
+			defer { self.lock.unlock() }
+
+			for directory in self.directories {
+				try? FileManager.default.removeItem(at: directory)
+			}
+
+			self.directories.removeAll()
+		}
+	}
+
+	private static let cleanup = Cleanup()
+}
+
 extension Data {
 	public func toHexString() -> String {
 		return self.map { String(format: "%02X ", $0) }.joined().trimmingCharacters(in: .whitespacesAndNewlines)

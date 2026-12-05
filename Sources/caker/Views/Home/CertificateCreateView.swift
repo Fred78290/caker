@@ -3,7 +3,7 @@
 //  Caker
 //
 //  Issues a client certificate (a new one, or the renewal of one) and hands it over: as an encrypted `.cakerauth` bundle in iCloud
-//  that the iPhone/iPad app and Caker.app import, and/or as PEM files in a folder. The private key exists only here, once.
+//  that the iPhone/iPad app and Caker.app import, and/or as a certificate file in a folder. The private key exists only here, once.
 //
 import CakedLib
 import GRPCLib
@@ -71,7 +71,7 @@ struct CertificateCreateView: View {
 		}
 
 		if (putInICloud == false || saveFiles) && folder == nil {
-			return String(localized: "Choose a folder for the PEM files")
+			return String(localized: "Choose a folder for the certificate file")
 		}
 
 		return nil
@@ -131,7 +131,7 @@ struct CertificateCreateView: View {
 				.disabled(iCloudAvailable == false)
 
 			if iCloudAvailable == false {
-				Text("iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings. The PEM files are written instead.")
+				Text("iCloud is not available: sign in to iCloud and turn iCloud Drive on in System Settings. The certificate file is written instead.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 					.fixedSize(horizontal: false, vertical: true)
@@ -167,7 +167,7 @@ struct CertificateCreateView: View {
 			}
 
 			if putInICloud {
-				Toggle("Also save the PEM files", isOn: $saveFiles)
+				Toggle("Also save the certificate file", isOn: $saveFiles)
 			}
 
 			if putInICloud == false || saveFiles {
@@ -282,10 +282,10 @@ struct CertificateCreateView: View {
 			if let files = created.files {
 				Divider()
 
-				Text("PEM files")
+				Text("Certificate file")
 					.font(.subheadline.weight(.semibold))
 
-				Text([files.caCert, files.tlsCert, files.tlsKey].joined(separator: "\n"))
+				Text(files.combined)
 					.font(.caption.monospaced())
 					.textSelection(.enabled)
 					.fixedSize(horizontal: false, vertical: true)

@@ -122,7 +122,7 @@ three ways caked can be reached:
 | Security | Service | App |
 |---|---|---|
 | TLS + password | TLS, `--pass-phrase` | password; the server certificate is checked only if you import its CA (`ca.pem`) |
-| TLS + client certificate | TLS, no password | import a certificate made with `caked auth create <name>` (`<name>.pem`, `<name>.key`, `ca.pem`, in one go), or import it from iCloud (below); the service's own `client.pem` works too |
+| TLS + client certificate | TLS, no password | import the `<name>.cakercert` file `caked auth create <name>` writes (certificate, key and CA in one file), or import it from iCloud (below) |
 | No TLS | `--disable-tls` | password if the service has one; it travels in clear |
 
 ### Client certificates from iCloud
@@ -130,7 +130,7 @@ three ways caked can be reached:
 `caked auth create <name>` (or `cakectl auth create`, which goes through the service) puts `<name>-<fingerprint>.cakerauth` in the app's
 iCloud container (`iCloud.com.aldunelabs.caker`, shown as `Caker` in Files and iCloud Drive), else in `iCloud Drive/Caker`, and prints a
 **pairing code** such as `4F7K-9QX2-M8TD`. The file holds the CA, the certificate and the private key, encrypted with that code
-(by default whenever iCloud is available on the Mac; `--no-icloud` writes the PEM files instead; `--passphrase` to choose your own, `--no-encryption` to leave it readable, not recommended). On the phone: edit the server, choose
+(by default whenever iCloud is available on the Mac; `--no-icloud` skips iCloud; `--passphrase` to choose your own, `--no-encryption` to leave it readable, not recommended). On the phone: edit the server, choose
 *TLS + client certificate*, tap **Import from iCloud…**, pull down to refresh the list, pick the certificate and type the code. The CA,
 certificate and key are checked (they must match and the CA must have issued the certificate), the host and port come from the file
 when the server has none, and the file is removed from iCloud afterwards unless you turn that off. Without an iCloud container (an app
@@ -139,6 +139,10 @@ signed without the entitlement, a Mac that isn't signed in) choose the `Caker` f
 a mail attachment: Share → Caker) shows its name, expiry and service, asks which server it is for (the one with the same CA or host is
 preselected, else *New server*) and the pairing code, then opens that server's editor with the certificate filled in. The copy the
 system made in the app is deleted afterwards.
+
+`auth create` always writes `<name>.cakercert` (in `-o/--output/--dir`, else the current directory), also when the certificate goes to iCloud: the certificate, its private key and the CA in
+one PEM file (mode 0600, not encrypted), and the only file it writes besides the iCloud bundle. It opens in Caker the same way (AirDrop, Files, Share → Caker; no pairing code to type) and can be
+picked from *Import Certificate File…* in the server editor (there is no per-file import of the certificate, key or CA). `cakectl --connect <address> --cakercert <name>.cakercert <command>` connects with it.
 
 A client certificate that expires within 14 days, or already has, is flagged on the server's row in the list; connecting with an expired one fails at once with the date, and a certificate the service refuses (deleted with `caked auth delete`, or issued by another CA) says so, with **Edit Server** next to **Try Again** to import a new one. A deleted certificate also stops working for a connection that is already open: the service closes it within a few seconds.
 

@@ -155,14 +155,27 @@ final class AppModel {
 		session.connect()
 	}
 
-	/// Handles a file the system opened in the app. Only `.cakerauth` bundles are expected.
+	/// Handles a file the system opened in the app: a `.cakerauth` bundle, or a `.cakercert` (certificate, key and CA in one PEM file).
 	func receive(_ url: URL) {
-		guard url.isFileURL, url.pathExtension.lowercased() == ClientAuthBundle.fileExtension else {
+		guard url.isFileURL else {
 			return
 		}
 
+		let fileExtension = url.pathExtension.lowercased()
+
 		do {
-			incomingBundle = IncomingBundle(url: url, header: try ICloudAuthLibrary.header(ofFileAt: url))
+			switch fileExtension {
+			case ClientAuthBundle.fileExtension:
+				incomingBundle = IncomingBundle(url: url, header: try ICloudAuthLibrary.header(ofFileAt: url))
+			case ClientCredentials.combinedFileExtension:
+				// Wrapped into an unencrypted bundle in a private temporary folder, so IncomingBundleView takes it from there.
+				let wrapped = try IncomingBundle.wrap(combinedPEMAt: url)
+
+				IncomingBundle.discardCopy(at: url)
+				incomingBundle = IncomingBundle(url: wrapped, header: try ICloudAuthLibrary.header(ofFileAt: wrapped))
+			default:
+				return
+			}
 		} catch {
 			lastError = error.localizedDescription
 			IncomingBundle.discardCopy(at: url)
@@ -186,10 +199,48 @@ struct IncomingBundle: Identifiable {
 	let url: URL
 	let header: ClientAuthBundle
 
-	/// The system copies an opened file into the app's `Inbox`: that copy holds the private key and is not needed afterwards.
+	/// The folder the app keeps the bundles it made out of a `.cakercert` in.
+	private static let wrappedFolder = "CakerIncoming"
+
+	/// The system copies an opened file into the app's `Inbox`, and a `.cakercert` is wrapped into a temporary bundle: both hold the
+	/// private key and are not needed afterwards.
 	static func discardCopy(at url: URL) {
-		if url.path(percentEncoded: false).contains("/Inbox/") {
+		let path = url.path(percentEncoded: false)
+
+		if path.contains("/Inbox/") {
 			try? FileManager.default.removeItem(at: url)
+		} else if path.contains("/\(wrappedFolder)/") {
+			// One folder per file: remove it with the bundle.
+			try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
 		}
+	}
+
+	/// Reads a `.cakercert` and seals its three PEM blocks into an unencrypted `.cakerauth` in a private temporary folder.
+	static func wrap(combinedPEMAt url: URL) throws -> URL {
+		let text = try String(contentsOf: url, encoding: .utf8)
+		let credentials = try ClientCredentials.classify([text])
+
+		guard let ca = credentials.caCertificatePEM, let certificate = credentials.clientCertificatePEM, let key = credentials.clientKeyPEM else {
+			throw ClientCredentialsError.nothingFound
+		}
+
+		let info = credentials.certificateInfo()
+		let name = url.deletingPathExtension().lastPathComponent
+		let bundle = try ClientAuthBundle.seal(
+			ClientAuthBundle.Contents(caCertificatePEM: ca, clientCertificatePEM: certificate, clientKeyPEM: key),
+			name: name,
+			expiresAt: info?.notAfter,
+			service: ClientAuthBundle.ServiceHint(caFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: ca)),
+			certificateFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: certificate),
+			code: nil)
+		let folder = FileManager.default.temporaryDirectory.appending(path: wrappedFolder, directoryHint: .isDirectory).appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+		let file = folder.appending(path: "\(name).\(ClientAuthBundle.fileExtension)", directoryHint: .notDirectory)
+
+		try bundle.encoded().write(to: file, options: [.atomic, .completeFileProtection])
+
+		return file
 	}
 }
