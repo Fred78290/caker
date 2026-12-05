@@ -176,7 +176,16 @@ struct LXDInstancesController: RouteCollection {
 			buildOptions.macosVersion = macosVersion
 		}
 
-		try buildOptions.validateImageSource(remote: true)
+		do {
+			try buildOptions.validateImageSource(remote: true)
+		} catch {
+			// A bad request, not a server fault: tell the client why (Vapor would answer an opaque 500).
+			[userDataPath, networkConfigPath, sshAuthorizedKeyPath, provisionTemplatePath].compactMap { $0 }.forEach {
+				try? FileManager.default.removeItem(atPath: $0)
+			}
+
+			return try await LXDResponse<LXDEmptyMetadata>.error(message: error.reason, code: 400).encodeResponse(status: .badRequest, for: req)
+		}
 
 		let operation = await LXDOperationStore.shared.create(
 			description: "Creating instance \(body.name)",
@@ -743,7 +752,8 @@ struct LXDInstancesController: RouteCollection {
 		if consoleType == "vga" {
 			mode = .vga
 
-			guard let vncInfos = try? CakedLib.VNCInfosHandler.vncInfos(name: name, runMode: runMode) else {
+			// A VM that isn't running (or provisioning) yet has no VNC server: say so now, not once the WebSocket is up.
+			guard let vncInfos = try? CakedLib.VNCInfosHandler.vncInfos(name: name, runMode: runMode), vncInfos.urls.isEmpty == false else {
 				return try await LXDResponse<LXDEmptyMetadata>.error(message: "Instance '\(name)' doesn't have a VGA console", code: 405)
 					.encodeResponse(status: .notFound, for: req)
 			}

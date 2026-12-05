@@ -6,6 +6,7 @@ import { getOperation } from '../api/operations';
 import { useCapabilities } from '../api/capabilities';
 import { getServerInfo } from '../api/server';
 import { getVMImages } from '../api/vmImages';
+import { ProvisioningView } from '../components/ProvisioningView';
 import { Spinner } from '../components/Spinner';
 import { vmImages } from '../data/vmImages';
 import type { VMImageCatalog, VMImageEntry } from '../data/vmImages';
@@ -131,6 +132,12 @@ const parseProgressPercent = (value: string | null) => {
   return progress
 }
 
+/** The operation text carries the VM's VNC URL, password included: show it without. */
+const hideVncUrl = (text: string) => text.replace(/vnc:\/\/\S+/gi, 'VNC')
+
+/** PackerLite (or the macOS installer) is driving the VM from this point of the build. */
+const isProvisioningStep = (text: string | null) => text !== null && /^provision/i.test(text.trim())
+
 const cleanupModalArtifacts = () => {
   document.querySelectorAll('.modal-backdrop').forEach((element) => {
     element.remove()
@@ -192,6 +199,11 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
   const [operationDescription, setOperationDescription] = useState<string | null>(null)
   const [operationStatus, setOperationStatus] = useState<string | null>(null)
   const [operationLog, setOperationLog] = useState<OperationLogItem[]>([])
+  // The instance PackerLite is provisioning (autoinstall of an ISO or IPSW), to follow on screen.
+  const [followName, setFollowName] = useState<string | null>(null)
+  const [showFollow, setShowFollow] = useState(true)
+  // Sticky: later progress updates replace the "Provisioning" text, but the VM stays on screen until the build ends.
+  const [provisioningSeen, setProvisioningSeen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function defaultDeviceName(index: number, useNetIfnames: boolean = netIfnames) {
@@ -291,6 +303,8 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
     setOperationDescription(null)
     setOperationStatus(null)
     setOperationLog([])
+    setFollowName(null)
+    setProvisioningSeen(false)
   }
 
   const handleClose = () => {
@@ -473,6 +487,10 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
         setOperationDescription(nextDescription)
         setOperationStatus(operation.status || null)
 
+        if (isProvisioningStep(nextDescription)) {
+          setProvisioningSeen(true)
+        }
+
         if (nextDescription) {
           setOperationLog((prev) => {
             if (prev.length > 0 && prev[prev.length - 1].description === nextDescription) {
@@ -632,10 +650,14 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
           description: initialDescription,
         },
       ])
+      setFollowName(autoinstall && isAutoInstallAllowed(alias) ? name.trim() : null)
+      setProvisioningSeen(false)
+      setShowFollow(true)
       setActiveOperationId(operationId)
     } catch (e) {
       setBusy(false)
-      setError(String(e))
+      // caked explains a refused request (400) in its `error` field.
+      setError((e as { response?: { data?: { error?: string } } })?.response?.data?.error || String(e))
     }
   }
 
@@ -652,6 +674,10 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
       ? `The name can't be longer than ${capabilities.max_virtual_machine_name_length} characters on this host.`
       : null
   const guestProblem = (() => {
+    // Same rule as caked's build options: Debian 12+ images refuse the default 'admin' account.
+    if (!isIpswImage(alias) && /debian/i.test(alias) && (user.trim() || 'admin') === 'admin') {
+      return "Debian images no longer allow the user 'admin': choose another user name in the Access tab."
+    }
     if (!capabilities) return null
     if (isIpswImage(alias) && !capabilities.supports_macos_guests) return 'This host cannot run macOS guests (they need Apple silicon).'
     if (/windows|win1[01]/i.test(alias) && isIsoImage(alias) && !capabilities.supports_windows_guests) {
@@ -712,7 +738,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                 <Spinner size="sm" />
                 <div>
                   <div className="fw-medium">Build in progress</div>
-                  <div className="small">{operationDescription || 'Waiting for status update…'}</div>
+                  <div className="small">{operationDescription ? hideVncUrl(operationDescription) : 'Waiting for status update…'}</div>
                   {operationStatus && (
                     <div className="small text-muted">Status: {operationStatus}</div>
                   )}
@@ -738,7 +764,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                         {operationLog.map((entry, index) => (
                           <li key={`${entry.at}-${index}`}>
                             <span className="text-muted me-1">[{entry.at}]</span>
-                            <span>{entry.description}</span>
+                            <span>{hideVncUrl(entry.description)}</span>
                           </li>
                         ))}
                       </ul>
@@ -746,6 +772,24 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                   )}
                 </div>
               </div>
+            )}
+            {busy && activeOperationId && followName && provisioningSeen && (
+              <>
+                <div className="form-check form-switch mb-2">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    id="create-follow-provisioning"
+                    checked={showFollow}
+                    onChange={(e) => setShowFollow(e.target.checked)}
+                  />
+                  <label className="form-check-label" htmlFor="create-follow-provisioning">
+                    Follow provisioning on screen
+                  </label>
+                </div>
+                {showFollow && <ProvisioningView name={followName} />}
+              </>
             )}
             <ul className="nav nav-tabs mb-3" role="tablist">
               <li className="nav-item" role="presentation">

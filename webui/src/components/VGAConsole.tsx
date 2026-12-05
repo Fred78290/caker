@@ -7,6 +7,10 @@ interface Props {
   fds: Record<string, string>
   onDisconnected?: () => void
   onConnected?: () => void
+  /** Watch only: no keyboard or pointer input reaches the VM. */
+  viewOnly?: boolean
+  /** Scale the picture to the container instead of resizing the guest display. */
+  scale?: boolean
 }
 
 export interface VGAConsoleHandle {
@@ -14,7 +18,7 @@ export interface VGAConsoleHandle {
 }
 
 export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
-  function VGAConsole({ operationId, fds, onDisconnected, onConnected }, ref) {
+  function VGAConsole({ operationId, fds, onDisconnected, onConnected, viewOnly = false, scale = false }, ref) {
     const containerRef = useRef<HTMLDivElement>(null)
     const vncRef = useRef<VncScreenHandle>(null)
     const [status, setStatus] = useState<'connecting' | 'connected' | 'error'>('connecting')
@@ -84,10 +88,10 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
           ref={vncRef}
           url={url}
           rfbOptions={vncCredentials ? { credentials: vncCredentials } : undefined}
-          scaleViewport={false}
-          resizeSession
-          viewOnly={false}
-          focusOnClick
+          scaleViewport={scale}
+          resizeSession={!scale}
+          viewOnly={viewOnly}
+          focusOnClick={!viewOnly}
           showDotCursor={false}
           style={{ width: '100%', height: '100%' }}
           onConnect={() => {
