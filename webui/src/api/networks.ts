@@ -23,3 +23,7 @@ export const createNetwork = (request: CreateNetworkRequest) =>
 /** Starts or stops the vmnet service of a managed network (a Caker extension). */
 export const setNetworkState = (name: string, action: 'start' | 'stop') =>
   client.put<LXDResponse<unknown>>(`/1.0/networks/${encodeURIComponent(name)}/state`, { action })
+
+/** Deletes a managed network that isn't running. */
+export const deleteNetwork = (name: string) =>
+  client.delete<LXDResponse<unknown>>(`/1.0/networks/${encodeURIComponent(name)}`)

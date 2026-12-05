@@ -22,6 +22,7 @@ struct LXDNetworksController: RouteCollection {
 
 		let named = networks.grouped(":name")
 		named.get(use: getNetwork)
+		named.delete(use: deleteNetwork)
 		named.grouped("state").put(use: setNetworkState)
 	}
 
@@ -62,6 +63,45 @@ struct LXDNetworksController: RouteCollection {
 
 		let lxdNetwork = LXDNetwork.from(name: name, network: network, referencedNetworks: LXDNetwork.referencedNetworks)
 		return try await LXDResponse<LXDNetwork>.sync(lxdNetwork).encodeResponse(for: req)
+	}
+
+	// DELETE /1.0/networks/:name
+	//
+	// Same rules as `caked networks delete`: a managed network that isn't running, never `default`/`imds` or a physical interface.
+	@Sendable
+	func deleteNetwork(req: Request) async throws -> Response {
+		func fail(_ message: String, status: HTTPResponseStatus = .badRequest) async throws -> Response {
+			try await LXDResponse<LXDEmptyMetadata>.error(message: message, code: Int(status.code)).encodeResponse(status: status, for: req)
+		}
+
+		guard let name = req.parameters.get("name") else {
+			return try await fail("Missing network name")
+		}
+
+		if name == BridgeAttachement.defaultNetworkName || name == CakedLib.IMDSNetworkInterface.imdsNetworkName {
+			return try await fail("Network '\(name)' is a reserved default network and cannot be deleted")
+		}
+
+		if CakedLib.NetworksHandler.isPhysicalInterface(name: name) {
+			return try await fail("Unable to delete physical network '\(name)'")
+		}
+
+		guard let network = CakedLib.NetworksHandler.networks(all: true, runMode: runMode).networks.first(where: { $0.name == name }) else {
+			return try await fail("Network '\(name)' not found", status: .notFound)
+		}
+
+		guard network.managed else {
+			return try await fail("Network '\(name)' is not managed by caked")
+		}
+
+		let runMode = self.runMode
+		let reply = await Task.detached { CakedLib.NetworksHandler.delete(networkName: name, runMode: runMode) }.value
+
+		guard reply.deleted else {
+			return try await fail(reply.reason, status: .conflict)
+		}
+
+		return try await LXDResponse<LXDEmptyMetadata>.sync(LXDEmptyMetadata()).encodeResponse(for: req)
 	}
 
 	// PUT /1.0/networks/:name/state  {"action": "start" | "stop"}
