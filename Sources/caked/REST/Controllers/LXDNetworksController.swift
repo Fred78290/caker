@@ -22,6 +22,7 @@ struct LXDNetworksController: RouteCollection {
 
 		let named = networks.grouped(":name")
 		named.get(use: getNetwork)
+		named.grouped("state").put(use: setNetworkState)
 	}
 
 	// GET /1.0/networks[?recursion=1]
@@ -61,6 +62,60 @@ struct LXDNetworksController: RouteCollection {
 
 		let lxdNetwork = LXDNetwork.from(name: name, network: network, referencedNetworks: LXDNetwork.referencedNetworks)
 		return try await LXDResponse<LXDNetwork>.sync(lxdNetwork).encodeResponse(for: req)
+	}
+
+	// PUT /1.0/networks/:name/state  {"action": "start" | "stop"}
+	//
+	// A Caker extension (LXD networks have no state): starts or stops the vmnet service of a managed network. A network that
+	// a running VM uses is refused by `stop`, like `caked networks stop`.
+	@Sendable
+	func setNetworkState(req: Request) async throws -> Response {
+		func fail(_ message: String, status: HTTPResponseStatus = .badRequest) async throws -> Response {
+			try await LXDResponse<LXDEmptyMetadata>.error(message: message, code: Int(status.code)).encodeResponse(status: status, for: req)
+		}
+
+		guard let name = req.parameters.get("name") else {
+			return try await fail("Missing network name")
+		}
+
+		let body: LXDNetworkStatePut
+
+		do {
+			body = try req.content.decode(LXDNetworkStatePut.self)
+		} catch {
+			return try await fail("Invalid request body: \(error)")
+		}
+
+		guard let network = CakedLib.NetworksHandler.networks(all: true, runMode: runMode).networks.first(where: { $0.name == name }) else {
+			return try await fail("Network '\(name)' not found", status: .notFound)
+		}
+
+		guard network.managed else {
+			return try await fail("Network '\(name)' is not managed by caked")
+		}
+
+		let runMode = self.runMode
+		let succeeded: Bool
+		let reason: String
+
+		switch body.action.lowercased() {
+		case "start":
+			let reply = await Task.detached { CakedLib.NetworksHandler.start(networkName: name, runMode: runMode) }.value
+			succeeded = reply.started
+			reason = reply.reason
+		case "stop":
+			let reply = await Task.detached { CakedLib.NetworksHandler.stop(networkName: name, checkIfUsed: true, runMode: runMode) }.value
+			succeeded = reply.stopped
+			reason = reply.reason
+		default:
+			return try await fail("Unsupported action '\(body.action)': use 'start' or 'stop'")
+		}
+
+		guard succeeded else {
+			return try await fail(reason, status: .conflict)
+		}
+
+		return try await LXDResponse<LXDEmptyMetadata>.sync(LXDEmptyMetadata()).encodeResponse(for: req)
 	}
 
 	// POST /1.0/networks
@@ -209,4 +264,9 @@ struct LXDNetworkPost: Content {
 	var description: String?
 	var type: String?
 	var config: [String: String]?
+}
+
+/// Body of `PUT /1.0/networks/:name/state`.
+struct LXDNetworkStatePut: Content {
+	var action: String
 }

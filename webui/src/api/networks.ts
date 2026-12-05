@@ -19,3 +19,7 @@ export interface CreateNetworkRequest {
 
 export const createNetwork = (request: CreateNetworkRequest) =>
   client.post<LXDResponse<unknown>>('/1.0/networks', request)
+
+/** Starts or stops the vmnet service of a managed network (a Caker extension). */
+export const setNetworkState = (name: string, action: 'start' | 'stop') =>
+  client.put<LXDResponse<unknown>>(`/1.0/networks/${encodeURIComponent(name)}/state`, { action })

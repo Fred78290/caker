@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listNetworks } from '../api/networks';
+import { listNetworks, setNetworkState } from '../api/networks';
 import { openModal } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/PageHeader';
-import { PageSpinner } from '../components/Spinner';
+import { PageSpinner, Spinner } from '../components/Spinner';
 import { StatusBadge } from '../components/StatusBadge';
 import type { LXDNetwork } from '../types/lxd';
 import { CreateNetworkModal } from './CreateNetworkModal';
@@ -11,6 +11,7 @@ export function NetworksPage() {
   const [networks, setNetworks] = useState<LXDNetwork[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
 
   // Only the first load replaces the page by a spinner: the "New Network" dialog lives in the page and must stay mounted.
   const refresh = useCallback(() => {
@@ -21,6 +22,20 @@ export function NetworksPage() {
   }, [])
 
   useEffect(() => { refresh() }, [refresh])
+
+  const changeState = async (name: string, action: 'start' | 'stop') => {
+    setBusy(name)
+    setError(null)
+    try {
+      await setNetworkState(name, action)
+    } catch (e) {
+      const err = e as { response?: { data?: { error?: string } } }
+      setError(err?.response?.data?.error || String(e))
+    } finally {
+      setBusy(null)
+      refresh()
+    }
+  }
 
   if (loading) return <PageSpinner />
 
@@ -60,12 +75,13 @@ export function NetworksPage() {
                 <th>Status</th>
                 <th>Managed</th>
                 <th>Used by</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {networks.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="text-center text-muted py-4">
+                  <td colSpan={6} className="text-center text-muted py-4">
                     No networks found
                   </td>
                 </tr>
@@ -91,6 +107,29 @@ export function NetworksPage() {
                       {(net.used_by ?? []).length} instance
                       {(net.used_by ?? []).length !== 1 ? 's' : ''}
                     </small>
+                  </td>
+                  <td className="text-end">
+                    {net.managed && busy === net.name && <Spinner size="sm" />}
+                    {net.managed && busy !== net.name && net.status === 'Stopped' && (
+                      <button
+                        className="btn btn-outline-success btn-sm"
+                        disabled={busy !== null}
+                        onClick={() => changeState(net.name, 'start')}
+                      >
+                        <i className="bi bi-play-fill me-1" />
+                        Start
+                      </button>
+                    )}
+                    {net.managed && busy !== net.name && net.status === 'Running' && (
+                      <button
+                        className="btn btn-outline-danger btn-sm"
+                        disabled={busy !== null}
+                        onClick={() => changeState(net.name, 'stop')}
+                      >
+                        <i className="bi bi-stop-fill me-1" />
+                        Stop
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
