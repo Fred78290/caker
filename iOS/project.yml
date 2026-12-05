@@ -19,6 +19,7 @@ settings:
   base:
     DEVELOPMENT_TEAM: LE7988HTRN
     SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 
@@ -56,6 +57,19 @@ targets:
         product: SwiftTerm
       - package: royalvnc
         product: RoyalVNCKitStatic
+    # The version is set from the commit count (the same BASE_VERSION.<count> as the Mac builds, overridable with VERSION). The
+    # Info.plist of the product is a declared input so the script runs after Xcode wrote it: otherwise it is rewritten
+    # from the source plist afterwards and the version stays 1.0 (1).
+    postBuildScripts:
+      - name: Set version
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: |
+          BASE_VERSION=${BASE_VERSION:-1.0}
+          VERSION="${VERSION:-${BASE_VERSION}.$(git rev-list --count HEAD 2>/dev/null || echo 0)}"
+          plutil -replace CFBundleShortVersionString -string "${VERSION}" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+          plutil -replace CFBundleVersion -string "${VERSION}" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
     info:
       path: CakerMobile/Info.plist
       properties:

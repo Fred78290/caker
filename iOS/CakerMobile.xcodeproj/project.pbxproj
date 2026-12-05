@@ -12,6 +12,7 @@
 		27AE97F6E3160DF127386AE8 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 18F108BB51C9798357053E7F /* SwiftTerm */; };
 		3D036A0EA4D9A1A1367D5A2C /* VirtualMachineDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26F3B5FEBDC65792FA6AB6C /* VirtualMachineDetailView.swift */; };
 		3EF817736591627BAB2D030F /* VirtualMachineListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3137114F15BC675BE6672263 /* VirtualMachineListView.swift */; };
+		4C3D9A10E2B14F6A8D5C7E02 /* ClientCertificatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C3D9A10E2B14F6A8D5C7E01 /* ClientCertificatesView.swift */; };
 		56B7472927A3A0BEEB70CDD5 /* VNCSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4155B5A2E6A851E75C0DAED3 /* VNCSession.swift */; };
 		57C6E5E5EEC9CEC013B9D8D4 /* ServerHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3381F6572B8BF1EA28D773 /* ServerHomeView.swift */; };
 		64F9F8A17E0FF1CFE2FE3CE1 /* ComposeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 141D15C3813C585EB528AEAF /* ComposeViews.swift */; };
@@ -81,7 +82,6 @@
 		B8D118837F64615FFC160FBA /* ServerEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */; };
 		C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8317040F76022FC4D6117F88 /* AppModel.swift */; };
 		C19A93F60D63641B3819F8D4 /* ICloudImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 317AB1F7A4536507DC9FA958 /* ICloudImportView.swift */; };
-		4C3D9A10E2B14F6A8D5C7E02 /* ClientCertificatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C3D9A10E2B14F6A8D5C7E01 /* ClientCertificatesView.swift */; };
 		C19A93F60D63641B3819F8D5 /* IncomingBundleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 317AB1F7A4536507DC9FA959 /* IncomingBundleView.swift */; };
 		CBC58973812A928004B2DD32 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C528B4CF98A538D666868FC2 /* RootView.swift */; };
 		D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF4F2EBBBBCBCA0E7F85A0 /* CakerMobileApp.swift */; };
@@ -171,7 +171,6 @@
 		28089A96DEECF10E2CDCBC24 /* ShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellView.swift; sourceTree = "<group>"; };
 		3137114F15BC675BE6672263 /* VirtualMachineListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineListView.swift; sourceTree = "<group>"; };
 		317AB1F7A4536507DC9FA958 /* ICloudImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudImportView.swift; sourceTree = "<group>"; };
-		4C3D9A10E2B14F6A8D5C7E01 /* ClientCertificatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificatesView.swift; sourceTree = "<group>"; };
 		317AB1F7A4536507DC9FA959 /* IncomingBundleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingBundleView.swift; sourceTree = "<group>"; };
 		39538B544E485110F370A3BA /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		4145223DD36325C344DA847C /* NetworkDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkDetailView.swift; sourceTree = "<group>"; };
@@ -180,6 +179,7 @@
 		47E3F12F78F1FD31054C36FE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		49DABE531E7C4B61CB273CD9 /* CreateVirtualMachineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateVirtualMachineView.swift; sourceTree = "<group>"; };
 		4A575885B20FCA3962CDEEDA /* ServerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSession.swift; sourceTree = "<group>"; };
+		4C3D9A10E2B14F6A8D5C7E01 /* ClientCertificatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificatesView.swift; sourceTree = "<group>"; };
 		5C39F5011A79669A308B9EB1 /* ServerEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerEditorView.swift; sourceTree = "<group>"; };
 		5C75C5CF7BA492B4D39237BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7BD04ECA281750BE921FE3D0 /* NetworksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworksView.swift; sourceTree = "<group>"; };
@@ -462,6 +462,7 @@
 				A2DCBF4CE12B06E6F6B34459 /* Frameworks */,
 				9B341EFC30BF1534003E2616 /* Icons */,
 				9B341F3230BF15C1003E2616 /* CopyFiles */,
+				9BE7DF3330C4CE5800D86D8D /* Set version */,
 			);
 			buildRules = (
 			);
@@ -530,6 +531,29 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		9BE7DF3330C4CE5800D86D8D /* Set version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set version";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Declared input: the Info.plist of the product, so this runs after Xcode wrote it (else it is rewritten from the source plist afterwards).\nBASE_VERSION=${BASE_VERSION:-1.0}\nVERSION=\"${VERSION:-${BASE_VERSION}.$(git rev-list --count HEAD 2>/dev/null || echo 0)}\"\nplutil -replace CFBundleShortVersionString -string \"${VERSION}\" \"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nplutil -replace CFBundleVersion -string \"${VERSION}\" \"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		D7E0032A0EB00ABA12E92755 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -590,6 +614,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -625,7 +650,7 @@
 				DEVELOPMENT_TEAM = LE7988HTRN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -682,6 +707,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -717,7 +743,7 @@
 				DEVELOPMENT_TEAM = LE7988HTRN;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
