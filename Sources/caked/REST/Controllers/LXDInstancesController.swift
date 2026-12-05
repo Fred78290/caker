@@ -144,6 +144,38 @@ struct LXDInstancesController: RouteCollection {
 										bridgedNetwork: body.bridgedNetwork,
 										dynamicPortForwarding: body.dynamicPortForwarding)
 
+		// PackerLite (--autoinstall): the template text, its variables and the macOS version, like `caked build --template/--var/--macos-version`.
+		var provisionTemplatePath: String? = nil
+
+		if let template = body.provisionTemplate, template.isEmpty == false {
+			provisionTemplatePath = try Utils.saveToTempFile(Data(template.utf8))
+			buildOptions.provisionTemplate = provisionTemplatePath
+		}
+
+		if let vars = body.provisionVars, vars.isEmpty == false {
+			for (key, value) in vars {
+				guard key.isEmpty == false, [key, value].allSatisfy({ $0.contains("=") == false && $0.contains(String.grpcSeparator) == false }) else {
+					return try await LXDResponse<LXDEmptyMetadata>.error(message: "Invalid provisioning variable '\(key)': neither the name nor the value can be empty or hold '=' or '|'", code: 400).encodeResponse(status: .badRequest, for: req)
+				}
+			}
+
+			buildOptions.provisionVars = vars.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+		}
+
+		do {
+			try buildOptions.mergeProvisionVars(provisionVars: ProvisionVariablesStore.load())
+		} catch {
+			return try await LXDResponse<LXDEmptyMetadata>.error(message: "\(error)", code: 400).encodeResponse(status: .badRequest, for: req)
+		}
+
+		if let version = body.macosVersion, version.isEmpty == false {
+			guard let macosVersion = MacOSVersion(argument: version) else {
+				return try await LXDResponse<LXDEmptyMetadata>.error(message: "Unknown macOS version '\(version)'", code: 400).encodeResponse(status: .badRequest, for: req)
+			}
+
+			buildOptions.macosVersion = macosVersion
+		}
+
 		try buildOptions.validateImageSource(remote: true)
 
 		let operation = await LXDOperationStore.shared.create(
@@ -162,7 +194,7 @@ struct LXDInstancesController: RouteCollection {
 			}
 
 			// Clean up temp files regardless of outcome
-			[userDataPath, networkConfigPath, sshAuthorizedKeyPath].compactMap { $0 }.forEach {
+			[userDataPath, networkConfigPath, sshAuthorizedKeyPath, provisionTemplatePath].compactMap { $0 }.forEach {
 				try? FileManager.default.removeItem(atPath: $0)
 			}
 

@@ -107,6 +107,12 @@ export interface LXDCreateInstanceRequest {
   net_ifnames?: boolean
   autostart?: boolean
   autoinstall?: boolean
+  /** PackerLite (autoinstall of an ISO or IPSW): provisioning template (YAML text) instead of the built-in one. */
+  provision_template?: string
+  /** PackerLite: values of the template's `${var.*}` variables. */
+  provision_vars?: Record<string, string>
+  /** IPSW: macOS version (`macos12`...) when it can't be told from the file name. */
+  macos_version?: string
   bridged_network?: boolean
   nested?: boolean
   dynamic_port_forwarding?: boolean
@@ -289,4 +295,23 @@ export interface CakerCreatedClientCertificate {
   expires: string
   /** `<name>.cakercert`: certificate, private key and CA in one PEM text. */
   cakercert: string
+}
+
+/** GET /1.0/capabilities: what this caked can do and where its limits are (the gRPC `Capabilities` reply). */
+export interface CakerCapabilities {
+  version: string
+  architecture: string
+  /** The App Store build: host unix sockets only in `socket_directories`, no Windows guests. */
+  sandboxed: boolean
+  cake_home: string
+  user_home: string
+  /** Depends on the length of the server's cake home. */
+  max_virtual_machine_name_length: number
+  max_network_name_length: number
+  max_socket_path_length: number
+  socket_directories: string[]
+  supports_macos_guests: boolean
+  supports_windows_guests: boolean
+  disk_formats: string[]
+  socket_paths: { path: string; resolved: string; valid: boolean; reason: string }[]
 }

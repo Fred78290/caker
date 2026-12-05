@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useCapabilities } from '../api/capabilities';
 import { getServerInfo } from '../api/server';
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
 export function AboutDialog({ id }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const [version, setVersion] = useState<string | null>(null)
+  const capabilities = useCapabilities()
 
   useEffect(() => {
     getServerInfo()
@@ -46,6 +48,22 @@ export function AboutDialog({ id }: Props) {
             </p>
             <div className="bg-light p-3 rounded mb-3">
               <small className="text-muted d-block mb-1"><strong>Version:</strong> {version || 'Loading...'}</small>
+              {capabilities && (
+                <>
+                  <small className="text-muted d-block mb-1">
+                    <strong>Host:</strong> {capabilities.architecture}
+                    {capabilities.sandboxed ? ', App Store (sandboxed)' : ''}
+                  </small>
+                  <small className="text-muted d-block mb-1">
+                    <strong>Guests:</strong> Linux
+                    {capabilities.supports_macos_guests ? ', macOS' : ''}
+                    {capabilities.supports_windows_guests ? ', Windows' : ''}
+                  </small>
+                  <small className="text-muted d-block mb-1">
+                    <strong>Name limits:</strong> VM {capabilities.max_virtual_machine_name_length}, network {capabilities.max_network_name_length} characters
+                  </small>
+                </>
+              )}
               <small className="text-muted d-block"><strong>Built with:</strong> React + TypeScript + Bootstrap</small>
             </div>
             <div className="mb-3">
