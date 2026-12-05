@@ -281,7 +281,7 @@ extension UTType {
 
 	private var monitor: FileMonitor?
 	private let logger = Logger("VirtualMachineDocument")
-	private var agentMonitoring: Task<Void, Never>?
+	private(set) var agentMonitoring: Task<Void, Never>?
 	/// Identifies the agent installation in flight for the current VM run. Cleared when the VM stops,
 	/// so an installation that outlives its run can't overwrite the agent state of the next one.
 	private var agentInstallToken: UUID?
@@ -2148,9 +2148,15 @@ extension VirtualMachineDocument {
 		self.agentMonitoring = Task {
 			var isWaitingForAgent = true
 
+			defer {
+				self.agentMonitoring = nil
+			}
+
 			await withTaskCancellationHandler(
 				operation: {
-					while Task.isCancelled == false && isWaitingForAgent {
+					let deadline = ContinuousClock.now + .seconds(60)
+
+					while Task.isCancelled == false && isWaitingForAgent && ContinuousClock.now < deadline {
 						isWaitingForAgent = await self.performAgentMonitoring()
 
 						// Readiness is written by agentMonitoringSuccess() only: the loop also ends on a failure
@@ -2158,6 +2164,10 @@ extension VirtualMachineDocument {
 						if isWaitingForAgent {
 							try? await Task.sleep(nanoseconds: 1_000_000_000)
 						}
+					}
+
+					if isWaitingForAgent && Task.isCancelled == false {
+						self.agentCondition = ("Install agent", false, false)
 					}
 				},
 				onCancel: {

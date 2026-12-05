@@ -4,6 +4,7 @@
 //
 //  Created by Frederic BOLTZ on 19/04/2026.
 //
+import CakedLib
 import GRPC
 import GRPCLib
 import NIO
@@ -38,7 +39,7 @@ struct CakedPasswordAuthServerInterceptor: Caked_ServiceServerInterceptorFactory
 		override func receive(_ part: GRPCServerRequestPart<Request>, context: ServerInterceptorContext<Request, Response>) {
 			switch part {
 			case .metadata(let headers):
-				if self.expectedPassword == nil || context.remoteAddress?.protocol == .unix {
+				if self.expectedPassword == nil || context.remoteAddress?.protocol == .unix || ClientCertificateConnections.shared.contains(context.remoteAddress) {
 					context.receive(part)
 				} else {
 					// Expect an Authorization header in the form: Bearer <password>
@@ -248,6 +249,10 @@ struct CakedPasswordAuthServerInterceptor: Caked_ServiceServerInterceptorFactory
 	}
 
 	func makeAliasesInterceptors() -> [ServerInterceptor<Caked_Empty, Caked_Reply>] {
+		return self.interceptors()
+	}
+
+	func makeCapabilitiesInterceptors() -> [ServerInterceptor<Caked_CapabilitiesRequest, Caked_Reply>] {
 		return self.interceptors()
 	}
 }

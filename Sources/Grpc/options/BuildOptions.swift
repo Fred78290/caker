@@ -530,7 +530,7 @@ public struct BuildOptions: ParsableArguments {
 		}
 
 		if remote == false && name.count > URL.maxVirtualMachineNameLength {
-			throw ValidationError(String(localized: "Virtual machine name \(name) is limited to \(URL.maxNetworkNameLength) characters"))
+			throw ValidationError(String(localized: "Virtual machine name \(name) is limited to \(URL.maxVirtualMachineNameLength) characters"))
 		}
 
 		if nested && Utils.isNestedVirtualizationSupported() == false {

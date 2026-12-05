@@ -67,6 +67,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 	case tasks
 	case cache
 	case compose
+	case certificates
 
 	var id: Self { self }
 	var iconName: String {
@@ -85,6 +86,8 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 			return "externaldrive"
 		case .compose:
 			return "square.stack.3d.up"
+		case .certificates:
+			return "person.badge.key"
 		}
 	}
 
@@ -104,6 +107,8 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 			return "Image cache"
 		case .compose:
 			return "Compose"
+		case .certificates:
+			return "Certificates"
 		}
 	}
 }
@@ -120,6 +125,11 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 	var selectedTask: Caked_TaskEntry? = nil
 	var selectedCachedImage: VirtualMachineInfo? = nil
 	var selectedComposeProject: ComposeReplyList.ComposeInfo? = nil
+	var selectedCertificate: ClientCertificateRecord? = nil
+	/// Bumped after a certificate is created, renewed or deleted so `CertificatesView` reloads at once.
+	var certificatesReloadToken: Int = 0
+	/// Bumped by the toolbar's + button; `CertificatesView` opens its creation sheet when it changes.
+	var certificateCreateToken: Int = 0
 	/// Bumped by the toolbar after it changes the image cache so `ImageCacheView` reloads.
 	var cacheReloadToken: Int = 0
 	/// Bumped whenever a compose action (up/down/rm) completes so `ComposeView` reloads sooner than
@@ -152,7 +162,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 	/// select, then clears it.
 	var pendingComposeProjectName: String? = nil
 
-	static var categories: [Category] = [.virtualMachine, .networks, .templates, .images, .cache, .compose, .tasks]
+	static var categories: [Category] = [.virtualMachine, .networks, .templates, .images, .cache, .compose, .certificates, .tasks]
 
 	init(selectedCategory: Category = .virtualMachine) {
 		self.newSelectedCategory(selectedCategory)
@@ -177,7 +187,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 		case .images:
 			self.navigationSplitViewColumn = .sidebar
 			self.navigationSplitViewVisibility = .all
-		case .tasks, .cache, .compose:
+		case .tasks, .cache, .compose, .certificates:
 			self.navigationSplitViewColumn = .sidebar
 			self.navigationSplitViewVisibility = .all
 		}
@@ -190,6 +200,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 		self.selectedVirtualMachine = nil
 		self.selectedCachedImage = nil
 		self.selectedComposeProject = nil
+		self.selectedCertificate = nil
 	}
 	
 	func sync(with appState: AppState) {

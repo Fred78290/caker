@@ -279,8 +279,9 @@ public class SimpleStreamsImageCache: CommonCacheImageCache {
 		try self.init(name: String.empty, runMode: runMode)
 	}
 
-	public init(name: String, runMode: Utils.RunMode) throws {
-		try super.init(scheme: Self.scheme, location: "container-images", name: name, ext: ".img", runMode: runMode)
+	/// `root` replaces the cake home's cache folder (tests).
+	public init(name: String, root: URL? = nil, runMode: Utils.RunMode) throws {
+		try super.init(scheme: Self.scheme, location: "container-images", name: name, ext: ".img", root: root, runMode: runMode)
 
 		if name.count > 0 {
 			self.cache = try SimpleStreamCache.createSimpleStreamCache(from: URL(fileURLWithPath: "cache.plist", relativeTo: self.baseURL))

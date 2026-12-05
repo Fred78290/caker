@@ -16,13 +16,14 @@ This article walks through what Caker is, how its pieces fit together, and the f
 
 ## Three components, one engine
 
-Caker is organized around three programs that share the same core library (`CakedLib`):
+Caker is organized around three programs that share the same core library (`CakedLib`), plus a companion app for iPhone and iPad that talks to them over the network:
 
 | Component | What it does |
 | --- | --- |
 | **`caked`** | The daemon. It builds, runs and supervises VMs, manages images and networks, and can run as a `launchd` service in the background. |
 | **`cakectl`** | The command-line client. It talks to `caked` over **gRPC** (TLS by default), so it works the same whether the daemon runs on your Mac or on another machine. |
 | **`Caker.app`** | The SwiftUI desktop app. It can drive a running `caked`, or run VMs directly inside the app with no daemon at all. |
+| **Caker for iPhone and iPad** | A companion app that manages the VMs of a Mac running `caked` (list, console, shell, create from the catalog or the image cache, Compose, networks). It does not run VMs itself. |
 
 If you have used Docker, the split will look familiar: `caked` plays the role of the Docker daemon, and `cakectl` plays the role of the `docker` CLI.
 
@@ -351,6 +352,10 @@ caked service listen --tcp
 cakectl --connect tcp://mac-mini.local:5101 list
 ```
 
+Instead of a password, a client can present a **client certificate**. `caked auth create my-phone` issues one signed by the daemon's own CA and, when iCloud is available, leaves it there as an encrypted bundle (protected by a pairing code printed once) that Caker.app and the iPhone and iPad app import. The bundle's file name carries the certificate's fingerprint, so two daemons issuing the same name never collide in iCloud. A certificate that is deleted on the server stops working at the next connection, and an open one is closed within a few seconds.
+
+The same connection is what the **iPhone and iPad app** uses to list, start and stop your VMs, open a console or a shell in a guest, and create a VM from the catalog or from an image already in the daemon's cache. It is on the [App Store](APP_STORE_URL), next to the Mac edition.
+
 Long-running operations (`build`, `launch`, `provision`) stream their progress back to the client. **Ctrl-C cancels the task on the server**, rather than just disconnecting from it. `cakectl tasks list` and `cakectl tasks cancel <id>` let you see and stop anything still running.
 
 Start the daemon with `--rest`, and `caked` also exposes an **LXD-compatible REST API** (`/1.0/instances`, `/1.0/networks`, `/1.0/images`, `/1.0/operations`…), secured with mutual TLS. Existing LXD tooling can connect to it, and the **web UI** bundled with the app is served at `/ui`, so you can manage instances, images, networks, certificates and operations from a browser:
@@ -370,7 +375,7 @@ caked service listen --rest
 Caker comes in two editions:
 
 - **Direct download** from [GitHub Releases](https://github.com/Fred78290/caker/releases): every feature, with Sparkle automatic updates.
-- **App Store edition**: runs inside the macOS App Sandbox. A few features can't work there because they need a short `sudo` helper, raw device access or a private setting: the Windows 11 installer, Compose DNS, the `169.254.169.254` IMDS alias, physical block devices, and resizing ASIF disks from the CLI. The app lists these limitations the first time it launches.
+- **App Store edition** ([Caker on the App Store](APP_STORE_URL), which also carries the iPhone and iPad app): runs inside the macOS App Sandbox. A few features can't work there because they need a short `sudo` helper, raw device access or a private setting: the Windows 11 installer, Compose DNS, the `169.254.169.254` IMDS alias, physical block devices, and resizing ASIF disks from the CLI. The app lists these limitations the first time it launches.
 
 Both editions use the same engine, and IMDS itself still works in the sandboxed edition, on its gateway address.
 

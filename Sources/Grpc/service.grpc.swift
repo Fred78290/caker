@@ -241,6 +241,11 @@ public protocol Caked_ServiceClientProtocol: GRPCClient {
     _ request: Caked_Empty,
     callOptions: CallOptions?
   ) -> UnaryCall<Caked_Empty, Caked_Caked.Reply>
+
+  func capabilities(
+    _ request: Caked_Caked.CapabilitiesRequest,
+    callOptions: CallOptions?
+  ) -> UnaryCall<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply>
 }
 
 extension Caked_ServiceClientProtocol {
@@ -1065,6 +1070,24 @@ extension Caked_ServiceClientProtocol {
       interceptors: self.interceptors?.makeAliasesInterceptors() ?? []
     )
   }
+
+  /// Capabilities reports the server's limits (name lengths, socket path length, sandbox) and checks the given host unix socket paths.
+  ///
+  /// - Parameters:
+  ///   - request: Request to send to Capabilities.
+  ///   - callOptions: Call options.
+  /// - Returns: A `UnaryCall` with futures for the metadata, status and response.
+  public func capabilities(
+    _ request: Caked_Caked.CapabilitiesRequest,
+    callOptions: CallOptions? = nil
+  ) -> UnaryCall<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply> {
+    return self.makeUnaryCall(
+      path: Caked_ServiceClientMetadata.Methods.capabilities.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeCapabilitiesInterceptors() ?? []
+    )
+  }
 }
 
 @available(*, deprecated)
@@ -1345,6 +1368,11 @@ public protocol Caked_ServiceAsyncClientProtocol: GRPCClient {
     _ request: Caked_Empty,
     callOptions: CallOptions?
   ) -> GRPCAsyncUnaryCall<Caked_Empty, Caked_Caked.Reply>
+
+  func makeCapabilitiesCall(
+    _ request: Caked_Caked.CapabilitiesRequest,
+    callOptions: CallOptions?
+  ) -> GRPCAsyncUnaryCall<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply>
 }
 
 @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
@@ -1884,6 +1912,18 @@ extension Caked_ServiceAsyncClientProtocol {
       request: request,
       callOptions: callOptions ?? self.defaultCallOptions,
       interceptors: self.interceptors?.makeAliasesInterceptors() ?? []
+    )
+  }
+
+  public func makeCapabilitiesCall(
+    _ request: Caked_Caked.CapabilitiesRequest,
+    callOptions: CallOptions? = nil
+  ) -> GRPCAsyncUnaryCall<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply> {
+    return self.makeAsyncUnaryCall(
+      path: Caked_ServiceClientMetadata.Methods.capabilities.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeCapabilitiesInterceptors() ?? []
     )
   }
 }
@@ -2465,6 +2505,18 @@ extension Caked_ServiceAsyncClientProtocol {
       interceptors: self.interceptors?.makeAliasesInterceptors() ?? []
     )
   }
+
+  public func capabilities(
+    _ request: Caked_Caked.CapabilitiesRequest,
+    callOptions: CallOptions? = nil
+  ) async throws -> Caked_Caked.Reply {
+    return try await self.performAsyncUnaryCall(
+      path: Caked_ServiceClientMetadata.Methods.capabilities.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeCapabilitiesInterceptors() ?? []
+    )
+  }
 }
 
 @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
@@ -2617,6 +2669,9 @@ public protocol Caked_ServiceClientInterceptorFactoryProtocol: Sendable {
 
   /// - Returns: Interceptors to use when invoking 'aliases'.
   func makeAliasesInterceptors() -> [ClientInterceptor<Caked_Empty, Caked_Caked.Reply>]
+
+  /// - Returns: Interceptors to use when invoking 'capabilities'.
+  func makeCapabilitiesInterceptors() -> [ClientInterceptor<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply>]
 }
 
 public enum Caked_ServiceClientMetadata {
@@ -2668,6 +2723,7 @@ public enum Caked_ServiceClientMetadata {
       Caked_ServiceClientMetadata.Methods.listTasks,
       Caked_ServiceClientMetadata.Methods.cancelTask,
       Caked_ServiceClientMetadata.Methods.aliases,
+      Caked_ServiceClientMetadata.Methods.capabilities,
     ]
   )
 
@@ -2935,6 +2991,12 @@ public enum Caked_ServiceClientMetadata {
       path: "/caked.Service/Aliases",
       type: GRPCCallType.unary
     )
+
+    public static let capabilities = GRPCMethodDescriptor(
+      name: "Capabilities",
+      path: "/caked.Service/Capabilities",
+      type: GRPCCallType.unary
+    )
   }
 }
 
@@ -3076,6 +3138,9 @@ public protocol Caked_ServiceProvider: CallHandlerProvider {
 
   /// Aliases lists the VM image catalog ids (VMImages.json) the server accepts for build/launch --alias.
   func aliases(request: Caked_Empty, context: StatusOnlyCallContext) -> EventLoopFuture<Caked_Caked.Reply>
+
+  /// Capabilities reports the server's limits (name lengths, socket path length, sandbox) and checks the given host unix socket paths.
+  func capabilities(request: Caked_Caked.CapabilitiesRequest, context: StatusOnlyCallContext) -> EventLoopFuture<Caked_Caked.Reply>
 }
 
 extension Caked_ServiceProvider {
@@ -3486,6 +3551,15 @@ extension Caked_ServiceProvider {
         userFunction: self.aliases(request:context:)
       )
 
+    case "Capabilities":
+      return UnaryServerHandler(
+        context: context,
+        requestDeserializer: ProtobufDeserializer<Caked_Caked.CapabilitiesRequest>(),
+        responseSerializer: ProtobufSerializer<Caked_Caked.Reply>(),
+        interceptors: self.interceptors?.makeCapabilitiesInterceptors() ?? [],
+        userFunction: self.capabilities(request:context:)
+      )
+
     default:
       return nil
     }
@@ -3770,6 +3844,12 @@ public protocol Caked_ServiceAsyncProvider: CallHandlerProvider, Sendable {
   /// Aliases lists the VM image catalog ids (VMImages.json) the server accepts for build/launch --alias.
   func aliases(
     request: Caked_Empty,
+    context: GRPCAsyncServerCallContext
+  ) async throws -> Caked_Caked.Reply
+
+  /// Capabilities reports the server's limits (name lengths, socket path length, sandbox) and checks the given host unix socket paths.
+  func capabilities(
+    request: Caked_Caked.CapabilitiesRequest,
     context: GRPCAsyncServerCallContext
   ) async throws -> Caked_Caked.Reply
 }
@@ -4189,6 +4269,15 @@ extension Caked_ServiceAsyncProvider {
         wrapping: { try await self.aliases(request: $0, context: $1) }
       )
 
+    case "Capabilities":
+      return GRPCAsyncServerHandler(
+        context: context,
+        requestDeserializer: ProtobufDeserializer<Caked_Caked.CapabilitiesRequest>(),
+        responseSerializer: ProtobufSerializer<Caked_Caked.Reply>(),
+        interceptors: self.interceptors?.makeCapabilitiesInterceptors() ?? [],
+        wrapping: { try await self.capabilities(request: $0, context: $1) }
+      )
+
     default:
       return nil
     }
@@ -4372,6 +4461,10 @@ public protocol Caked_ServiceServerInterceptorFactoryProtocol: Sendable {
   /// - Returns: Interceptors to use when handling 'aliases'.
   ///   Defaults to calling `self.makeInterceptors()`.
   func makeAliasesInterceptors() -> [ServerInterceptor<Caked_Empty, Caked_Caked.Reply>]
+
+  /// - Returns: Interceptors to use when handling 'capabilities'.
+  ///   Defaults to calling `self.makeInterceptors()`.
+  func makeCapabilitiesInterceptors() -> [ServerInterceptor<Caked_Caked.CapabilitiesRequest, Caked_Caked.Reply>]
 }
 
 public enum Caked_ServiceServerMetadata {
@@ -4423,6 +4516,7 @@ public enum Caked_ServiceServerMetadata {
       Caked_ServiceServerMetadata.Methods.listTasks,
       Caked_ServiceServerMetadata.Methods.cancelTask,
       Caked_ServiceServerMetadata.Methods.aliases,
+      Caked_ServiceServerMetadata.Methods.capabilities,
     ]
   )
 
@@ -4688,6 +4782,12 @@ public enum Caked_ServiceServerMetadata {
     public static let aliases = GRPCMethodDescriptor(
       name: "Aliases",
       path: "/caked.Service/Aliases",
+      type: GRPCCallType.unary
+    )
+
+    public static let capabilities = GRPCMethodDescriptor(
+      name: "Capabilities",
+      path: "/caked.Service/Capabilities",
       type: GRPCCallType.unary
     )
   }

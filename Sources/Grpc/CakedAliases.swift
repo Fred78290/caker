@@ -167,6 +167,9 @@ public typealias Caked_CancelTaskReply = Caked_TaskReply.CancelTaskReply
 
 public typealias Caked_AliasesReply = Caked.Reply.AliasesReply
 public typealias Caked_AliasEntry = Caked_AliasesReply.AliasEntry
+public typealias Caked_CapabilitiesRequest = Caked.CapabilitiesRequest
+public typealias Caked_CapabilitiesReply = Caked.Reply.CapabilitiesReply
+public typealias Caked_SocketPathCheck = Caked_CapabilitiesReply.SocketPathCheck
 
 extension VirtualizedOS {
 	public init?(_ from: Caked.Configuration.VirtualizedOS) {

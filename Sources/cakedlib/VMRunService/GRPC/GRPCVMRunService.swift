@@ -163,16 +163,31 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 		return GRPCVMRunServiceClient(location: location, client: Vmrun_ServiceNIOClient(channel: ClientConnection(configuration: clientConfiguration)))
 	}
 
+	/// For the quick calls (VNC end point, screen size): they run in `withAsyncResult`, which blocks the caller's thread,
+	/// often a cooperative one serving an RPC (`List` asks every running VM). Without a time limit, a `vmrun` that
+	/// doesn't answer held those threads until none was left and caked stopped serving anything.
+	static let quickCallOptions = CallOptions(timeLimit: .timeout(.seconds(5)))
+
 	private init(location: VMLocation, client: Vmrun_ServiceNIOClient) {
 		self.location = location
 		self.client = client
 	}
 
+	deinit {
+		// Each client has its own connection to the VM's vmrun, and `List` makes one per running VM on every call:
+		// left open, they pile up for as long as caked runs.
+		_ = self.client.channel.close()
+	}
+
 	var vncInfos: VNCInfos {
 		do {
-			let result = try withAsyncResult {
-				try await self.client.vncEndPoint(Vmrun_Empty()).response.get()
-			}
+			#if USE_ASYNC_RESULT
+				let result = try withAsyncResult {
+					try await self.client.vncEndPoint(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.get()
+				}
+			#else
+				let result = try self.client.vncEndPoint(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.wait()
+			#endif
 
 			return VNCInfos(result)
 		} catch {
@@ -185,9 +200,13 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 	var screenSize: (width: Int, height: Int) {
 		get {
 			do {
-				let result = try withAsyncResult {
-					try await self.client.getScreenSize(Vmrun_Empty()).response.get()
-				}
+				#if USE_ASYNC_RESULT
+					let result = try withAsyncResult {
+						try await self.client.getScreenSize(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.get()
+					}
+				#else
+					let result = try self.client.getScreenSize(Vmrun_Empty(), callOptions: Self.quickCallOptions).response.wait()
+				#endif
 
 				return (Int(result.width), Int(result.height))
 			} catch {
@@ -198,14 +217,23 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 
 		set {
 			do {
-				_ = try withAsyncResult {
-					try await self.client.setScreenSize(
+				#if USE_ASYNC_RESULT
+					_ = try withAsyncResult {
+						try await self.client.setScreenSize(
+							Vmrun_ScreenSize.with {
+								$0.width = Int32(newValue.width)
+								$0.height = Int32(newValue.height)
+							}, callOptions: Self.quickCallOptions
+						).response.get()
+					}
+				#else
+					_ = try self.client.setScreenSize(
 						Vmrun_ScreenSize.with {
 							$0.width = Int32(newValue.width)
 							$0.height = Int32(newValue.height)
-						}
-					).response.get()
-				}
+						}, callOptions: Self.quickCallOptions
+					).response.wait()
+				#endif
 			} catch {
 				Logger(self).error("Failed to set screen size: \(error)")
 			}
@@ -213,64 +241,115 @@ class GRPCVMRunServiceClient: VMRunServiceClient {
 	}
 
 	func share(mounts: DirectorySharingAttachments) throws -> MountInfos {
-		try withAsyncResult {
-			try await self.client.mount(Vmrun_MountRequest(.mount, attachments: mounts)).response.get().toMountInfos()
-		}
+		#if USE_ASYNC_RESULT
+			return try withAsyncResult {
+				try await self.client.mount(Vmrun_MountRequest(.mount, attachments: mounts)).response.get().toMountInfos()
+			}
+		#else
+			try self.client.mount(Vmrun_MountRequest(.mount, attachments: mounts)).response.wait().toMountInfos()
+		#endif
 	}
 
 	func unshare(mounts: DirectorySharingAttachments) throws -> MountInfos {
-		try withAsyncResult {
-			try await self.client.mount(Vmrun_MountRequest(.umount, attachments: mounts)).response.get().toMountInfos()
-		}
+		#if USE_ASYNC_RESULT
+			try withAsyncResult {
+				try await self.client.mount(Vmrun_MountRequest(.umount, attachments: mounts)).response.get().toMountInfos()
+			}
+		#else
+			try self.client.mount(Vmrun_MountRequest(.umount, attachments: mounts)).response.wait().toMountInfos()
+		#endif
 	}
 
 	func setScreenSize(width: Int, height: Int) throws {
-		_ = try client.setScreenSize(
-			Vmrun_ScreenSize.with {
-				$0.width = Int32(width)
-				$0.height = Int32(height)
+		#if USE_ASYNC_RESULT
+			_ = try withAsyncResult {
+				try await self.client.setScreenSize(
+					Vmrun_ScreenSize.with {
+						$0.width = Int32(width)
+						$0.height = Int32(height)
+					}, callOptions: Self.quickCallOptions
+				).response.get()
 			}
-		).response.wait()
+		#else
+			_ = try client.setScreenSize(
+				Vmrun_ScreenSize.with {
+					$0.width = Int32(width)
+					$0.height = Int32(height)
+				}, callOptions: Self.quickCallOptions
+			).response.wait()
+		#endif
 	}
 
 	func installAgent(timeout: UInt) throws -> (installed: Bool, reason: String) {
-		try withAsyncResult {
-			let reply = try await self.client.installAgent(
+		#if USE_ASYNC_RESULT
+			try withAsyncResult {
+				let reply = try await self.client.installAgent(
+					.with {
+						$0.timeout = Int32(timeout)
+					}
+				).response.get()
+
+				return (reply.installed, reply.reason)
+			}
+		#else
+			let reply = try self.client.installAgent(
 				.with {
 					$0.timeout = Int32(timeout)
 				}
-			).response.get()
+			).response.wait()
 
 			return (reply.installed, reply.reason)
-		}
+		#endif
 	}
 
 	func startGrandCentralUpdate(frequency: Int32) throws -> (success: Bool, reason: String) {
-		try withAsyncResult {
-			let reply = try await self.client.startGrandCentralUpdate(.with { $0.frequency = frequency }).response.get()
+		#if USE_ASYNC_RESULT
+			try withAsyncResult {
+				let reply = try await self.client.startGrandCentralUpdate(.with { $0.frequency = frequency }).response.get()
+
+				return (reply.success, reply.reason)
+			}
+		#else
+			let reply = try self.client.startGrandCentralUpdate(.with { $0.frequency = frequency }).response.wait()
 
 			return (reply.success, reply.reason)
-		}
+		#endif
 	}
 
 	func stopGrandCentralUpdate() throws -> (success: Bool, reason: String) {
-		try withAsyncResult {
-			let reply = try await self.client.stopGrandCentralUpdate(.init()).response.get()
+		#if USE_ASYNC_RESULT
+			try withAsyncResult {
+				let reply = try await self.client.stopGrandCentralUpdate(.init()).response.get()
+
+				return (reply.success, reply.reason)
+			}
+		#else
+			let reply = try self.client.stopGrandCentralUpdate(.init()).response.wait()
 
 			return (reply.success, reply.reason)
-		}
+		#endif
 	}
 
 	func signal(signal: SignalType) throws -> (success: Bool, reason: String) {
-		try withAsyncResult {
-			let reply = try await self.client.signal(
+		#if USE_ASYNC_RESULT
+			try withAsyncResult {
+				let reply = try await self.client.signal(
+					.with {
+						$0.type = .init(rawValue: Int(signal.rawValue)) ?? .empty
+					}
+				).response.get()
+
+				return (reply.success, reply.reason)
+			}
+		#else
+			let reply = try self.client.signal(
 				.with {
 					$0.type = .init(rawValue: Int(signal.rawValue)) ?? .empty
 				}
-			).response.get()
+			).response.wait()
 
 			return (reply.success, reply.reason)
-		}
+		#endif
 	}
 }
 

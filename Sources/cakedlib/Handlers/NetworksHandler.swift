@@ -983,9 +983,33 @@ public struct NetworksHandler {
 
 			try home.setSharedNetworks(networkConfig)
 
+			// Its log, leases and socket: left behind, a network created later with the same name would start with
+			// the old leases.
+			Self.removeNetworkDirectory(networkName: networkName, home: home)
+
 			return DeleteNetworkReply(name: networkName, deleted: true, reason: String(localized: "Network \(networkName) deleted"))
 		} catch {
 			return DeleteNetworkReply(name: networkName, deleted: false, reason: error.reason)
+		}
+	}
+
+	/// Removes `<home>/net/<networkName>`. Best effort: the network is already deleted from the configuration.
+	static func removeNetworkDirectory(networkName: String, home: Home) {
+		// A name is one path component; never let it reach outside the networks folder.
+		guard networkName.isEmpty == false, networkName != ".", networkName != "..", networkName.contains("/") == false else {
+			return
+		}
+
+		let directory = home.networkDirectory.appendingPathComponent(networkName, isDirectory: true)
+
+		guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else {
+			return
+		}
+
+		do {
+			try FileManager.default.removeItem(at: directory)
+		} catch {
+			Logger("NetworksHandler").warn("Unable to remove \(directory.path(percentEncoded: false)): \(error)")
 		}
 	}
 

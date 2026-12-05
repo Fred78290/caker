@@ -20,6 +20,7 @@ Required environment variables:
   APP_STORE_CONNECT_API_KEY_ISSUER_ID - App Store Connect issuer ID
 
 Optional environment variables:
+  APPSTORE_PLATFORM          - "macos" (default) or "ios" (the iPhone/iPad app, same bundle id as the Mac app)
   USES_NON_EXEMPT_ENCRYPTION - "true"/"false": export compliance answer to set on the build
   WHATS_NEW                  - release notes for localizations that have none
   BUILD_PROCESSING_TIMEOUT   - seconds to wait for the build to be processed (default 3600)
@@ -38,8 +39,17 @@ import urllib.parse
 import urllib.request
 
 BASE_URL = "https://api.appstoreconnect.apple.com/v1"
-BUNDLE_ID = "com.aldunelabs.caker"
-PLATFORM = "MAC_OS"
+# APPSTORE_PLATFORM=ios submits the iPhone/iPad app instead of the macOS one.
+_APPS = {
+    "macos": ("com.aldunelabs.caker", "MAC_OS"),
+    "ios": ("com.aldunelabs.caker", "IOS"),
+}
+_PLATFORM_NAME = os.environ.get("APPSTORE_PLATFORM", "macos")
+
+if _PLATFORM_NAME not in _APPS:
+    raise SystemExit(f"Error: APPSTORE_PLATFORM must be macos or ios, not {_PLATFORM_NAME}")
+
+BUNDLE_ID, PLATFORM = _APPS[_PLATFORM_NAME]
 
 # Versions that can still be edited and submitted.
 EDITABLE_STATES = {

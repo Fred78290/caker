@@ -22,7 +22,7 @@ struct ClientAuth: ParsableCommand {
 	struct Create: ParsableCommand {
 		static let configuration = CommandConfiguration(
 			abstract: String(localized: "Create a client certificate"),
-			discussion: String(localized: "Writes <name>.pem, <name>.key and ca.pem in the output directory. The private key is not kept by caked."))
+			discussion: String(localized: "<name>.cakercert (certificate, private key and CA in one PEM file) is written in the output directory (the current directory by default). When iCloud is available the certificate also goes to iCloud as <name>.cakerauth, protected by a pairing code, for the Caker iOS app to import (--no-icloud to skip it). The private key is not kept by caked."))
 
 		@OptionGroup(title: String(localized: "Global options"))
 		var common: CommonOptions
@@ -33,14 +33,17 @@ struct ClientAuth: ParsableCommand {
 		@Option(name: [.short, .customLong("days")], help: ArgumentHelp(String(localized: "Validity in days")))
 		var days: Int = ClientCertificateStore.defaultValidityDays
 
-		@Option(name: [.short, .customLong("output")], help: ArgumentHelp(String(localized: "Directory where the certificate files are written"), valueName: "directory"))
-		var output: String = "."
+		@Option(name: [.short, .customLong("output"), .customLong("dir")], help: ArgumentHelp(String(localized: "Directory where the certificate file is written (the current directory by default, also when the certificate goes to iCloud)"), valueName: "directory"))
+		var output: String?
+
+		@OptionGroup(title: String(localized: "iCloud options"))
+		var delivery: ClientAuthDeliveryOptions
 
 		@Flag(name: .shortAndLong, help: ArgumentHelp(String(localized: "Replace existing files")))
 		var force: Bool = false
 
-		var outputDirectory: URL {
-			URL(fileURLWithPath: NSString(string: self.output).expandingTildeInPath).standardizedFileURL
+		var outputDirectory: URL? {
+			ClientAuthDelivery.outputDirectory(self.output, options: self.delivery)
 		}
 
 		func validate() throws {
@@ -48,7 +51,7 @@ struct ClientAuth: ParsableCommand {
 
 			try ClientCertificateStore.validate(name: self.name)
 			try ClientCertificateStore.validate(days: self.days)
-			try IssuedClientCertificate.checkCanWrite(name: self.name, to: self.outputDirectory, force: self.force)
+			try ClientAuthDelivery.checkCanDeliver(name: self.name, output: self.outputDirectory, options: self.delivery, force: self.force)
 		}
 
 		func run() throws {
@@ -57,7 +60,7 @@ struct ClientAuth: ParsableCommand {
 			let issued = try store.create(name: self.name, days: self.days)
 
 			do {
-				Logger.appendNewLine(self.common.format.render(try issued.write(to: self.outputDirectory, force: self.force)))
+				Logger.appendNewLine(self.common.format.render(try ClientAuthDelivery.deliver(issued, output: self.outputDirectory, options: self.delivery, force: self.force)))
 			} catch {
 				// The private key is lost: don't leave a certificate nobody can use.
 				_ = try? store.delete(issued.record.fingerprint)
@@ -96,8 +99,9 @@ struct ClientAuth: ParsableCommand {
 
 		func run() throws {
 			let deleted = try ClientCertificateStore(runMode: self.common.runMode).delete(self.name)
+			let removed = ICloudAuthLocation.removeBundle(name: deleted.name, fingerprint: deleted.fingerprint)
 
-			Logger.appendNewLine(self.common.format.render(deleted: deleted))
+			Logger.appendNewLine(self.common.format.render(deleted: deleted, removedBundle: removed))
 		}
 	}
 }

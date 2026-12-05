@@ -11,6 +11,7 @@ import GRPC
 import GRPCLib
 import NIO
 import NIOSSL
+import NIOTLS
 import ServiceManagement
 
 public struct ServiceHandler {
@@ -137,6 +138,11 @@ public struct ServiceHandler {
 	/// With caked's own CA, only its own client certificate and the ones issued by `auth create` (and
 	/// not deleted or expired) are accepted. With another CA, any certificate it signed is accepted, as before.
 	static func clientCertificateVerification(caCert: String, runMode: Utils.RunMode) throws -> NIOSSLCustomVerificationCallback? {
+		try Self.clientCertificateVerifier(caCert: caCert, runMode: runMode)?.callback
+	}
+
+	/// The verifier behind `clientCertificateVerification`, `nil` when `caCert` is not caked's own CA.
+	static func clientCertificateVerifier(caCert: String, runMode: Utils.RunMode) throws -> ClientCertificateVerifier? {
 		let certificates = try CertificatesLocation.getCertificats(runMode: runMode)
 
 		// The CA comparison and the verifier's anchors are read under the lock regeneration takes, so a
@@ -146,7 +152,22 @@ public struct ServiceHandler {
 				return nil
 			}
 
-			return try ClientCertificateVerifier(store: ClientCertificateStore(certificates: certificates)).callback
+			return try ClientCertificateVerifier(store: ClientCertificateStore(certificates: certificates))
+		}
+	}
+
+	/// Adds a `ClientCertificateTracker` after the TLS handler of every accepted connection. With caked's own CA (`verifier`) it
+	/// also closes a connection whose certificate is deleted or expires while it is open.
+	static func trackClientCertificates(_ verifier: ClientCertificateVerifier?) -> (Channel) -> EventLoopFuture<Void> {
+		let store = verifier?.store
+
+		return { channel in
+			channel.eventLoop.makeCompletedFuture {
+				let sync = channel.pipeline.syncOperations
+				let ssl = try sync.handler(type: NIOSSLServerHandler.self)
+
+				try sync.addHandler(ClientCertificateTracker(store: store), position: .after(ssl))
+			}
 		}
 	}
 
@@ -192,9 +213,26 @@ public struct ServiceHandler {
 					guard let caCert = caCert else {
 						throw ServiceError(String(localized: "a CA certificate is required when TLS is enabled without a password"))
 					}
+					let verifier = try Self.clientCertificateVerifier(caCert: caCert, runMode: runMode)
+
 					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
 						caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .noHostnameVerification,
-						customVerificationCallback: try Self.clientCertificateVerification(caCert: caCert, runMode: runMode))
+						customVerificationCallback: verifier?.callback)
+
+					if let verifier {
+						serverConfiguration.debugChannelInitializer = Self.trackClientCertificates(verifier)
+					}
+				} else if let caCert = caCert {
+					// A password and a CA: both ways in. A client certificate is asked for but not required, and if one is
+					// presented it must be valid (the handshake fails otherwise, so a deleted certificate gets a clear
+					// refusal rather than a password prompt). A connection that presented one is remembered so that its calls
+					// skip the password check; every other connection must send the password.
+					let verifier = try Self.clientCertificateVerifier(caCert: caCert, runMode: runMode)
+
+					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
+						caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .optionalVerification,
+						customVerificationCallback: verifier?.callback)
+					serverConfiguration.debugChannelInitializer = Self.trackClientCertificates(verifier)
 				} else {
 					serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(caCert: nil, tlsKey: tlsKey, tlsCert: tlsCert, certificateVerification: .none)
 				}
@@ -215,6 +253,8 @@ public struct ServiceHandler {
 						"host": listeningAddress.host ?? "localhost",
 						"tls": serverConfiguration.tlsConfiguration != nil ? "true" : "false",
 						"secure": (password ?? "").isEmpty ? "false" : "true",
+						// Whether a client certificate can be used: TLS with a CA (certificate required without a password, optional with one).
+						"clientcert": serverConfiguration.tlsConfiguration != nil && caCert != nil ? "true" : "false",
 					]
 
 					Logger("ServiceHandler").info("Publishing Bonjour service on port \(boundPort) with type '\(serviceType)'")
@@ -602,7 +642,8 @@ public struct ServiceHandler {
 		var tlsKey: String? = nil
 
 		if serviceURL.scheme == "unix" || serviceURL.scheme == "https" || serviceURL.scheme == "tcps" {
-			let certs = try ClientCertificatesLocation.getCertificats(runMode: runMode)
+			// The certificate saved for this very service wins over the one of this Mac's own certs folder.
+			let certs = try RemoteServerCredentials.location(for: serviceURL, runMode: runMode) ?? ClientCertificatesLocation.getCertificats(runMode: runMode)
 
 			if certs.exists() {
 				caCert = certs.caCertURL.path(percentEncoded: false)
@@ -619,5 +660,102 @@ public struct ServiceHandler {
 			caCert: caCert,
 			tlsCert: tlsCert,
 			tlsKey: tlsKey)
+	}
+}
+
+/// The connections that presented a valid client certificate when the service also accepts a password. A call on one of them
+/// is authenticated by the TLS handshake, so the password check is skipped for it.
+public final class ClientCertificateConnections: @unchecked Sendable {
+	public static let shared = ClientCertificateConnections()
+
+	private let lock = NSLock()
+	private var peers = Set<String>()
+
+	/// Whether the call comes from a connection that authenticated with a client certificate. The peer address (address and
+	/// port) identifies the connection for as long as it is open, and the tracker forgets it when it closes.
+	public func contains(_ address: SocketAddress?) -> Bool {
+		guard let address else {
+			return false
+		}
+
+		return self.lock.withLock { self.peers.contains(address.description) }
+	}
+
+	func insert(_ address: SocketAddress) {
+		_ = self.lock.withLock { self.peers.insert(address.description) }
+	}
+
+	func remove(_ address: SocketAddress) {
+		_ = self.lock.withLock { self.peers.remove(address.description) }
+	}
+}
+
+/// Added after the TLS handler of each accepted connection: once the handshake is done it records the connection when the peer
+/// presented a certificate. Only a validated one can get that far (a certificate that fails verification fails the handshake).
+final class ClientCertificateTracker: ChannelInboundHandler, RemovableChannelHandler {
+	typealias InboundIn = NIOAny
+
+	/// How often a connection's certificate is checked against the registry. A deleted certificate stops working within this delay.
+	static let revocationCheckInterval = TimeAmount.seconds(2)
+
+	private let store: ClientCertificateStore?
+	private var peer: SocketAddress?
+	private var watch: RepeatedTask?
+
+	init(store: ClientCertificateStore?) {
+		self.store = store
+	}
+
+	func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+		if case .handshakeCompleted = event as? TLSUserEvent, let remote = context.channel.remoteAddress {
+			if let ssl = try? context.pipeline.syncOperations.handler(type: NIOSSLServerHandler.self), let certificate = ssl.peerCertificate {
+				self.peer = remote
+				ClientCertificateConnections.shared.insert(remote)
+
+				if let store = self.store, let der = try? certificate.toDERBytes() {
+					self.watchRevocation(context: context, store: store, fingerprint: ClientCertificateStore.fingerprint(der: der))
+				}
+			}
+		}
+
+		context.fireUserInboundEventTriggered(event)
+	}
+
+	/// The certificate was checked once, during the handshake. A connection can outlive it (`caked auth delete`, expiry), so look
+	/// again from time to time and close the connection the moment the registry no longer accepts the certificate.
+	private func watchRevocation(context: ChannelHandlerContext, store: ClientCertificateStore, fingerprint: String) {
+		let channel = context.channel
+
+		self.watch = context.eventLoop.scheduleRepeatedTask(initialDelay: Self.revocationCheckInterval, delay: Self.revocationCheckInterval) { task in
+			// Reading the registry is file I/O: keep it off the event loop.
+			DispatchQueue.global(qos: .utility).async {
+				guard store.isAuthorized(fingerprint: fingerprint) == false else {
+					return
+				}
+
+				Logger("ClientCertificateTracker").warn("Closing a gRPC connection whose client certificate was deleted or has expired")
+				task.cancel()
+				channel.close(promise: nil)
+			}
+		}
+	}
+
+	func channelInactive(context: ChannelHandlerContext) {
+		self.forget()
+		context.fireChannelInactive()
+	}
+
+	func handlerRemoved(context: ChannelHandlerContext) {
+		self.forget()
+	}
+
+	private func forget() {
+		self.watch?.cancel()
+		self.watch = nil
+
+		if let peer = self.peer {
+			ClientCertificateConnections.shared.remove(peer)
+			self.peer = nil
+		}
 	}
 }

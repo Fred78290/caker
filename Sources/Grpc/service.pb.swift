@@ -1531,6 +1531,19 @@ public nonisolated struct Caked_Caked: Sendable {
     public init() {}
   }
 
+  public nonisolated struct CapabilitiesRequest: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    /// Host unix socket paths to check (port forwarding, sockets); the reply carries one verdict per path.
+    public var socketPaths: [String] = []
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+  }
+
   public nonisolated struct CurrentStatusRequest: Sendable {
     // SwiftProtobuf.Message conformance is added in an extension below. See the
     // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -3133,6 +3146,14 @@ public nonisolated struct Caked_Caked: Sendable {
       set {response = .aliases(newValue)}
     }
 
+    public var capabilities: Caked_Caked.Reply.CapabilitiesReply {
+      get {
+        if case .capabilities(let v)? = response {return v}
+        return Caked_Caked.Reply.CapabilitiesReply()
+      }
+      set {response = .capabilities(newValue)}
+    }
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public nonisolated enum OneOf_Response: Equatable, Sendable {
@@ -3152,6 +3173,7 @@ public nonisolated struct Caked_Caked: Sendable {
       case compose(Caked_Caked.ComposeReply)
       case tasks(Caked_Caked.Reply.TaskReply)
       case aliases(Caked_Caked.Reply.AliasesReply)
+      case capabilities(Caked_Caked.Reply.CapabilitiesReply)
 
     }
 
@@ -3472,6 +3494,73 @@ public nonisolated struct Caked_Caked: Sendable {
         public var minCpu: UInt32 = 0
 
         public var minMemoryMiB: UInt64 = 0
+
+        public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+        public init() {}
+      }
+
+      public init() {}
+    }
+
+    public nonisolated struct CapabilitiesReply: Sendable {
+      // SwiftProtobuf.Message conformance is added in an extension below. See the
+      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+      // methods supported on all messages.
+
+      public var version: String = String()
+
+      /// arm64 or x86_64.
+      public var architecture: String = String()
+
+      /// The App Store build: sandboxed, so host unix sockets must live in `socketDirectories`.
+      public var sandboxed: Bool = false
+
+      public var cakeHome: String = String()
+
+      /// What `~` expands to for the server, in a host unix socket path.
+      public var userHome: String = String()
+
+      /// Depends on the length of the server's cake home.
+      public var maxVirtualMachineNameLength: UInt32 = 0
+
+      public var maxNetworkNameLength: UInt32 = 0
+
+      /// In bytes, host and guest side.
+      public var maxSocketPathLength: UInt32 = 0
+
+      /// Where a host unix socket may be created. Empty: anywhere.
+      public var socketDirectories: [String] = []
+
+      /// IPSW installs: Apple silicon only.
+      public var supportsMacOsguests: Bool = false
+
+      /// Not in the App Store build.
+      public var supportsWindowsGuests: Bool = false
+
+      public var diskFormats: [String] = []
+
+      /// One per path of the request, in order.
+      public var socketPaths: [Caked_Caked.Reply.CapabilitiesReply.SocketPathCheck] = []
+
+      public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+      /// The verdict on one host unix socket path of the request.
+      public nonisolated struct SocketPathCheck: Sendable {
+        // SwiftProtobuf.Message conformance is added in an extension below. See the
+        // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+        // methods supported on all messages.
+
+        /// As sent.
+        public var path: String = String()
+
+        /// After `~` expansion, the path the server would really use.
+        public var resolved: String = String()
+
+        public var valid: Bool = false
+
+        /// Why it is refused, empty when valid.
+        public var reason: String = String()
 
         public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -7193,7 +7282,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .up(let m) = current {v = m}
+          if case .up(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7206,7 +7295,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .down(let m) = current {v = m}
+          if case .down(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7219,7 +7308,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .delete(let m) = current {v = m}
+          if case .delete(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7232,7 +7321,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .ps(let m) = current {v = m}
+          if case .ps(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7245,7 +7334,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .ls(let m) = current {v = m}
+          if case .ls(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7528,7 +7617,7 @@ nonisolated extension Caked_Caked.ComposeReply: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .up(let m) = current {v = m}
+          if case .up(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7541,7 +7630,7 @@ nonisolated extension Caked_Caked.ComposeReply: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .down(let m) = current {v = m}
+          if case .down(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7554,7 +7643,7 @@ nonisolated extension Caked_Caked.ComposeReply: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .delete(let m) = current {v = m}
+          if case .delete(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7567,7 +7656,7 @@ nonisolated extension Caked_Caked.ComposeReply: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .ps(let m) = current {v = m}
+          if case .ps(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -7580,7 +7669,7 @@ nonisolated extension Caked_Caked.ComposeReply: SwiftProtobuf.Message, SwiftProt
         var hadOneofValue = false
         if let current = self.compose {
           hadOneofValue = true
-          if case .ls(let m) = current {v = m}
+          if case .ls(let m) = current {v = m; self.compose = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -8874,7 +8963,7 @@ nonisolated extension Caked_Caked.Configuration.TunnelAttachement: SwiftProtobuf
         var hadOneofValue = false
         if let current = self.port {
           hadOneofValue = true
-          if case .forward(let m) = current {v = m}
+          if case .forward(let m) = current {v = m; self.port = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -8887,7 +8976,7 @@ nonisolated extension Caked_Caked.Configuration.TunnelAttachement: SwiftProtobuf
         var hadOneofValue = false
         if let current = self.port {
           hadOneofValue = true
-          if case .unixDomain(let m) = current {v = m}
+          if case .unixDomain(let m) = current {v = m; self.port = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -9270,6 +9359,36 @@ nonisolated extension Caked_Caked.CancelTaskRequest: SwiftProtobuf.Message, Swif
 
   public static func ==(lhs: Caked_Caked.CancelTaskRequest, rhs: Caked_Caked.CancelTaskRequest) -> Bool {
     if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.CapabilitiesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.protoMessageName + ".CapabilitiesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}socketPaths\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.socketPaths) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.socketPaths.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.socketPaths, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.CapabilitiesRequest, rhs: Caked_Caked.CapabilitiesRequest) -> Bool {
+    if lhs.socketPaths != rhs.socketPaths {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -10363,7 +10482,7 @@ nonisolated extension Caked_Caked.VMRequest.StopRequest: SwiftProtobuf.Message, 
         var hadOneofValue = false
         if let current = self.stop {
           hadOneofValue = true
-          if case .names(let m) = current {v = m}
+          if case .names(let m) = current {v = m; self.stop = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -10489,7 +10608,7 @@ nonisolated extension Caked_Caked.VMRequest.DeleteRequest: SwiftProtobuf.Message
         var hadOneofValue = false
         if let current = self.delete {
           hadOneofValue = true
-          if case .names(let m) = current {v = m}
+          if case .names(let m) = current {v = m; self.delete = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -10683,7 +10802,7 @@ nonisolated extension Caked_Caked.VMRequest.TemplateRequest: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.template {
           hadOneofValue = true
-          if case .createRequest(let m) = current {v = m}
+          if case .createRequest(let m) = current {v = m; self.template = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -10704,7 +10823,7 @@ nonisolated extension Caked_Caked.VMRequest.TemplateRequest: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.template {
           hadOneofValue = true
-          if case .duplicateRequest(let m) = current {v = m}
+          if case .duplicateRequest(let m) = current {v = m; self.template = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -10935,7 +11054,7 @@ nonisolated extension Caked_Caked.VMRequest.ExecuteResponse: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .established(let m) = current {v = m}
+          if case .established(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11032,7 +11151,7 @@ nonisolated extension Caked_Caked.VMRequest.ExecuteRequest: SwiftProtobuf.Messag
         var hadOneofValue = false
         if let current = self.execute {
           hadOneofValue = true
-          if case .command(let m) = current {v = m}
+          if case .command(let m) = current {v = m; self.execute = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11053,7 +11172,7 @@ nonisolated extension Caked_Caked.VMRequest.ExecuteRequest: SwiftProtobuf.Messag
         var hadOneofValue = false
         if let current = self.execute {
           hadOneofValue = true
-          if case .size(let m) = current {v = m}
+          if case .size(let m) = current {v = m; self.execute = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11123,7 +11242,7 @@ nonisolated extension Caked_Caked.VMRequest.ExecuteRequest.ExecuteCommand: Swift
         var hadOneofValue = false
         if let current = self.execute {
           hadOneofValue = true
-          if case .command(let m) = current {v = m}
+          if case .command(let m) = current {v = m; self.execute = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11242,7 +11361,7 @@ nonisolated extension Caked_Caked.VMRequest.ExecuteRequest.TerminalSize: SwiftPr
 
 nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.protoMessageName + ".Reply"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}vms\0\u{1}images\0\u{1}networks\0\u{1}remotes\0\u{1}templates\0\u{1}run\0\u{1}mounts\0\u{1}oci\0\u{1}ping\0\u{1}status\0\u{1}screenSize\0\u{1}certificates\0\u{1}unexpected\0\u{1}compose\0\u{1}tasks\0\u{1}aliases\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}vms\0\u{1}images\0\u{1}networks\0\u{1}remotes\0\u{1}templates\0\u{1}run\0\u{1}mounts\0\u{1}oci\0\u{1}ping\0\u{1}status\0\u{1}screenSize\0\u{1}certificates\0\u{1}unexpected\0\u{1}compose\0\u{1}tasks\0\u{1}aliases\0\u{1}capabilities\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -11255,7 +11374,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .vms(let m) = current {v = m}
+          if case .vms(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11268,7 +11387,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .images(let m) = current {v = m}
+          if case .images(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11281,7 +11400,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .networks(let m) = current {v = m}
+          if case .networks(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11294,7 +11413,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .remotes(let m) = current {v = m}
+          if case .remotes(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11307,7 +11426,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .templates(let m) = current {v = m}
+          if case .templates(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11320,7 +11439,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .run(let m) = current {v = m}
+          if case .run(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11333,7 +11452,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .mounts(let m) = current {v = m}
+          if case .mounts(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11346,7 +11465,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .oci(let m) = current {v = m}
+          if case .oci(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11359,7 +11478,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .ping(let m) = current {v = m}
+          if case .ping(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11372,7 +11491,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .status(let m) = current {v = m}
+          if case .status(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11385,7 +11504,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .screenSize(let m) = current {v = m}
+          if case .screenSize(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11398,7 +11517,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .certificates(let m) = current {v = m}
+          if case .certificates(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11419,7 +11538,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .compose(let m) = current {v = m}
+          if case .compose(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11432,7 +11551,7 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .tasks(let m) = current {v = m}
+          if case .tasks(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11445,12 +11564,25 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .aliases(let m) = current {v = m}
+          if case .aliases(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
           if hadOneofValue {try decoder.handleConflictingOneOf()}
           self.response = .aliases(v)
+        }
+      }()
+      case 17: try {
+        var v: Caked_Caked.Reply.CapabilitiesReply?
+        var hadOneofValue = false
+        if let current = self.response {
+          hadOneofValue = true
+          if case .capabilities(let m) = current {v = m; self.response = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.response = .capabilities(v)
         }
       }()
       default: break
@@ -11527,6 +11659,10 @@ nonisolated extension Caked_Caked.Reply: SwiftProtobuf.Message, SwiftProtobuf._M
     case .aliases?: try {
       guard case .aliases(let v)? = self.response else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+    }()
+    case .capabilities?: try {
+      guard case .capabilities(let v)? = self.response else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
     }()
     case nil: break
     }
@@ -11795,7 +11931,7 @@ nonisolated extension Caked_Caked.Reply.CurrentStatusReply.CurrentStatus: SwiftP
         var hadOneofValue = false
         if let current = self.message {
           hadOneofValue = true
-          if case .usage(let m) = current {v = m}
+          if case .usage(let m) = current {v = m; self.message = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11832,7 +11968,7 @@ nonisolated extension Caked_Caked.Reply.CurrentStatusReply.CurrentStatus: SwiftP
         var hadOneofValue = false
         if let current = self.message {
           hadOneofValue = true
-          if case .network(let m) = current {v = m}
+          if case .network(let m) = current {v = m; self.message = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11845,7 +11981,7 @@ nonisolated extension Caked_Caked.Reply.CurrentStatusReply.CurrentStatus: SwiftP
         var hadOneofValue = false
         if let current = self.message {
           hadOneofValue = true
-          if case .networkInfos(let m) = current {v = m}
+          if case .networkInfos(let m) = current {v = m; self.message = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11858,7 +11994,7 @@ nonisolated extension Caked_Caked.Reply.CurrentStatusReply.CurrentStatus: SwiftP
         var hadOneofValue = false
         if let current = self.message {
           hadOneofValue = true
-          if case .templateInfos(let m) = current {v = m}
+          if case .templateInfos(let m) = current {v = m; self.message = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -11871,7 +12007,7 @@ nonisolated extension Caked_Caked.Reply.CurrentStatusReply.CurrentStatus: SwiftP
         var hadOneofValue = false
         if let current = self.message {
           hadOneofValue = true
-          if case .remotesInfos(let m) = current {v = m}
+          if case .remotesInfos(let m) = current {v = m; self.message = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12003,7 +12139,7 @@ nonisolated extension Caked_Caked.Reply.TaskReply: SwiftProtobuf.Message, SwiftP
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12016,7 +12152,7 @@ nonisolated extension Caked_Caked.Reply.TaskReply: SwiftProtobuf.Message, SwiftP
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .cancelled(let m) = current {v = m}
+          if case .cancelled(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12244,6 +12380,141 @@ nonisolated extension Caked_Caked.Reply.AliasesReply.AliasEntry: SwiftProtobuf.M
   }
 }
 
+nonisolated extension Caked_Caked.Reply.CapabilitiesReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.Reply.protoMessageName + ".CapabilitiesReply"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0\u{1}architecture\0\u{1}sandboxed\0\u{1}cakeHome\0\u{1}userHome\0\u{1}maxVirtualMachineNameLength\0\u{1}maxNetworkNameLength\0\u{1}maxSocketPathLength\0\u{1}socketDirectories\0\u{1}supportsMacOSGuests\0\u{1}supportsWindowsGuests\0\u{1}diskFormats\0\u{1}socketPaths\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.version) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.architecture) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.sandboxed) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.cakeHome) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.userHome) }()
+      case 6: try { try decoder.decodeSingularUInt32Field(value: &self.maxVirtualMachineNameLength) }()
+      case 7: try { try decoder.decodeSingularUInt32Field(value: &self.maxNetworkNameLength) }()
+      case 8: try { try decoder.decodeSingularUInt32Field(value: &self.maxSocketPathLength) }()
+      case 9: try { try decoder.decodeRepeatedStringField(value: &self.socketDirectories) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.supportsMacOsguests) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.supportsWindowsGuests) }()
+      case 12: try { try decoder.decodeRepeatedStringField(value: &self.diskFormats) }()
+      case 13: try { try decoder.decodeRepeatedMessageField(value: &self.socketPaths) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.version.isEmpty {
+      try visitor.visitSingularStringField(value: self.version, fieldNumber: 1)
+    }
+    if !self.architecture.isEmpty {
+      try visitor.visitSingularStringField(value: self.architecture, fieldNumber: 2)
+    }
+    if self.sandboxed != false {
+      try visitor.visitSingularBoolField(value: self.sandboxed, fieldNumber: 3)
+    }
+    if !self.cakeHome.isEmpty {
+      try visitor.visitSingularStringField(value: self.cakeHome, fieldNumber: 4)
+    }
+    if !self.userHome.isEmpty {
+      try visitor.visitSingularStringField(value: self.userHome, fieldNumber: 5)
+    }
+    if self.maxVirtualMachineNameLength != 0 {
+      try visitor.visitSingularUInt32Field(value: self.maxVirtualMachineNameLength, fieldNumber: 6)
+    }
+    if self.maxNetworkNameLength != 0 {
+      try visitor.visitSingularUInt32Field(value: self.maxNetworkNameLength, fieldNumber: 7)
+    }
+    if self.maxSocketPathLength != 0 {
+      try visitor.visitSingularUInt32Field(value: self.maxSocketPathLength, fieldNumber: 8)
+    }
+    if !self.socketDirectories.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.socketDirectories, fieldNumber: 9)
+    }
+    if self.supportsMacOsguests != false {
+      try visitor.visitSingularBoolField(value: self.supportsMacOsguests, fieldNumber: 10)
+    }
+    if self.supportsWindowsGuests != false {
+      try visitor.visitSingularBoolField(value: self.supportsWindowsGuests, fieldNumber: 11)
+    }
+    if !self.diskFormats.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.diskFormats, fieldNumber: 12)
+    }
+    if !self.socketPaths.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.socketPaths, fieldNumber: 13)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.Reply.CapabilitiesReply, rhs: Caked_Caked.Reply.CapabilitiesReply) -> Bool {
+    if lhs.version != rhs.version {return false}
+    if lhs.architecture != rhs.architecture {return false}
+    if lhs.sandboxed != rhs.sandboxed {return false}
+    if lhs.cakeHome != rhs.cakeHome {return false}
+    if lhs.userHome != rhs.userHome {return false}
+    if lhs.maxVirtualMachineNameLength != rhs.maxVirtualMachineNameLength {return false}
+    if lhs.maxNetworkNameLength != rhs.maxNetworkNameLength {return false}
+    if lhs.maxSocketPathLength != rhs.maxSocketPathLength {return false}
+    if lhs.socketDirectories != rhs.socketDirectories {return false}
+    if lhs.supportsMacOsguests != rhs.supportsMacOsguests {return false}
+    if lhs.supportsWindowsGuests != rhs.supportsWindowsGuests {return false}
+    if lhs.diskFormats != rhs.diskFormats {return false}
+    if lhs.socketPaths != rhs.socketPaths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.Reply.CapabilitiesReply.SocketPathCheck: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.Reply.CapabilitiesReply.protoMessageName + ".SocketPathCheck"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0\u{1}resolved\0\u{1}valid\0\u{1}reason\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.resolved) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.valid) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
+    }
+    if !self.resolved.isEmpty {
+      try visitor.visitSingularStringField(value: self.resolved, fieldNumber: 2)
+    }
+    if self.valid != false {
+      try visitor.visitSingularBoolField(value: self.valid, fieldNumber: 3)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.Reply.CapabilitiesReply.SocketPathCheck, rhs: Caked_Caked.Reply.CapabilitiesReply.SocketPathCheck) -> Bool {
+    if lhs.path != rhs.path {return false}
+    if lhs.resolved != rhs.resolved {return false}
+    if lhs.valid != rhs.valid {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.Reply.protoMessageName + ".VirtualMachineReply"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}list\0\u{1}delete\0\u{1}stop\0\u{1}suspend\0\u{1}status\0\u{1}launched\0\u{1}started\0\u{1}build\0\u{1}cloned\0\u{1}configured\0\u{1}duplicated\0\u{1}imported\0\u{1}waitip\0\u{1}purged\0\u{1}renamed\0\u{1}restarted\0\u{1}vncURL\0\u{1}installedAgent\0\u{1}provisioned\0")
@@ -12259,7 +12530,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12272,7 +12543,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .delete(let m) = current {v = m}
+          if case .delete(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12285,7 +12556,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .stop(let m) = current {v = m}
+          if case .stop(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12298,7 +12569,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .suspend(let m) = current {v = m}
+          if case .suspend(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12311,7 +12582,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .status(let m) = current {v = m}
+          if case .status(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12324,7 +12595,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .launched(let m) = current {v = m}
+          if case .launched(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12337,7 +12608,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .started(let m) = current {v = m}
+          if case .started(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12350,7 +12621,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .build(let m) = current {v = m}
+          if case .build(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12363,7 +12634,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .cloned(let m) = current {v = m}
+          if case .cloned(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12376,7 +12647,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .configured(let m) = current {v = m}
+          if case .configured(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12389,7 +12660,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .duplicated(let m) = current {v = m}
+          if case .duplicated(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12402,7 +12673,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .imported(let m) = current {v = m}
+          if case .imported(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12415,7 +12686,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .waitip(let m) = current {v = m}
+          if case .waitip(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12428,7 +12699,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .purged(let m) = current {v = m}
+          if case .purged(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12441,7 +12712,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .renamed(let m) = current {v = m}
+          if case .renamed(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12454,7 +12725,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .restarted(let m) = current {v = m}
+          if case .restarted(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12467,7 +12738,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .vncURL(let m) = current {v = m}
+          if case .vncURL(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12480,7 +12751,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .installedAgent(let m) = current {v = m}
+          if case .installedAgent(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -12493,7 +12764,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply: SwiftProtobuf.Messa
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .provisioned(let m) = current {v = m}
+          if case .provisioned(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -13538,7 +13809,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.StatusReply.InfoRepl
         var hadOneofValue = false
         if let current = self.tunnel {
           hadOneofValue = true
-          if case .forward(let m) = current {v = m}
+          if case .forward(let m) = current {v = m; self.tunnel = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -13551,7 +13822,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.StatusReply.InfoRepl
         var hadOneofValue = false
         if let current = self.tunnel {
           hadOneofValue = true
-          if case .unixDomain(let m) = current {v = m}
+          if case .unixDomain(let m) = current {v = m; self.tunnel = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14021,7 +14292,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.BuildStreamReply: Sw
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .progress(let m) = current {v = m}
+          if case .progress(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14034,7 +14305,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.BuildStreamReply: Sw
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .terminated(let m) = current {v = m}
+          if case .terminated(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14063,7 +14334,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.BuildStreamReply: Sw
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .builded(let m) = current {v = m}
+          if case .builded(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14076,7 +14347,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.BuildStreamReply: Sw
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .provision(let m) = current {v = m}
+          if case .provision(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14089,7 +14360,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.BuildStreamReply: Sw
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .provisioned(let m) = current {v = m}
+          if case .provisioned(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14163,7 +14434,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .progress(let m) = current {v = m}
+          if case .progress(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14192,7 +14463,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .infos(let m) = current {v = m}
+          if case .infos(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14205,7 +14476,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .provisioned(let m) = current {v = m}
+          if case .provisioned(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14315,7 +14586,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.LaunchStreamReply: S
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .progress(let m) = current {v = m}
+          if case .progress(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14336,7 +14607,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.LaunchStreamReply: S
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .terminated(let m) = current {v = m}
+          if case .terminated(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14349,7 +14620,7 @@ nonisolated extension Caked_Caked.Reply.VirtualMachineReply.LaunchStreamReply: S
         var hadOneofValue = false
         if let current = self.current {
           hadOneofValue = true
-          if case .launched(let m) = current {v = m}
+          if case .launched(let m) = current {v = m; self.current = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14822,7 +15093,7 @@ nonisolated extension Caked_Caked.Reply.ImageReply: SwiftProtobuf.Message, Swift
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .infos(let m) = current {v = m}
+          if case .infos(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14835,7 +15106,7 @@ nonisolated extension Caked_Caked.Reply.ImageReply: SwiftProtobuf.Message, Swift
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .pull(let m) = current {v = m}
+          if case .pull(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -14848,7 +15119,7 @@ nonisolated extension Caked_Caked.Reply.ImageReply: SwiftProtobuf.Message, Swift
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15191,7 +15462,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15204,7 +15475,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .status(let m) = current {v = m}
+          if case .status(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15217,7 +15488,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .created(let m) = current {v = m}
+          if case .created(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15230,7 +15501,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .configured(let m) = current {v = m}
+          if case .configured(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15243,7 +15514,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .delete(let m) = current {v = m}
+          if case .delete(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15256,7 +15527,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .started(let m) = current {v = m}
+          if case .started(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15269,7 +15540,7 @@ nonisolated extension Caked_Caked.Reply.NetworksReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .stopped(let m) = current {v = m}
+          if case .stopped(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15741,7 +16012,7 @@ nonisolated extension Caked_Caked.Reply.RemoteReply: SwiftProtobuf.Message, Swif
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15754,7 +16025,7 @@ nonisolated extension Caked_Caked.Reply.RemoteReply: SwiftProtobuf.Message, Swif
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .deleted(let m) = current {v = m}
+          if case .deleted(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15767,7 +16038,7 @@ nonisolated extension Caked_Caked.Reply.RemoteReply: SwiftProtobuf.Message, Swif
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .created(let m) = current {v = m}
+          if case .created(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -15992,7 +16263,7 @@ nonisolated extension Caked_Caked.Reply.TemplateReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16005,7 +16276,7 @@ nonisolated extension Caked_Caked.Reply.TemplateReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .create(let m) = current {v = m}
+          if case .create(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16018,7 +16289,7 @@ nonisolated extension Caked_Caked.Reply.TemplateReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .delete(let m) = current {v = m}
+          if case .delete(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16031,7 +16302,7 @@ nonisolated extension Caked_Caked.Reply.TemplateReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .duplicate(let m) = current {v = m}
+          if case .duplicate(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16044,7 +16315,7 @@ nonisolated extension Caked_Caked.Reply.TemplateReply: SwiftProtobuf.Message, Sw
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .infos(let m) = current {v = m}
+          if case .infos(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16508,7 +16779,7 @@ nonisolated extension Caked_Caked.Reply.OCIReply: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .login(let m) = current {v = m}
+          if case .login(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16521,7 +16792,7 @@ nonisolated extension Caked_Caked.Reply.OCIReply: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .logout(let m) = current {v = m}
+          if case .logout(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16534,7 +16805,7 @@ nonisolated extension Caked_Caked.Reply.OCIReply: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .pull(let m) = current {v = m}
+          if case .pull(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16547,7 +16818,7 @@ nonisolated extension Caked_Caked.Reply.OCIReply: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .push(let m) = current {v = m}
+          if case .push(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16805,7 +17076,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .added(let m) = current {v = m}
+          if case .added(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16818,7 +17089,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .list(let m) = current {v = m}
+          if case .list(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16831,7 +17102,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .get(let m) = current {v = m}
+          if case .get(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16844,7 +17115,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .authCreated(let m) = current {v = m}
+          if case .authCreated(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16857,7 +17128,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .authList(let m) = current {v = m}
+          if case .authList(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -16870,7 +17141,7 @@ nonisolated extension Caked_Caked.Reply.CertificateReply: SwiftProtobuf.Message,
         var hadOneofValue = false
         if let current = self.response {
           hadOneofValue = true
-          if case .authDeleted(let m) = current {v = m}
+          if case .authDeleted(let m) = current {v = m; self.response = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17201,7 +17472,7 @@ nonisolated extension Caked_Caked.NetworkRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.network {
           hadOneofValue = true
-          if case .create(let m) = current {v = m}
+          if case .create(let m) = current {v = m; self.network = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17214,7 +17485,7 @@ nonisolated extension Caked_Caked.NetworkRequest: SwiftProtobuf.Message, SwiftPr
         var hadOneofValue = false
         if let current = self.network {
           hadOneofValue = true
-          if case .configure(let m) = current {v = m}
+          if case .configure(let m) = current {v = m; self.network = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17467,7 +17738,7 @@ nonisolated extension Caked_Caked.RemoteRequest: SwiftProtobuf.Message, SwiftPro
         var hadOneofValue = false
         if let current = self.remote {
           hadOneofValue = true
-          if case .addRequest(let m) = current {v = m}
+          if case .addRequest(let m) = current {v = m; self.remote = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17905,7 +18176,7 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.request {
           hadOneofValue = true
-          if case .addRequest(let m) = current {v = m}
+          if case .addRequest(let m) = current {v = m; self.request = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17918,7 +18189,7 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.request {
           hadOneofValue = true
-          if case .deleteRequest(let m) = current {v = m}
+          if case .deleteRequest(let m) = current {v = m; self.request = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17931,7 +18202,7 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.request {
           hadOneofValue = true
-          if case .getRequest(let m) = current {v = m}
+          if case .getRequest(let m) = current {v = m; self.request = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
@@ -17944,7 +18215,7 @@ nonisolated extension Caked_Caked.CertificateRequest: SwiftProtobuf.Message, Swi
         var hadOneofValue = false
         if let current = self.request {
           hadOneofValue = true
-          if case .authCreateRequest(let m) = current {v = m}
+          if case .authCreateRequest(let m) = current {v = m; self.request = nil}
         }
         try decoder.decodeSingularMessageField(value: &v)
         if let v = v {
