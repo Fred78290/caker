@@ -155,6 +155,7 @@ webui/
   tsconfig.json         # Configuration TypeScript
   src/
     main.tsx            # Point d'entrée React (CSS/JS Bootstrap importés ici)
+    layout.css          # Mise en page adaptative (barre latérale, tableaux sur smartphone)
     App.tsx             # HashRouter + routes
     types/lxd.ts         # Interfaces TypeScript correspondant à l'API REST
     api/                # Modules du client API axios
@@ -162,6 +163,13 @@ webui/
     pages/              # Un composant par page
   dist/                 # Sortie de production (après npm run build)
 ```
+
+### Fonctionnalités
+
+- **Instances** : création (`CreateInstanceModal`), détail avec terminal, console VGA et réglages. Pour une image ISO ou IPSW avec installation automatique, la boîte de dialogue affiche en lecture seule l'écran de la VM pendant l'installation et le provisionnement PackerLite. Une requête refusée renvoie un 400 avec la raison (par exemple l'utilisateur `admin` sur Debian 12+).
+- **Réseaux** : création, démarrage/arrêt, modification, suppression et page de détail (`#/networks/:name`) pour les réseaux gérés par Caker. L'arrêt est désactivé tant que des instances en cours d'exécution utilisent le réseau, et la modification aussi.
+- **Certificats** : la page Certificats liste, crée et supprime les certificats clients de `caked` (`caked auth`) ; la page de connexion accepte un fichier `<nom>.cakercert`.
+- **Smartphone** : en dessous de 768 px la barre latérale devient un tiroir ouvert depuis une barre supérieure, les boîtes de dialogue passent en plein écran, les colonnes secondaires des tableaux sont masquées et les actions d'une ligne restent visibles. Dans la console VGA, le bouton plein écran se rabat sur un affichage plein viewport quand le navigateur n'a pas d'API plein écran (Safari sur iPhone), et un bouton clavier ouvre le clavier du téléphone et envoie la saisie à la VM, avec Échap, Tab, Ctrl, Alt et les flèches.
 
 ## Scripts utiles
 
@@ -349,6 +357,7 @@ webui/
   tsconfig.json         # TypeScript configuration
   src/
     main.tsx            # React entry point (Bootstrap CSS/JS imported here)
+    layout.css          # Responsive layout (sidebar, tables on smartphones)
     App.tsx             # HashRouter + routes
     types/lxd.ts        # TypeScript interfaces matching the REST API
     api/                # axios API client modules
@@ -356,6 +365,13 @@ webui/
     pages/              # One component per page
   dist/                 # Production output (after npm run build)
 ```
+
+### Features
+
+- **Instances**: creation (`CreateInstanceModal`), detail page with terminal, VGA console and settings. For an ISO or IPSW image with autoinstall, the dialog shows a read-only view of the VM while it is installed and provisioned by PackerLite. A refused request answers a 400 with the reason (for example the `admin` user on Debian 12+).
+- **Networks**: create, start/stop, edit, delete and a detail page (`#/networks/:name`) for the networks Caker manages. Stopping and editing are disabled while running instances use the network.
+- **Certificates**: the Certificates page lists, creates and deletes `caked` client certificates (`caked auth`); the login page takes a `<name>.cakercert` file.
+- **Smartphones**: below 768 px the sidebar is a drawer opened from a top bar, dialogs are full screen, secondary table columns are hidden and a row's actions stay in view. In the VGA console the full-screen button falls back to a full-viewport display where the browser has no element Fullscreen API (iPhone Safari), and a keyboard button opens the phone's keyboard and sends what is typed to the VM, with Esc, Tab, Ctrl, Alt and the arrows.
 
 ## Useful scripts
 
