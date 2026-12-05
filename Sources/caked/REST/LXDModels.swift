@@ -865,6 +865,10 @@ struct LXDNetwork: Content {
 		if network.managed, [.shared, .host].contains(network.mode) {
 			config["caker.dns"] = network.dns ? "true" : "false"
 			config["caker.interface_id"] = network.interfaceID
+		}
+
+		if network.managed {
+			// Running instances attached: stopping the network is refused while there are any.
 			config["caker.active_instances"] = "\(network.usedBy.active)"
 		}
 

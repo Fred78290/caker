@@ -5,7 +5,7 @@ import { ConfirmDialog, openModal } from '../components/ConfirmDialog';
 import { PageSpinner, Spinner } from '../components/Spinner';
 import { StatusBadge } from '../components/StatusBadge';
 import type { LXDNetwork } from '../types/lxd';
-import { canEditNetwork, NETWORK_MODAL_ID, NetworkModal } from './NetworkModal';
+import { activeInstances, canEditNetwork, NETWORK_MODAL_ID, NetworkModal } from './NetworkModal';
 
 const CONFIG_LABELS: Record<string, string> = {
   'ipv4.address': 'Gateway',
@@ -132,7 +132,12 @@ export function NetworkDetailPage() {
             </button>
           )}
           {network.managed && running && (
-            <button className="btn btn-outline-danger btn-sm" disabled={busy} onClick={() => changeState('stop')}>
+            <button
+              className="btn btn-outline-danger btn-sm"
+              title={activeInstances(network) > 0 ? `Used by ${activeInstances(network)} running instance(s): stop them first` : 'Stop network'}
+              disabled={busy || activeInstances(network) > 0}
+              onClick={() => changeState('stop')}
+            >
               <i className="bi bi-stop-fill me-1" />
               Stop
             </button>

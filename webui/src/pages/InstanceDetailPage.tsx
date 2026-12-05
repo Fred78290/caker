@@ -564,11 +564,21 @@ export function InstanceDetailPage() {
     setState(stateRes?.data.metadata ?? null)
   }, [name])
 
+  // The page polls the instance and every poll returns a new object, so the form can't be rebuilt on each one:
+  // it would drop what the user is typing (an interface just added disappeared a second later). The form follows the
+  // server only while it has no unsaved edits.
+  const settingsFormRef = useRef(settingsForm)
+  settingsFormRef.current = settingsForm
+  const settingsBaseline = useRef<string | null>(null)
+
+  useEffect(() => {
+    settingsBaseline.current = null
+  }, [name])
+
   useEffect(() => {
     if (!instance) return
 
-    const extractedNetworks = extractNetworksFromDevices(instance.expanded_devices ?? {})
-    setSettingsForm({
+    const fromServer: SettingsFormState = {
       cpu: parseLimitValue(instance.config?.['limits.cpu'], 2),
       memoryMB: parseLimitValue(instance.config?.['limits.memory'], 2048),
       diskGB: parseLimitValue(instance.config?.['limits.disk'], 20),
@@ -576,8 +586,16 @@ export function InstanceDetailPage() {
       nested: parseBooleanConfig(instance.config?.['security.nesting']),
       suspendable: parseBooleanConfig(instance.config?.['user.caker.suspendable']),
       dynamicPortForwarding: parseBooleanConfig(instance.config?.['user.caker.dynamic_port_forwarding']),
-      networks: extractedNetworks,
-    })
+      networks: extractNetworksFromDevices(instance.expanded_devices ?? {}),
+    }
+    const serverKey = JSON.stringify(fromServer)
+    const current = JSON.stringify(settingsFormRef.current)
+    const dirty = settingsBaseline.current !== null && current !== settingsBaseline.current
+
+    if (dirty && current !== serverKey) return
+
+    settingsBaseline.current = serverKey
+    if (current !== serverKey) setSettingsForm(fromServer)
   }, [instance])
 
   const loadAvailableNetworks = useCallback(async () => {
@@ -670,6 +688,8 @@ export function InstanceDetailPage() {
       }
 
       await patchInstance(instance.name, payload)
+      // Saved: the form follows the server again (it may normalize what was typed).
+      settingsBaseline.current = null
       await refreshInstanceData()
       setSettingsSuccess('Settings updated successfully.')
     } catch (e) {

@@ -13,6 +13,9 @@ interface Props {
 
 export const NETWORK_MODAL_ID = 'networkModal'
 
+/** Running instances attached to the network: caked refuses to stop it while there are any. */
+export const activeInstances = (net: LXDNetwork): number => Number(net.config?.['caker.active_instances'] ?? '0') || 0
+
 /** Same rule as Caker.app: a managed shared/host network that no running instance uses. */
 export const canEditNetwork = (net: LXDNetwork): boolean =>
   net.managed &&

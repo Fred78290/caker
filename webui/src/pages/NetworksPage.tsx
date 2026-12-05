@@ -6,7 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PageSpinner, Spinner } from '../components/Spinner';
 import { StatusBadge } from '../components/StatusBadge';
 import type { LXDNetwork } from '../types/lxd';
-import { canEditNetwork, NETWORK_MODAL_ID, NetworkModal } from './NetworkModal';
+import { activeInstances, canEditNetwork, NETWORK_MODAL_ID, NetworkModal } from './NetworkModal';
 
 export function NetworksPage() {
   const [networks, setNetworks] = useState<LXDNetwork[]>([])
@@ -157,7 +157,8 @@ export function NetworksPage() {
                         {net.managed && busy !== net.name && net.status === 'Running' && (
                           <button
                             className="btn btn-outline-danger btn-sm"
-                            disabled={busy !== null}
+                            title={activeInstances(net) > 0 ? `Used by ${activeInstances(net)} running instance(s): stop them first` : 'Stop network'}
+                            disabled={busy !== null || activeInstances(net) > 0}
                             onClick={() => changeState(net.name, 'stop')}
                           >
                             <i className="bi bi-stop-fill me-1" />
