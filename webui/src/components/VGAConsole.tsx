@@ -13,6 +13,26 @@ interface Props {
   scale?: boolean
 }
 
+// X11 keysyms of the keys a phone's keyboard doesn't have or doesn't report.
+const KEYSYM: Record<string, [number, string]> = {
+  Backspace: [0xff08, 'Backspace'],
+  Tab: [0xff09, 'Tab'],
+  Enter: [0xff0d, 'Enter'],
+  Escape: [0xff1b, 'Escape'],
+  Delete: [0xffff, 'Delete'],
+  ArrowLeft: [0xff51, 'ArrowLeft'],
+  ArrowUp: [0xff52, 'ArrowUp'],
+  ArrowRight: [0xff53, 'ArrowRight'],
+  ArrowDown: [0xff54, 'ArrowDown'],
+}
+const CONTROL_L = 0xffe3
+const ALT_L = 0xffe9
+
+function charKeysym(ch: string): number {
+  const cp = ch.codePointAt(0) ?? 0
+  return cp < 0x100 ? cp : 0x01000000 + cp
+}
+
 export interface VGAConsoleHandle {
   toggleFullScreen: () => void
 }
@@ -39,6 +59,52 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
         isIntentionalDisconnect.current = true
       }
     }, [url])
+
+    // Soft keyboard (phones): a hidden textarea takes the focus so the system keyboard opens, and what is typed is sent to the VM.
+    const inputRef = useRef<HTMLTextAreaElement>(null)
+    const [keyboardOpen, setKeyboardOpen] = useState(false)
+    const [ctrl, setCtrl] = useState(false)
+    const [alt, setAlt] = useState(false)
+
+    const sendWithModifiers = useCallback((send: () => void) => {
+      const vnc = vncRef.current
+      if (!vnc) return
+      if (ctrl) vnc.sendKey(CONTROL_L, 'ControlLeft', true)
+      if (alt) vnc.sendKey(ALT_L, 'AltLeft', true)
+      send()
+      if (alt) vnc.sendKey(ALT_L, 'AltLeft', false)
+      if (ctrl) vnc.sendKey(CONTROL_L, 'ControlLeft', false)
+      // Ctrl and Alt are one-shot, like on a phone's accessory bar.
+      setCtrl(false)
+      setAlt(false)
+    }, [ctrl, alt])
+
+    const sendNamedKey = useCallback((name: string) => {
+      const key = KEYSYM[name]
+      if (key) sendWithModifiers(() => vncRef.current?.sendKey(key[0], key[1]))
+    }, [sendWithModifiers])
+
+    const sendText = useCallback((text: string) => {
+      for (const ch of Array.from(text)) {
+        if (ch === '\n' || ch === '\r') sendNamedKey('Enter')
+        else sendWithModifiers(() => vncRef.current?.sendKey(charKeysym(ch), ''))
+      }
+    }, [sendNamedKey, sendWithModifiers])
+
+    const flushInput = useCallback(() => {
+      const el = inputRef.current
+      if (!el || !el.value) return
+      const text = el.value
+      el.value = ''
+      sendText(text)
+    }, [sendText])
+
+    const toggleKeyboard = useCallback(() => {
+      const el = inputRef.current
+      if (!el) return
+      if (document.activeElement === el) el.blur()
+      else el.focus()
+    }, [])
 
     // iPhone's Safari has no Fullscreen API for an element: the console then fills the viewport instead (position: fixed).
     const [pseudoFull, setPseudoFull] = useState(false)
@@ -144,6 +210,86 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
             }
           }}
         />
+        {!viewOnly && (
+          <>
+            {/* Takes the focus so the system keyboard opens; the typed text goes to the VM. */}
+            <textarea
+              ref={inputRef}
+              aria-label="Keyboard input"
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              rows={1}
+              style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0.01, border: 0, padding: 0, resize: 'none', fontSize: 16 }}
+              onFocus={() => setKeyboardOpen(true)}
+              onBlur={() => setKeyboardOpen(false)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (KEYSYM[e.key]) {
+                  e.preventDefault()
+                  sendNamedKey(e.key)
+                } else if (e.key.length === 1 && (ctrl || alt || e.ctrlKey || e.altKey || e.metaKey)) {
+                  e.preventDefault()
+                  const vnc = vncRef.current
+                  if (e.ctrlKey && !ctrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', true)
+                  if (e.altKey && !alt) vnc?.sendKey(ALT_L, 'AltLeft', true)
+                  sendWithModifiers(() => vnc?.sendKey(charKeysym(e.key), ''))
+                  if (e.altKey && !alt) vnc?.sendKey(ALT_L, 'AltLeft', false)
+                  if (e.ctrlKey && !ctrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', false)
+                }
+              }}
+              onBeforeInput={(e) => {
+                // Android keyboards report Backspace as an input event only, even when the box is empty.
+                if ((e.nativeEvent as InputEvent).inputType === 'deleteContentBackward') {
+                  e.preventDefault()
+                  sendNamedKey('Backspace')
+                }
+              }}
+              onInput={() => {
+                const el = inputRef.current
+                if (el && !(el.dataset.composing === '1')) flushInput()
+              }}
+              onCompositionStart={() => { if (inputRef.current) inputRef.current.dataset.composing = '1' }}
+              onCompositionEnd={() => {
+                if (inputRef.current) inputRef.current.dataset.composing = '0'
+                flushInput()
+              }}
+            />
+            <div className="d-flex flex-wrap gap-1" style={{ position: 'absolute', top: 8, left: 8, zIndex: 11, maxWidth: 'calc(100% - 100px)' }}>
+              {/* A tap on a button must not take the focus from the keyboard box. */}
+              <button
+                type="button"
+                className={`btn btn-sm shadow ${keyboardOpen ? 'btn-primary' : 'btn-dark'}`}
+                title={keyboardOpen ? 'Hide the keyboard' : 'Show the keyboard'}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={toggleKeyboard}
+              >
+                <i className="bi bi-keyboard" />
+              </button>
+              {keyboardOpen && (
+                <>
+                  {(['Escape', 'Tab'] as const).map((k) => (
+                    <button key={k} type="button" className="btn btn-sm btn-dark shadow" onPointerDown={(e) => e.preventDefault()} onClick={() => sendNamedKey(k)}>
+                      {k === 'Escape' ? 'Esc' : 'Tab'}
+                    </button>
+                  ))}
+                  <button type="button" className={`btn btn-sm shadow ${ctrl ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setCtrl((v) => !v)}>
+                    Ctrl
+                  </button>
+                  <button type="button" className={`btn btn-sm shadow ${alt ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setAlt((v) => !v)}>
+                    Alt
+                  </button>
+                  {([['ArrowLeft', 'bi-arrow-left'], ['ArrowUp', 'bi-arrow-up'], ['ArrowDown', 'bi-arrow-down'], ['ArrowRight', 'bi-arrow-right']] as const).map(([k, icon]) => (
+                    <button key={k} type="button" className="btn btn-sm btn-dark shadow" onPointerDown={(e) => e.preventDefault()} onClick={() => sendNamedKey(k)}>
+                      <i className={`bi ${icon}`} />
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          </>
+        )}
         {pseudoFull && (
           <button
             type="button"
