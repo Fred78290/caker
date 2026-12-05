@@ -27,8 +27,13 @@ struct ClientAuth: ParsableCommand {
 		@OptionGroup(title: String(localized: "Global options"))
 		var common: CommonOptions
 
-		@Argument(help: ArgumentHelp(String(localized: "Certificate name")))
-		var name: String
+		@Argument(help: ArgumentHelp(String(localized: "Certificate name (Caker-<host name> by default)")))
+		var certificateName: String?
+
+		/// The name given, else `Caker-<host name>` (unique among the issued certificates).
+		var name: String {
+			self.certificateName ?? ClientAuthDelivery.defaultName(existing: Set((try? ClientCertificateStore(runMode: self.common.runMode).list().map(\.name)) ?? []))
+		}
 
 		@Option(name: [.short, .customLong("days")], help: ArgumentHelp(String(localized: "Validity in days")))
 		var days: Int = ClientCertificateStore.defaultValidityDays

@@ -142,7 +142,7 @@ public struct ServiceHandler {
 	}
 
 	/// The verifier behind `clientCertificateVerification`, `nil` when `caCert` is not caked's own CA.
-	static func clientCertificateVerifier(caCert: String, runMode: Utils.RunMode) throws -> ClientCertificateVerifier? {
+	public static func clientCertificateVerifier(caCert: String, runMode: Utils.RunMode) throws -> ClientCertificateVerifier? {
 		let certificates = try CertificatesLocation.getCertificats(runMode: runMode)
 
 		// The CA comparison and the verifier's anchors are read under the lock regeneration takes, so a

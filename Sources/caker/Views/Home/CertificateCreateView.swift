@@ -45,7 +45,7 @@ struct CertificateCreateView: View {
 		self.renewing = renewing
 		self.existingNames = existingNames
 		self.onChanged = onChanged
-		self._name = State(initialValue: renewing.map { CertificatesHandler.renewalName(for: $0.name, existing: existingNames) } ?? "")
+		self._name = State(initialValue: renewing.map { CertificatesHandler.renewalName(for: $0.name, existing: existingNames) } ?? ClientAuthDelivery.defaultName(address: CertificatesHandler.serviceAddress(AppState.shared.connectionManager.serviceURL), existing: existingNames))
 		self._putInICloud = State(initialValue: ICloudAuthLocation.isAvailable())
 	}
 

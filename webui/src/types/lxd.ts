@@ -271,3 +271,22 @@ export interface LXDCertificate {
   certificate: string
   fingerprint: string
 }
+
+/** A client certificate issued by caked's own CA (`caked auth create`): GET /1.0/client-certificates. */
+export interface CakerClientCertificate {
+  name: string
+  fingerprint: string
+  created: string
+  expires: string
+  expired: boolean
+}
+
+/** POST /1.0/client-certificates: shown once, the private key is not kept by caked. */
+export interface CakerCreatedClientCertificate {
+  name: string
+  fingerprint: string
+  created: string
+  expires: string
+  /** `<name>.cakercert`: certificate, private key and CA in one PEM text. */
+  cakercert: string
+}

@@ -62,9 +62,13 @@ private enum PasswordAuthenticatedKey: StorageKey {
 /// If no client certificate is presented, the request is rejected with 401.
 private struct CertificateAuthMiddleware: Middleware {
 	let trustRoots: [NIOSSLCertificate]
+	/// Set when `caCert` is caked's own CA: a certificate is then only accepted while `auth create` still lists it (same rule as
+	/// the gRPC service), so deleting a certificate with `auth delete` also stops it working against the REST API.
+	let issuedCertificates: ClientCertificateVerifier?
 
-	init(caCert: String) throws {
+	init(caCert: String, issuedCertificates: ClientCertificateVerifier? = nil) throws {
 		self.trustRoots = try NIOSSLCertificate.fromPEMFile(caCert)
+		self.issuedCertificates = issuedCertificates
 	}
 
 	/// Returns true if every certificate in `chain` validates against at least one of the provided `trustRoots`
@@ -78,6 +82,17 @@ private struct CertificateAuthMiddleware: Middleware {
 			try NIOSSLCertificate(bytes: $0.serializeAsPEM().derBytes, format: .der)
 		}) else {
 			return false
+		}
+
+		if let issuedCertificates = self.issuedCertificates {
+			// Chain to the CA, validity dates and the registry of issued certificates, as for gRPC. Reads files: off the event loop.
+			let der = chain.compactMap { try? $0.toDERBytes() }
+
+			guard der.count == chain.count else {
+				return false
+			}
+
+			return await Task.detached { issuedCertificates.verify(chain: der) }.value
 		}
 
 		return Self.peerChainIsTrusted(chain, trustRoots: self.trustRoots)
@@ -325,7 +340,7 @@ final class LXDRESTServer: Sendable {
 	static var runMode: Utils.RunMode = .user
 
 	/// Creates and configures the Vapor application but does not start it.
-	init(group: EventLoopGroup, listen: URL, caCert: String?, tlsCert: String?, tlsKey: String?, runMode: Utils.RunMode, webUIDirectory: String? = nil, restLogLevel: CakeAgentLib.Logger.LogLevel = .warning, provider: CakedProvider) async throws {
+	init(group: EventLoopGroup, listen: URL, caCert: String?, tlsCert: String?, tlsKey: String?, runMode: Utils.RunMode, webUIDirectory: String? = nil, restLogLevel: CakeAgentLib.Logger.LogLevel = .warning, requestClientCertificate: Bool = true, provider: CakedProvider) async throws {
 		let app = try await Application.make(Environment.current(), .shared(group), logger: Logger(label: "LXDRESTServer"))
 
 		Self.runMode = runMode
@@ -364,7 +379,7 @@ final class LXDRESTServer: Sendable {
 			serverConfiguration.tlsConfiguration = try TLSConfiguration.makeServerConfiguration(caCert: caCert, tlsKey: tlsKey, tlsCert: tlsCert)
 
 			if let caCert = caCert {
-				let authMiddleware = try CertificateAuthMiddleware(caCert: caCert)
+				let authMiddleware = try CertificateAuthMiddleware(caCert: caCert, issuedCertificates: try ServiceHandler.clientCertificateVerifier(caCert: caCert, runMode: runMode))
 				app.middleware.use(authMiddleware)
 
 				// Only request a TLS client certificate when certificate auth is the sole method.
@@ -372,7 +387,8 @@ final class LXDRESTServer: Sendable {
 				// browsers (Firefox, Safari, Chrome) pop a certificate picker dialog on every new
 				// TLS connection whenever they receive CertificateRequest — even for users who only
 				// want to authenticate with a password and have no 401 involved.
-				if listenPassword == nil {
+				// `requestClientCertificate` (--rest-client-cert, on by default) accepts that trade so a browser can sign in with a certificate.
+				if listenPassword == nil || requestClientCertificate {
 					serverConfiguration.tlsConfiguration?.certificateVerification = .optionalVerification
 					serverConfiguration.tlsConfiguration?.trustRoots = .certificates(try NIOSSLCertificate.fromPEMFile(caCert))
 					serverConfiguration.customCertificateVerifyCallbackWithMetadata = { peerCerts, successPromise in

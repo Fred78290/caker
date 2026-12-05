@@ -178,6 +178,13 @@ final class ClientAuthDeliveryTests: XCTestCase {
 		}
 	}
 
+	func testDefaultNameIsCakerDashServiceHost() {
+		XCTAssertEqual(ClientAuthDelivery.defaultName(address: "tcps://sandbox.example.com:5101"), "Caker-sandbox")
+		XCTAssertEqual(ClientAuthDelivery.defaultName(address: "tcp://192.168.1.20:5101"), "Caker-192.168.1.20")
+		XCTAssertEqual(ClientAuthDelivery.defaultName(address: "tcp://sandbox:5101", existing: ["Caker-sandbox", "Caker-sandbox-2"]), "Caker-sandbox-3")
+		XCTAssertNoThrow(try ClientCertificateStore.validate(name: ClientAuthDelivery.defaultName()))
+	}
+
 	func testNoICloudWritesOnlyTheCertificateFileInTheOutputDirectory() throws {
 		let output = self.directory.appending(path: "pem")
 		let options = try ClientAuthDeliveryOptions.parse(["--no-icloud"])

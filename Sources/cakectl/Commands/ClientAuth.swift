@@ -38,8 +38,13 @@ struct ClientAuth: ParsableCommand {
 		@OptionGroup(title: String(localized: "Client options"))
 		var options: Client.Options
 
-		@Argument(help: ArgumentHelp(String(localized: "Certificate name")))
-		var name: String
+		@Argument(help: ArgumentHelp(String(localized: "Certificate name (Caker-<service host name> by default)")))
+		var certificateName: String?
+
+		/// The name given, else `Caker-<host name of the service>`.
+		var name: String {
+			self.certificateName ?? ClientAuthDelivery.defaultName(address: self.options.address)
+		}
 
 		@Option(name: [.short, .customLong("days")], help: ArgumentHelp(String(localized: "Validity in days")))
 		var days: Int = ClientCertificateStore.defaultValidityDays

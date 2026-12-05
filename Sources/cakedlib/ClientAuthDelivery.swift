@@ -240,6 +240,31 @@ public enum ClientAuthDelivery {
 		}
 	}
 
+	/// The name `auth create` uses when none is given: `Caker-<service name>`, the first label of the host name (or the whole address
+	/// for an IP), made of what a certificate name allows. `existing` makes it unique (`-2`, `-3`, ...).
+	public static func defaultName(address: String? = nil, existing: Set<String> = []) -> String {
+		let host = Self.serviceHint(address: address, caCertificatePEM: "").host ?? ProcessInfo.processInfo.hostName
+		let isAddress = host.contains(":") || host.split(separator: ".").allSatisfy { $0.allSatisfy(\.isNumber) }
+		let label = isAddress ? host : String(host.split(separator: ".").first ?? Substring(host))
+		let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+		var cleaned = String(String.UnicodeScalarView(label.unicodeScalars.map { allowed.contains($0) ? $0 : "-" }))
+
+		while cleaned.hasSuffix("-") { cleaned.removeLast() }
+
+		let base = "Caker-" + (cleaned.isEmpty ? "client" : cleaned)
+		var candidate = String(base.prefix(64))
+		var index = 2
+
+		while existing.contains(candidate) {
+			let suffix = "-\(index)"
+
+			candidate = String(base.prefix(64 - suffix.count)) + suffix
+			index += 1
+		}
+
+		return candidate
+	}
+
 	/// Where a client reaches the service, for the bundle's hint: the host and port of the address `cakectl` used, or this Mac's
 	/// name and the default port for a local `caked` (or a unix socket).
 	public static func serviceHint(address: String?, caCertificatePEM: String) -> ClientAuthBundle.ServiceHint {

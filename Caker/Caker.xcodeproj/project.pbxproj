@@ -20,6 +20,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		EA68F6D217A7EBAB5A1FB9F5 /* LXDClientCertificatesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07ED7B644BBE854864F4A7B7 /* LXDClientCertificatesController.swift */; };
 		3C32B39C613C9B336BB90605 /* CertificatesHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC5368B9A02D07C068F4E9B /* CertificatesHandler.swift */; };
 		FA7D844FC837A8CA4B3636C5 /* CertificateCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A85C2F45A1A747352C30DF0 /* CertificateCreateView.swift */; };
 		F0F9D407458B191A56512D01 /* CertificatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61FE6443A65A30079361465E /* CertificatesView.swift */; };
@@ -1451,6 +1452,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		07ED7B644BBE854864F4A7B7 /* LXDClientCertificatesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDClientCertificatesController.swift; sourceTree = "<group>"; };
 		5DC5368B9A02D07C068F4E9B /* CertificatesHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatesHandler.swift; sourceTree = "<group>"; };
 		8A85C2F45A1A747352C30DF0 /* CertificateCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateCreateView.swift; sourceTree = "<group>"; };
 		61FE6443A65A30079361465E /* CertificatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatesView.swift; sourceTree = "<group>"; };
@@ -3182,6 +3184,7 @@
 				9B602F8F2FAA56FA00055543 /* LXDOperationsController.swift */,
 				9B4C09B52FB8D6E300101F0E /* LXDRemotesController.swift */,
 				50D31B6E34FE537C45D60BAE /* LXDVMImagesController.swift */,
+				07ED7B644BBE854864F4A7B7 /* LXDClientCertificatesController.swift */,
 				9B602F902FAA56FA00055543 /* LXDRootController.swift */,
 			);
 			path = Controllers;
@@ -5139,6 +5142,7 @@
 				9BBE597A2F49B561005B3359 /* GrandCentralDispatch.swift in Sources */,
 				9B4C09B62FB8D6E300101F0E /* LXDRemotesController.swift in Sources */,
 				705E962C4E43EF8F3218B63E /* LXDVMImagesController.swift in Sources */,
+				EA68F6D217A7EBAB5A1FB9F5 /* LXDClientCertificatesController.swift in Sources */,
 				9B21F6B43020FD2400289DB5 /* Provision.swift in Sources */,
 				9BD685AD30A47D7F00031AE8 /* AuthorizationCommand.swift in Sources */,
 				9B602F972FAA56FA00055543 /* LXDInstancesController.swift in Sources */,
