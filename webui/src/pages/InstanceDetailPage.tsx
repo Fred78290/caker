@@ -910,13 +910,13 @@ export function InstanceDetailPage() {
   }
 
   const tabClass = (t: ActiveTab) =>
-    `nav-link ${activeTab === t ? 'active' : ''}`
+    `nav-link text-nowrap ${activeTab === t ? 'active' : ''}`
 
   return (
     <div className="d-flex flex-column" style={{ position: 'absolute', inset: 0 }}>
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="px-4 pt-3 pb-0 border-bottom bg-white flex-shrink-0">
-        <div className="d-flex align-items-center gap-3 mb-3">
+      <div className="px-3 px-md-4 pt-3 pb-0 border-bottom bg-white flex-shrink-0">
+        <div className="d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-3">
           <Link to="/instances" className="btn btn-sm btn-outline-secondary">
             <i className="bi bi-arrow-left" />
           </Link>
@@ -933,7 +933,7 @@ export function InstanceDetailPage() {
 
           {/* Start/Stop actions */}
           {instance && (
-            <div className="ms-3 d-flex gap-2 align-items-center">
+            <div className="ms-md-3 d-flex flex-wrap gap-2 align-items-center">
               {instance.status !== 'Running' && instance.status !== 'Provisioning' && (
                 <button
                   className="btn btn-outline-success btn-sm"
@@ -993,7 +993,7 @@ export function InstanceDetailPage() {
         </div>
 
         {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-        <ul className="nav nav-tabs border-0">
+        <ul className="nav nav-tabs border-0 flex-nowrap overflow-x-auto overflow-y-hidden">
           <li className="nav-item">
             <button className={tabClass('overview')} onClick={() => setActiveTab('overview')}>
               <i className="bi bi-info-circle me-1" />

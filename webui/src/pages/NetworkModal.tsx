@@ -169,7 +169,7 @@ export function NetworkModal({ network, onSaved }: Props) {
 
   return (
     <div ref={modalRef} className="modal fade" id={NETWORK_MODAL_ID} tabIndex={-1} aria-hidden="true">
-      <div className="modal-dialog">
+      <div className="modal-dialog modal-fullscreen-sm-down">
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">{editing ? `Edit ${network?.name}` : 'New Network'}</h5>

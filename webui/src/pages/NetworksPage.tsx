@@ -98,10 +98,10 @@ export function NetworksPage() {
             <thead className="table-light">
               <tr>
                 <th>Name</th>
-                <th>Type</th>
+                <th className="d-none d-md-table-cell">Type</th>
                 <th>Status</th>
-                <th>Managed</th>
-                <th>Used by</th>
+                <th className="d-none d-md-table-cell">Managed</th>
+                <th className="d-none d-md-table-cell">Used by</th>
                 <th />
               </tr>
             </thead>
@@ -120,20 +120,20 @@ export function NetworksPage() {
                       {net.name}
                     </Link>
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     <span className="badge bg-light text-dark border">{net.type}</span>
                   </td>
                   <td>
                     <StatusBadge status={net.status || 'Unknown'} />
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     {net.managed ? (
                       <i className="bi bi-check-circle text-success" />
                     ) : (
                       <i className="bi bi-dash text-muted" />
                     )}
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     <small className="text-muted">
                       {(net.used_by ?? []).length} instance
                       {(net.used_by ?? []).length !== 1 ? 's' : ''}

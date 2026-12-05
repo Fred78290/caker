@@ -710,7 +710,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
       tabIndex={-1}
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg">
+      <div className="modal-dialog modal-lg modal-fullscreen-sm-down">
         <div className="modal-content">
           <div className="modal-header">
             <div>
@@ -791,11 +791,11 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                 {showFollow && <ProvisioningView name={followName} />}
               </>
             )}
-            <ul className="nav nav-tabs mb-3" role="tablist">
+            <ul className="nav nav-tabs mb-3 flex-nowrap overflow-x-auto overflow-y-hidden" role="tablist">
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'general' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'general' ? 'active' : ''}`}
                   onClick={() => setActiveTab('general')}
                 >
                   General
@@ -804,7 +804,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'system' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'system' ? 'active' : ''}`}
                   onClick={() => setActiveTab('system')}
                 >
                   System
@@ -813,7 +813,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'access' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'access' ? 'active' : ''}`}
                   onClick={() => setActiveTab('access')}
                 >
                   Access
@@ -822,7 +822,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'network' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'network' ? 'active' : ''}`}
                   onClick={() => setActiveTab('network')}
                 >
                   Network

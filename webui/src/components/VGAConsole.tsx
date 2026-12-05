@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { VncScreen, VncScreenHandle } from 'react-vnc';
 import { operationWsUrl } from '../utils/websocket';
 
@@ -40,21 +40,48 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
       }
     }, [url])
 
+    // iPhone's Safari has no Fullscreen API for an element: the console then fills the viewport instead (position: fixed).
+    const [pseudoFull, setPseudoFull] = useState(false)
+
     const toggleFullScreen = useCallback(() => {
-      const el = containerRef.current
-      if (el) {
-        if (!document.fullscreenElement) {
-          el.requestFullscreen().catch(console.error)
-        } else if (document.exitFullscreen) {
-          document.exitFullscreen().catch(console.error)
-        }
+      const el = containerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null
+      if (!el) return
+      const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void }
+      const nativeElement = document.fullscreenElement ?? doc.webkitFullscreenElement
+      if (nativeElement) {
+        if (document.exitFullscreen) document.exitFullscreen().catch(console.error)
+        else doc.webkitExitFullscreen?.()
+        return
       }
-    }, [])
+      if (pseudoFull) {
+        setPseudoFull(false)
+      } else if (el.requestFullscreen) {
+        el.requestFullscreen().catch(() => setPseudoFull(true))
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen()
+      } else {
+        setPseudoFull(true)
+      }
+    }, [pseudoFull])
+
+    useEffect(() => {
+      if (!pseudoFull) return
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPseudoFull(false) }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [pseudoFull])
 
     useImperativeHandle(ref, () => ({ toggleFullScreen }), [toggleFullScreen])
 
     return (
-      <div ref={containerRef} style={{ position: 'relative', width: '100%', height: '100%', background: '#000' }}>
+      <div
+        ref={containerRef}
+        style={
+          pseudoFull
+            ? { position: 'fixed', inset: 0, width: '100vw', height: '100dvh', zIndex: 2000, background: '#000' }
+            : { position: 'relative', width: '100%', height: '100%', background: '#000' }
+        }
+      >
         {/* Status overlay */}
         <div
           style={{
@@ -117,6 +144,18 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
             }
           }}
         />
+        {pseudoFull && (
+          <button
+            type="button"
+            className="btn btn-dark btn-sm shadow"
+            style={{ position: 'absolute', top: 8, right: 8, zIndex: 11 }}
+            title="Exit full screen"
+            onClick={() => setPseudoFull(false)}
+          >
+            <i className="bi bi-fullscreen-exit me-1" />
+            Exit
+          </button>
+        )}
       </div>
     )
   }

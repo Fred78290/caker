@@ -118,12 +118,12 @@ export function NetworkDetailPage() {
         Networks
       </Link>
 
-      <div className="d-flex align-items-center justify-content-between mt-2 mb-4">
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 mb-4">
         <div className="d-flex align-items-center gap-3">
           <h4 className="mb-0 fw-semibold">{network.name}</h4>
           <StatusBadge status={network.status || 'Unknown'} />
         </div>
-        <div className="d-flex gap-2 align-items-center">
+        <div className="d-flex flex-wrap gap-2 align-items-center">
           {busy && <Spinner size="sm" />}
           {network.managed && network.status === 'Stopped' && (
             <button className="btn btn-outline-success btn-sm" disabled={busy} onClick={() => changeState('start')}>
