@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { deleteNetwork, listNetworks, setNetworkState } from '../api/networks';
 import { ConfirmDialog, openModal } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/PageHeader';
@@ -114,7 +115,11 @@ export function NetworksPage() {
               )}
               {networks.map((net) => (
                 <tr key={net.name}>
-                  <td className="fw-medium">{net.name}</td>
+                  <td className="fw-medium">
+                    <Link to={`/networks/${encodeURIComponent(net.name)}`} className="text-decoration-none">
+                      {net.name}
+                    </Link>
+                  </td>
                   <td>
                     <span className="badge bg-light text-dark border">{net.type}</span>
                   </td>
