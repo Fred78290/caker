@@ -5,7 +5,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PageSpinner, Spinner } from '../components/Spinner';
 import { StatusBadge } from '../components/StatusBadge';
 import type { LXDNetwork } from '../types/lxd';
-import { CreateNetworkModal } from './CreateNetworkModal';
+import { canEditNetwork, NETWORK_MODAL_ID, NetworkModal } from './NetworkModal';
 
 export function NetworksPage() {
   const [networks, setNetworks] = useState<LXDNetwork[]>([])
@@ -13,6 +13,7 @@ export function NetworksPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [selected, setSelected] = useState<LXDNetwork | null>(null)
+  const [editing, setEditing] = useState<LXDNetwork | null>(null)
 
   // Only the first load replaces the page by a spinner: the "New Network" dialog lives in the page and must stay mounted.
   const refresh = useCallback(() => {
@@ -64,7 +65,14 @@ export function NetworksPage() {
         subtitle={`${networks.length} network${networks.length !== 1 ? 's' : ''}`}
         actions={
           <>
-            <button className="btn btn-primary btn-sm me-2" onClick={() => openModal('createNetworkModal')}>
+            <button
+              className="btn btn-primary btn-sm me-2"
+              onClick={() => {
+                setEditing(null)
+                // The dialog resets when it opens; the state update must land first.
+                setTimeout(() => openModal(NETWORK_MODAL_ID), 0)
+              }}
+            >
               <i className="bi bi-plus-lg me-1" />
               New Network
             </button>
@@ -126,41 +134,63 @@ export function NetworksPage() {
                       {(net.used_by ?? []).length !== 1 ? 's' : ''}
                     </small>
                   </td>
-                  <td className="text-end text-nowrap">
-                    {net.managed && busy === net.name && <Spinner size="sm" />}
-                    {net.managed && busy !== net.name && net.status === 'Stopped' && (
-                      <button
-                        className="btn btn-outline-success btn-sm"
-                        disabled={busy !== null}
-                        onClick={() => changeState(net.name, 'start')}
-                      >
-                        <i className="bi bi-play-fill me-1" />
-                        Start
-                      </button>
-                    )}
-                    {net.managed && busy !== net.name && net.status === 'Running' && (
-                      <button
-                        className="btn btn-outline-danger btn-sm"
-                        disabled={busy !== null}
-                        onClick={() => changeState(net.name, 'stop')}
-                      >
-                        <i className="bi bi-stop-fill me-1" />
-                        Stop
-                      </button>
-                    )}
-                    {net.managed && net.name !== 'default' && net.type !== 'bridged' && busy !== net.name && (
-                      <button
-                        className="btn btn-outline-secondary btn-sm ms-2"
-                        title={net.status === 'Running' ? 'Stop the network before deleting it' : 'Delete network'}
-                        disabled={busy !== null || net.status === 'Running'}
-                        onClick={() => {
-                          setSelected(net)
-                          openModal('confirmDeleteNetwork')
-                        }}
-                      >
-                        <i className="bi bi-trash" />
-                      </button>
-                    )}
+                  <td>
+                    {/* Fixed slots so Start/Stop, Edit and Delete line up from row to row. */}
+                    <div className="d-flex justify-content-end align-items-center gap-2">
+                      <div className="text-end" style={{ width: 84 }}>
+                        {net.managed && busy === net.name && <Spinner size="sm" />}
+                        {net.managed && busy !== net.name && net.status === 'Stopped' && (
+                          <button
+                            className="btn btn-outline-success btn-sm"
+                            disabled={busy !== null}
+                            onClick={() => changeState(net.name, 'start')}
+                          >
+                            <i className="bi bi-play-fill me-1" />
+                            Start
+                          </button>
+                        )}
+                        {net.managed && busy !== net.name && net.status === 'Running' && (
+                          <button
+                            className="btn btn-outline-danger btn-sm"
+                            disabled={busy !== null}
+                            onClick={() => changeState(net.name, 'stop')}
+                          >
+                            <i className="bi bi-stop-fill me-1" />
+                            Stop
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ width: 34 }}>
+                        {canEditNetwork(net) && busy !== net.name && (
+                          <button
+                            className="btn btn-outline-secondary btn-sm"
+                            title="Edit network"
+                            disabled={busy !== null}
+                            onClick={() => {
+                              setEditing(net)
+                              setTimeout(() => openModal(NETWORK_MODAL_ID), 0)
+                            }}
+                          >
+                            <i className="bi bi-pencil" />
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ width: 34 }}>
+                        {net.managed && net.name !== 'default' && net.type !== 'bridged' && busy !== net.name && (
+                          <button
+                            className="btn btn-outline-secondary btn-sm"
+                            title={net.status === 'Running' ? 'Stop the network before deleting it' : 'Delete network'}
+                            disabled={busy !== null || net.status === 'Running'}
+                            onClick={() => {
+                              setSelected(net)
+                              openModal('confirmDeleteNetwork')
+                            }}
+                          >
+                            <i className="bi bi-trash" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -176,7 +206,7 @@ export function NetworksPage() {
         onConfirm={doDelete}
       />
 
-      <CreateNetworkModal onCreated={refresh} />
+      <NetworkModal network={editing} onSaved={refresh} />
     </>
   )
 }

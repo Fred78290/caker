@@ -858,7 +858,14 @@ struct LXDNetwork: Content {
 		}
 
 		if network.dhcpEnd.isEmpty == false {
-			config["ipv4.dhcp.ranges"] = "\(network.dhcpStart)-\(network.dhcpEnd)"
+			// `dhcpEnd` carries the prefix like `gateway` does.
+			config["ipv4.dhcp.ranges"] = "\(network.dhcpStart)-\(network.dhcpEnd.split(separator: "/").first.map(String.init) ?? network.dhcpEnd)"
+		}
+
+		if network.managed, [.shared, .host].contains(network.mode) {
+			config["caker.dns"] = network.dns ? "true" : "false"
+			config["caker.interface_id"] = network.interfaceID
+			config["caker.active_instances"] = "\(network.usedBy.active)"
 		}
 
 		if network.dhcpLease.isEmpty == false {

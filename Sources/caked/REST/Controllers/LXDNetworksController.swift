@@ -23,6 +23,8 @@ struct LXDNetworksController: RouteCollection {
 		let named = networks.grouped(":name")
 		named.get(use: getNetwork)
 		named.delete(use: deleteNetwork)
+		named.put(use: updateNetwork)
+		named.patch(use: updateNetwork)
 		named.grouped("state").put(use: setNetworkState)
 	}
 
@@ -63,6 +65,117 @@ struct LXDNetworksController: RouteCollection {
 
 		let lxdNetwork = LXDNetwork.from(name: name, network: network, referencedNetworks: LXDNetwork.referencedNetworks)
 		return try await LXDResponse<LXDNetwork>.sync(lxdNetwork).encodeResponse(for: req)
+	}
+
+	// PUT|PATCH /1.0/networks/:name
+	//
+	// Changes the keys present in `config` (same keys as POST, `ipv6.nat66.prefix` and the type can't change) of a managed
+	// shared or host network that no running VM uses, like Caker.app. A running network is restarted. Moving the gateway
+	// without `ipv4.dhcp.ranges` resets the DHCP end to the last usable address of the network.
+	@Sendable
+	func updateNetwork(req: Request) async throws -> Response {
+		func fail(_ message: String, status: HTTPResponseStatus = .badRequest) async throws -> Response {
+			try await LXDResponse<LXDEmptyMetadata>.error(message: message, code: Int(status.code)).encodeResponse(status: status, for: req)
+		}
+
+		guard let name = req.parameters.get("name") else {
+			return try await fail("Missing network name")
+		}
+
+		let body: LXDNetworkPut
+
+		do {
+			body = try req.content.decode(LXDNetworkPut.self)
+		} catch {
+			return try await fail("Invalid request body: \(error)")
+		}
+
+		if name == BridgeAttachement.defaultNetworkName || name == CakedLib.IMDSNetworkInterface.imdsNetworkName {
+			return try await fail("Network '\(name)' is a reserved default network and cannot be configured")
+		}
+
+		guard let network = CakedLib.NetworksHandler.networks(all: true, runMode: runMode).networks.first(where: { $0.name == name }) else {
+			return try await fail("Network '\(name)' not found", status: .notFound)
+		}
+
+		guard network.managed, [.shared, .host].contains(network.mode) else {
+			return try await fail("Network '\(name)' can't be configured")
+		}
+
+		guard network.usedBy.active == 0 else {
+			return try await fail("Network '\(name)' is used by \(network.usedBy.active) running instance(s)", status: .conflict)
+		}
+
+		let config = body.config ?? [:]
+		var netmask: String? = nil
+		var gateway: String? = nil
+		var dhcpEnd: String? = nil
+		var lease: Int32? = nil
+		var interfaceID: String? = nil
+		var dns: Bool? = nil
+
+		if let address = config["ipv4.address"]?.trimmingCharacters(in: .whitespaces), address.isEmpty == false {
+			let parts = address.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+
+			guard parts.count <= 2, parts[0].isValidIP() else {
+				return try await fail("Invalid ipv4.address '\(address)'")
+			}
+
+			if parts.count == 2 {
+				guard let prefix = Int(parts[1]), (1...30).contains(prefix) else {
+					return try await fail("Invalid prefix in ipv4.address '\(address)'")
+				}
+
+				netmask = String(prefix).cidrToNetmask()
+			}
+
+			gateway = parts[0]
+		}
+
+		if let ranges = config["ipv4.dhcp.ranges"]?.trimmingCharacters(in: .whitespaces), ranges.isEmpty == false {
+			guard let end = ranges.split(separator: "-").last.map({ String($0).trimmingCharacters(in: .whitespaces) }), end.isValidIP() else {
+				return try await fail("Invalid ipv4.dhcp.ranges '\(ranges)'")
+			}
+
+			dhcpEnd = end
+		}
+
+		if let expiry = config["ipv4.dhcp.expiry"], expiry.isEmpty == false {
+			guard let value = Int32(expiry), (60...86400).contains(value) else {
+				return try await fail("Invalid ipv4.dhcp.expiry '\(expiry)': 60 to 86400 seconds expected")
+			}
+
+			lease = value
+		}
+
+		if let value = config["caker.interface_id"], value.isEmpty == false {
+			guard let uuid = UUID(uuidString: value) else {
+				return try await fail("Invalid caker.interface_id '\(value)': a UUID is expected")
+			}
+
+			interfaceID = uuid.uuidString
+		}
+
+		if let value = config["caker.dns"]?.lowercased(), value.isEmpty == false {
+			switch value {
+			case "true", "yes", "on", "1":
+				dns = true
+			case "false", "no", "off", "0":
+				dns = false
+			default:
+				return try await fail("Invalid caker.dns '\(value)': true or false is expected")
+			}
+		}
+
+		let update = UsedNetworkConfig(mode: network.mode == .host ? .host : .shared, networkName: name, netmask: netmask, dhcpStart: gateway, dhcpEnd: dhcpEnd, dhcpLease: lease, interfaceID: interfaceID, nat66Prefix: nil, dns: dns)
+		let runMode = self.runMode
+		let reply = await Task.detached { CakedLib.NetworksHandler.configure(network: update, runMode: runMode) }.value
+
+		if reply.configured == false && reply.reason != String(localized: "Network \(name) unchanged") {
+			return try await fail(reply.reason)
+		}
+
+		return try await LXDResponse<LXDEmptyMetadata>.sync(LXDEmptyMetadata()).encodeResponse(for: req)
 	}
 
 	// DELETE /1.0/networks/:name
@@ -309,4 +422,10 @@ struct LXDNetworkPost: Content {
 /// Body of `PUT /1.0/networks/:name/state`.
 struct LXDNetworkStatePut: Content {
 	var action: String
+}
+
+/// Body of `PUT|PATCH /1.0/networks/:name`.
+struct LXDNetworkPut: Content {
+	var description: String?
+	var config: [String: String]?
 }

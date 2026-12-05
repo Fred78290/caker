@@ -1,12 +1,24 @@
 import { Modal } from 'bootstrap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCapabilities } from '../api/capabilities';
-import { createNetwork } from '../api/networks';
+import { createNetwork, updateNetwork } from '../api/networks';
 import { Spinner } from '../components/Spinner';
+import type { LXDNetwork } from '../types/lxd';
 
 interface Props {
-  onCreated: () => void
+  /** The network being edited; `null` for the "New Network" dialog. */
+  network: LXDNetwork | null
+  onSaved: () => void
 }
+
+export const NETWORK_MODAL_ID = 'networkModal'
+
+/** Same rule as Caker.app: a managed shared/host network that no running instance uses. */
+export const canEditNetwork = (net: LXDNetwork): boolean =>
+  net.managed &&
+  (net.type === 'shared' || net.type === 'host') &&
+  net.name !== 'default' &&
+  (net.config?.['caker.active_instances'] ?? '0') === '0'
 
 const NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/
 const RESERVED_NAMES = ['default', 'imds']
@@ -37,7 +49,8 @@ const defaultDhcpEnd = (gateway: string, prefix: number): string => {
 
 const randomGateway = () => `192.168.${100 + Math.floor(Math.random() * 100)}.1`
 
-export function CreateNetworkModal({ onCreated }: Props) {
+export function NetworkModal({ network, onSaved }: Props) {
+  const editing = network !== null
   const capabilities = useCapabilities()
   const modalRef = useRef<HTMLDivElement>(null)
   const [name, setName] = useState('')
@@ -68,13 +81,30 @@ export function CreateNetworkModal({ onCreated }: Props) {
     setError(null)
   }
 
-  // Start from a clean form each time the dialog is shown.
+  const load = (net: LXDNetwork) => {
+    const config = net.config ?? {}
+    const [address, cidr] = (config['ipv4.address'] ?? '').split('/')
+    const ranges = config['ipv4.dhcp.ranges'] ?? ''
+    setName(net.name)
+    setType(net.type === 'host' ? 'host' : 'shared')
+    setGateway(address ?? '')
+    setPrefix(Number(cidr) || 24)
+    setDhcpEnd(ranges.split('-').pop() ?? '')
+    setDhcpEndEdited(true)
+    setLease(config['ipv4.dhcp.expiry'] ?? '')
+    setDns(config['caker.dns'] === 'true')
+    setNat66('')
+    setError(null)
+  }
+
+  // Start from a clean form (or the network's values) each time the dialog is shown.
   useEffect(() => {
     const el = modalRef.current
     if (!el) return
-    el.addEventListener('show.bs.modal', reset)
-    return () => el.removeEventListener('show.bs.modal', reset)
-  }, [])
+    const onShow = () => (network ? load(network) : reset())
+    el.addEventListener('show.bs.modal', onShow)
+    return () => el.removeEventListener('show.bs.modal', onShow)
+  }, [network])
 
   const maxName = capabilities?.max_network_name_length || 0
   const trimmedName = name.trim()
@@ -116,12 +146,16 @@ export function CreateNetworkModal({ onCreated }: Props) {
         'caker.dns': dns ? 'true' : 'false',
       }
       if (leaseValue !== null) config['ipv4.dhcp.expiry'] = String(leaseValue)
-      if (nat66.trim()) config['ipv6.nat66.prefix'] = nat66.trim()
+      if (!editing && nat66.trim()) config['ipv6.nat66.prefix'] = nat66.trim()
 
-      await createNetwork({ name: trimmedName, type, config })
+      if (network) {
+        await updateNetwork(network.name, { config })
+      } else {
+        await createNetwork({ name: trimmedName, type, config })
+      }
 
       if (modalRef.current) Modal.getOrCreateInstance(modalRef.current).hide()
-      onCreated()
+      onSaved()
     } catch (e) {
       const err = e as { response?: { data?: { error?: string } } }
       setError(err?.response?.data?.error || String(e))
@@ -131,11 +165,11 @@ export function CreateNetworkModal({ onCreated }: Props) {
   }
 
   return (
-    <div ref={modalRef} className="modal fade" id="createNetworkModal" tabIndex={-1} aria-hidden="true">
+    <div ref={modalRef} className="modal fade" id={NETWORK_MODAL_ID} tabIndex={-1} aria-hidden="true">
       <div className="modal-dialog">
         <div className="modal-content">
           <div className="modal-header">
-            <h5 className="modal-title">New Network</h5>
+            <h5 className="modal-title">{editing ? `Edit ${network?.name}` : 'New Network'}</h5>
             <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Close" disabled={busy} />
           </div>
           <div className="modal-body">
@@ -146,6 +180,7 @@ export function CreateNetworkModal({ onCreated }: Props) {
               <input
                 className={`form-control${nameProblem ? ' is-invalid' : ''}`}
                 value={name}
+                disabled={editing}
                 maxLength={maxName || undefined}
                 placeholder="my-network"
                 onChange={(e) => setName(e.target.value)}
@@ -154,13 +189,13 @@ export function CreateNetworkModal({ onCreated }: Props) {
               {nameProblem ? (
                 <div className="invalid-feedback">{nameProblem}</div>
               ) : (
-                maxName > 0 && <div className="form-text">Up to {maxName} characters on this host.</div>
+                !editing && maxName > 0 && <div className="form-text">Up to {maxName} characters on this host.</div>
               )}
             </div>
 
             <div className="mb-3">
               <label className="form-label fw-medium">Type</label>
-              <select className="form-select" value={type} onChange={(e) => setType(e.target.value as 'shared' | 'host')}>
+              <select className="form-select" disabled={editing} value={type} onChange={(e) => setType(e.target.value as 'shared' | 'host')}>
                 <option value="shared">Shared (NAT, guests reach the internet)</option>
                 <option value="host">Host only (guests and the host only)</option>
               </select>
@@ -169,7 +204,10 @@ export function CreateNetworkModal({ onCreated }: Props) {
             <div className="row g-3 mb-3">
               <div className="col-8">
                 <label className="form-label fw-medium">Gateway</label>
-                <input className="form-control" value={gateway} onChange={(e) => setGateway(e.target.value)} />
+                <input className="form-control" value={gateway} onChange={(e) => {
+                    setGateway(e.target.value)
+                    if (editing) setDhcpEndEdited(false)
+                  }} />
               </div>
               <div className="col-4">
                 <label className="form-label fw-medium">Prefix</label>
@@ -181,7 +219,10 @@ export function CreateNetworkModal({ onCreated }: Props) {
                     min={8}
                     max={30}
                     value={prefix}
-                    onChange={(e) => setPrefix(Math.min(30, Math.max(1, Number(e.target.value) || 24)))}
+                    onChange={(e) => {
+                      setPrefix(Math.min(30, Math.max(1, Number(e.target.value) || 24)))
+                      if (editing) setDhcpEndEdited(false)
+                    }}
                   />
                 </div>
               </div>
@@ -213,13 +254,13 @@ export function CreateNetworkModal({ onCreated }: Props) {
             {leaseProblem && <div className="text-danger small mb-3">{leaseProblem}</div>}
 
             <div className="form-check form-switch mb-3">
-              <input className="form-check-input" type="checkbox" role="switch" id="create-network-dns" checked={dns} onChange={(e) => setDns(e.target.checked)} />
-              <label className="form-check-label" htmlFor="create-network-dns">
+              <input className="form-check-input" type="checkbox" role="switch" id="network-dns" checked={dns} onChange={(e) => setDns(e.target.checked)} />
+              <label className="form-check-label" htmlFor="network-dns">
                 Enable DNS (guests resolve each other by name)
               </label>
             </div>
 
-            {type === 'shared' && (
+            {!editing && type === 'shared' && (
               <div className="mb-1">
                 <label className="form-label fw-medium">IPv6 NAT66 prefix <span className="text-muted fw-normal">(optional)</span></label>
                 <input className="form-control" value={nat66} placeholder="fd00:1::" onChange={(e) => setNat66(e.target.value)} />
@@ -231,7 +272,7 @@ export function CreateNetworkModal({ onCreated }: Props) {
               Cancel
             </button>
             <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={handleSubmit}>
-              {busy ? <><Spinner size="sm" /> <span className="ms-1">Creating...</span></> : 'Create'}
+              {busy ? <><Spinner size="sm" /> <span className="ms-1">{editing ? 'Saving...' : 'Creating...'}</span></> : editing ? 'Save' : 'Create'}
             </button>
           </div>
         </div>

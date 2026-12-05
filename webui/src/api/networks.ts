@@ -27,3 +27,7 @@ export const setNetworkState = (name: string, action: 'start' | 'stop') =>
 /** Deletes a managed network that isn't running. */
 export const deleteNetwork = (name: string) =>
   client.delete<LXDResponse<unknown>>(`/1.0/networks/${encodeURIComponent(name)}`)
+
+/** Changes the `config` keys present (same keys as {@link createNetwork}; the type and `ipv6.nat66.prefix` can't change). */
+export const updateNetwork = (name: string, request: { config: Record<string, string> }) =>
+  client.put<LXDResponse<unknown>>(`/1.0/networks/${encodeURIComponent(name)}`, request)
