@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listNetworks } from '../api/networks';
+import { openModal } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/PageHeader';
 import { PageSpinner } from '../components/Spinner';
 import { StatusBadge } from '../components/StatusBadge';
 import type { LXDNetwork } from '../types/lxd';
+import { CreateNetworkModal } from './CreateNetworkModal';
 
 export function NetworksPage() {
   const [networks, setNetworks] = useState<LXDNetwork[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Only the first load replaces the page by a spinner: the "New Network" dialog lives in the page and must stay mounted.
   const refresh = useCallback(() => {
-    setLoading(true)
     listNetworks()
       .then((r) => setNetworks((r.data.metadata ?? []).filter((net) => net.name !== 'imds')))
       .catch((e) => setError(String(e)))
@@ -28,10 +30,16 @@ export function NetworksPage() {
         title="Networks"
         subtitle={`${networks.length} network${networks.length !== 1 ? 's' : ''}`}
         actions={
-          <button className="btn btn-outline-secondary btn-sm" onClick={refresh}>
-            <i className="bi bi-arrow-clockwise me-1" />
-            Refresh
-          </button>
+          <>
+            <button className="btn btn-primary btn-sm me-2" onClick={() => openModal('createNetworkModal')}>
+              <i className="bi bi-plus-lg me-1" />
+              New Network
+            </button>
+            <button className="btn btn-outline-secondary btn-sm" onClick={refresh}>
+              <i className="bi bi-arrow-clockwise me-1" />
+              Refresh
+            </button>
+          </>
         }
       />
 
@@ -90,6 +98,8 @@ export function NetworksPage() {
           </table>
         </div>
       </div>
+
+      <CreateNetworkModal onCreated={refresh} />
     </>
   )
 }
