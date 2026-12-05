@@ -230,6 +230,8 @@ export interface LXDOperation {
   status: string
   status_code: number
   resources: Record<string, string[]>
+  /** `provisioning: 'true'` once the VM is being installed or provisioned and has a display to follow. */
+  metadata?: Record<string, string> | null
   may_cancel: boolean
   error: string
 }

@@ -847,6 +847,9 @@ struct LXDInstancesController: RouteCollection {
 
 		case .provision(let info):
 			Task {
+				// The description is replaced by the next progress update: a client that wants to follow the VM on screen reads this.
+				await LXDOperationStore.shared.update(id: opID, metadata: ["provisioning": "true"])
+
 				if let info {
 					await LXDOperationStore.shared.update(id: opID, description: "Provisioning: \(info.vncURL)")
 				} else {

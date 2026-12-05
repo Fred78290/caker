@@ -87,6 +87,17 @@ actor LXDOperationStore {
 		operations[id] = op
 	}
 
+	/// Adds `metadata` entries to an operation (they stay while the description changes with every progress update).
+	func update(id: String, metadata: [String: String]) {
+		guard var op = operations[id] else { return }
+
+		var merged = op.metadata ?? [:]
+		merged.merge(metadata) { _, new in new }
+		op.metadata = merged
+
+		operations[id] = op
+	}
+
 	func complete(id: String, success: Bool, description: String? = nil, error: String = "") {
 		guard var op = operations[id] else { return }
 		

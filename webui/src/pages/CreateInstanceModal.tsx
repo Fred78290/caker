@@ -487,7 +487,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
         setOperationDescription(nextDescription)
         setOperationStatus(operation.status || null)
 
-        if (isProvisioningStep(nextDescription)) {
+        if (operation.metadata?.provisioning === 'true' || isProvisioningStep(nextDescription)) {
           setProvisioningSeen(true)
         }
 
