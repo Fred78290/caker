@@ -142,12 +142,8 @@ struct LXDImagesController: RouteCollection {
 		   let remoteCache = try? SimpleStreamsImageCache(name: hostname, runMode: runMode) {
 
 			images = result.infos.map { info in
-				let isCachedByFingerprint = remoteCache.getCache(fingerprint: info.fingerprint)?.kind == .image
-				let isCachedByAlias = info.aliases.contains { alias in
-					remoteCache.findCache(fingerprintOrAlias: alias)?.kind == .image
-				}
-
-				return toLXDImage(info, cached: isCachedByFingerprint || isCachedByAlias)
+				// By fingerprint only: an alias (`b`, `c`, `bionic`, `latest`) also names newer or older builds of the series.
+				return toLXDImage(info, cached: remoteCache.isImageCached(fingerprint: info.fingerprint))
 			}
 		} else {
 			images = result.infos.map { info in

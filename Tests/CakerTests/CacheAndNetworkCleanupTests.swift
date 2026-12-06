@@ -40,6 +40,27 @@ final class CacheAndNetworkCleanupTests: XCTestCase {
 		XCTAssertNotNil(cache.getCache(fingerprint: "etag-1"), "only the deleted image goes")
 	}
 
+	/// The web UI's remote browser flagged images as cached because `findCache(fingerprintOrAlias:)` is a substring match and
+	/// Ubuntu's one-letter series aliases (`b`, `c`, `d`...) are contained in nearly every fingerprint.
+	func testAnImageIsCachedOnlyByItsOwnFingerprintAndOnlyWithItsDisk() throws {
+		let cache = try SimpleStreamsImageCache(name: "cloud-images.example.com", root: root, runMode: .user)
+		let url = URL(string: "https://cloud-images.example.com/disk.img")!
+		let present = "9930a57427ad0000000000000000000000000000000000000000000000000000"
+		let interrupted = "1111111111111111111111111111111111111111111111111111111111111111"
+		let other = "64ac5f17050c0000000000000000000000000000000000000000000000000000"
+		let folder = cache.baseURL.appendingPathComponent(present, isDirectory: true)
+
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+		XCTAssertTrue(FileManager.default.createFile(atPath: folder.appendingPathComponent("disk.img").path, contents: Data("disk".utf8)))
+		try cache.addCache(name: "bionic", fingerprint: present, url: url, kind: .image, alias: ["18.04", "b", "bionic"])
+		// An entry is recorded before the download starts: an interrupted pull has no disk.
+		try cache.addCache(name: "xenial", fingerprint: interrupted, url: url, kind: .image, alias: ["16.04", "x", "xenial"])
+
+		XCTAssertTrue(cache.isImageCached(fingerprint: present))
+		XCTAssertFalse(cache.isImageCached(fingerprint: interrupted), "an entry without its disk is not cached")
+		XCTAssertFalse(cache.isImageCached(fingerprint: other), "an image whose fingerprint (or alias letter) only appears inside another one is not cached")
+	}
+
 	func testDeletingANetworkRemovesItsFolder() throws {
 		let home = try Home(root, runMode: .user)
 		let folder = home.networkDirectory.appendingPathComponent("lab", isDirectory: true)
