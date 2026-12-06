@@ -4,6 +4,7 @@ import Foundation
 import GRPC
 import GRPCLib
 import NIO
+import NIOSSL
 import Semaphore
 import Virtualization
 import vmnet
@@ -273,7 +274,21 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 			tlsKey: certLocation.serverKeyURL.path(percentEncoded: false),
 			tlsCert: certLocation.serverCertURL.path(percentEncoded: false))
 
+		try Self.validateServerTLS(certLocation)
+
 		return (configuration, signature)
+	}
+
+	/// gRPC builds the SSL context when a connection is accepted, so a key that doesn't match its certificate would only show up then, after
+	/// the working server has been closed. Building the context here refuses such a pair while the current server is still serving.
+	static func validateServerTLS(_ location: CertificatesLocation) throws {
+		let chain = try NIOSSLCertificate.fromPEMFile(location.serverCertURL.path(percentEncoded: false))
+		let key = try NIOSSLPrivateKey(file: location.serverKeyURL.path(percentEncoded: false), format: .pem)
+		var tls = TLSConfiguration.makeServerConfiguration(certificateChain: chain.map { .certificate($0) }, privateKey: .privateKey(key))
+
+		tls.trustRoots = .certificates(try NIOSSLCertificate.fromPEMFile(location.caCertURL.path(percentEncoded: false)))
+
+		_ = try NIOSSLContext(configuration: tls)
 	}
 
 	private func secureControlSocket() {
@@ -342,7 +357,9 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 
 		let socketFile = self.socketControl.path(percentEncoded: false)
 
-		running.close().flatMap { () -> EventLoopFuture<Server> in
+		// A previous attempt may have closed this server and failed to bind the next one: closing it again fails, which must not
+		// stop the bind from being retried.
+		running.close().recover { _ in }.flatMap { () -> EventLoopFuture<Server> in
 			try? FileManager.default.removeItem(atPath: socketFile)
 
 			return Server.start(configuration: configuration)
@@ -377,17 +394,25 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 	}
 
 	public func stop() {
-		guard let server = grpcServer else {
+		// One critical section: a server a reload publishes after this point sees `controlStopped` and closes itself, and the one taken
+		// here is the one that is registered, not an older one.
+		let server = self.controlLock.withLock { () -> Server? in
+			guard let server = self.controlServer else {
+				return nil
+			}
+
+			self.controlStopped = true
+			self.controlServer = nil
+
+			return server
+		}
+
+		guard let server else {
 			self.logger.info(String(localized: "VMNet \(self.networkName) is not running"))
 			return
 		}
 
 		self.logger.info(String(localized: "VMNet \(self.networkName) stop network"))
-
-		self.controlLock.withLock {
-			self.controlStopped = true
-			self.controlServer = nil
-		}
 
 		self.certificateWatch?.cancel()
 		serializationLock.withLock {

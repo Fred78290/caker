@@ -139,7 +139,7 @@ public class SharedNetworkInterface: NetworkAttachement, VZVMNetHandlerClient.Cl
 		} catch let status as GRPCStatus where status.code == .unavailable {
 			// Surfaces as "Connection refused" and exit code 14 otherwise. The usual cause is a network process started before the agent
 			// certificates were regenerated; one that is recent enough restarts its control server by itself.
-			throw ServiceError(String(format: String(localized: "The network %@ does not answer on its control socket (agent certificates changed or the network is stuck). Stop it, with `sudo kill -INT $(cat %@)` if it does not stop, and start it again."), networkName, socketURL.pidFile.path(percentEncoded: false)))
+			throw ServiceError(String(format: String(localized: "The network %@ does not answer on its control socket (agent certificates changed or the network is stuck). Stop it, with `sudo kill -INT $(cat %@)` if it does not stop, and start it again."), networkName, CakeAgentLib.Format.shellQuoted(socketURL.pidFile.path(percentEncoded: false))))
 		}
 
 		guard reply.success else {
