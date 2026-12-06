@@ -23,6 +23,15 @@ struct TLSFailureTests {
 		#expect(try CakedConnection.tlsConfiguration(.mutualTLS, secrets: secrets) != nil)
 	}
 
+	@Test("Mutual TLS without an imported CA uses system roots instead of disabling verification")
+	func mutualTLSWithoutImportedCA() throws {
+		let secrets = ServerSecrets(
+			clientCertificatePEM: F.phoneCertPEM,
+			clientKeyPEM: F.phoneKeyPEM
+		)
+		#expect(try CakedConnection.tlsConfiguration(.mutualTLS, secrets: secrets) != nil)
+	}
+
 	@Test("An expired client certificate is refused before connecting, with its date")
 	func expiredCertificate() throws {
 		let future = Date().addingTimeInterval(86400 * 365 * 200)

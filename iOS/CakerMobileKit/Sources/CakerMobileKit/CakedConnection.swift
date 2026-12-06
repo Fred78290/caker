@@ -104,9 +104,9 @@ public final class CakedConnection: @unchecked Sendable {
 			trustRoots = nil
 		}
 
-		// caked's certificates come from its own CA and name no host: without the CA nothing can be verified, with it the
-		// chain is checked but not the host name (as cakectl does).
-		let verification: CertificateVerification = trustRoots == nil ? .none : .noHostnameVerification
+		// caked's certificates come from its own CA and name no host: with an imported CA, verify the chain but not the
+		// host name (as cakectl does). Without an imported CA, use system roots and never disable verification.
+		let verification: CertificateVerification = .noHostnameVerification
 
 		switch security {
 		case .plain:

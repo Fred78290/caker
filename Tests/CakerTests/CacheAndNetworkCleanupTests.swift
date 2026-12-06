@@ -44,6 +44,7 @@ final class CacheAndNetworkCleanupTests: XCTestCase {
 	/// Ubuntu's one-letter series aliases (`b`, `c`, `d`...) are contained in nearly every fingerprint.
 	func testAnImageIsCachedOnlyByItsOwnFingerprintAndOnlyWithItsDisk() throws {
 		let cache = try SimpleStreamsImageCache(name: "cloud-images.example.com", root: root, runMode: .user)
+		XCTAssertEqual(cache.ext, "img")
 		let url = URL(string: "https://cloud-images.example.com/disk.img")!
 		let present = "9930a57427ad0000000000000000000000000000000000000000000000000000"
 		let interrupted = "1111111111111111111111111111111111111111111111111111111111111111"
