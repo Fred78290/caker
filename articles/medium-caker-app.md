@@ -338,7 +338,7 @@ Once connected, the app has the same sections as the Mac app's sidebar:
 
 > 📸 **Screenshot 32 — iOS create from the image cache.** *The "Create virtual machine" form on an iPad with the Cached source selected and a cache entry chosen, and the Image cache list with its + buttons beside it.*
 
-The iPhone and iPad app is the same App Store product as the Mac edition: **[Caker on the App Store](APP_STORE_URL)**.
+The iPhone and iPad app is the same App Store product as the Mac edition: **[Caker on the App Store](https://apps.apple.com/us/app/caker/id6739181198)**.
 
 ---
 
@@ -354,7 +354,7 @@ Caker.app comes in two editions:
 ## Try it
 
 - **Download and source code**: [github.com/Fred78290/caker](https://github.com/Fred78290/caker)
-- **Mac, iPhone and iPad on the App Store**: [Caker on the App Store](APP_STORE_URL)
+- **Mac, iPhone and iPad on the App Store**: [Caker on the App Store](https://apps.apple.com/us/app/caker/id6739181198)
 - **Documentation**: [caker.aldunelabs.com](https://caker.aldunelabs.com)
 
 Caker is open source, under the AGPL-3.0 license. If you try the app, I would like to hear what works for you and what is missing: issues and pull requests are welcome on GitHub.
