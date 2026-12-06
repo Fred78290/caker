@@ -63,21 +63,34 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
     // Soft keyboard (phones): a hidden textarea takes the focus so the system keyboard opens, and what is typed is sent to the VM.
     const inputRef = useRef<HTMLTextAreaElement>(null)
     const [keyboardOpen, setKeyboardOpen] = useState(false)
-    const [ctrl, setCtrl] = useState(false)
-    const [alt, setAlt] = useState(false)
+    const [ctrl, setCtrlState] = useState(false)
+    const [alt, setAltState] = useState(false)
+    // Read synchronously by the send functions: one input event can hold several characters, and only the first one gets the modifiers.
+    const modifiers = useRef({ ctrl: false, alt: false })
+
+    const setCtrl = useCallback((on: boolean) => {
+      modifiers.current.ctrl = on
+      setCtrlState(on)
+    }, [])
+
+    const setAlt = useCallback((on: boolean) => {
+      modifiers.current.alt = on
+      setAltState(on)
+    }, [])
 
     const sendWithModifiers = useCallback((send: () => void) => {
       const vnc = vncRef.current
       if (!vnc) return
-      if (ctrl) vnc.sendKey(CONTROL_L, 'ControlLeft', true)
-      if (alt) vnc.sendKey(ALT_L, 'AltLeft', true)
-      send()
-      if (alt) vnc.sendKey(ALT_L, 'AltLeft', false)
-      if (ctrl) vnc.sendKey(CONTROL_L, 'ControlLeft', false)
+      const { ctrl: withCtrl, alt: withAlt } = modifiers.current
       // Ctrl and Alt are one-shot, like on a phone's accessory bar.
-      setCtrl(false)
-      setAlt(false)
-    }, [ctrl, alt])
+      if (withCtrl) setCtrl(false)
+      if (withAlt) setAlt(false)
+      if (withCtrl) vnc.sendKey(CONTROL_L, 'ControlLeft', true)
+      if (withAlt) vnc.sendKey(ALT_L, 'AltLeft', true)
+      send()
+      if (withAlt) vnc.sendKey(ALT_L, 'AltLeft', false)
+      if (withCtrl) vnc.sendKey(CONTROL_L, 'ControlLeft', false)
+    }, [setCtrl, setAlt])
 
     const sendNamedKey = useCallback((name: string) => {
       const key = KEYSYM[name]
@@ -105,6 +118,21 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
       if (document.activeElement === el) el.blur()
       else el.focus()
     }, [])
+
+    // React doesn't expose the native `beforeinput` for deletions, and an Android keyboard reports Backspace only that way (even
+    // when the box is empty). A Backspace `keydown` that is handled is prevented, so this never fires twice for one key.
+    useEffect(() => {
+      const el = inputRef.current
+      if (!el) return
+      const onBeforeInput = (e: InputEvent) => {
+        if (e.inputType === 'deleteContentBackward' && !e.isComposing) {
+          e.preventDefault()
+          sendNamedKey('Backspace')
+        }
+      }
+      el.addEventListener('beforeinput', onBeforeInput)
+      return () => el.removeEventListener('beforeinput', onBeforeInput)
+    }, [sendNamedKey, viewOnly])
 
     // iPhone's Safari has no Fullscreen API for an element: the console then fills the viewport instead (position: fixed).
     const [pseudoFull, setPseudoFull] = useState(false)
@@ -229,21 +257,16 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
                 if (KEYSYM[e.key]) {
                   e.preventDefault()
                   sendNamedKey(e.key)
-                } else if (e.key.length === 1 && (ctrl || alt || e.ctrlKey || e.altKey || e.metaKey)) {
+                } else if (e.key.length === 1 && (modifiers.current.ctrl || modifiers.current.alt || e.ctrlKey || e.altKey || e.metaKey)) {
                   e.preventDefault()
                   const vnc = vncRef.current
-                  if (e.ctrlKey && !ctrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', true)
-                  if (e.altKey && !alt) vnc?.sendKey(ALT_L, 'AltLeft', true)
+                  const hwCtrl = e.ctrlKey && !modifiers.current.ctrl
+                  const hwAlt = e.altKey && !modifiers.current.alt
+                  if (hwCtrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', true)
+                  if (hwAlt) vnc?.sendKey(ALT_L, 'AltLeft', true)
                   sendWithModifiers(() => vnc?.sendKey(charKeysym(e.key), ''))
-                  if (e.altKey && !alt) vnc?.sendKey(ALT_L, 'AltLeft', false)
-                  if (e.ctrlKey && !ctrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', false)
-                }
-              }}
-              onBeforeInput={(e) => {
-                // Android keyboards report Backspace as an input event only, even when the box is empty.
-                if ((e.nativeEvent as InputEvent).inputType === 'deleteContentBackward') {
-                  e.preventDefault()
-                  sendNamedKey('Backspace')
+                  if (hwAlt) vnc?.sendKey(ALT_L, 'AltLeft', false)
+                  if (hwCtrl) vnc?.sendKey(CONTROL_L, 'ControlLeft', false)
                 }
               }}
               onInput={() => {
@@ -274,10 +297,10 @@ export const VGAConsole = forwardRef<VGAConsoleHandle, Props>(
                       {k === 'Escape' ? 'Esc' : 'Tab'}
                     </button>
                   ))}
-                  <button type="button" className={`btn btn-sm shadow ${ctrl ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setCtrl((v) => !v)}>
+                  <button type="button" className={`btn btn-sm shadow ${ctrl ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setCtrl(!modifiers.current.ctrl)}>
                     Ctrl
                   </button>
-                  <button type="button" className={`btn btn-sm shadow ${alt ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setAlt((v) => !v)}>
+                  <button type="button" className={`btn btn-sm shadow ${alt ? 'btn-primary' : 'btn-dark'}`} onPointerDown={(e) => e.preventDefault()} onClick={() => setAlt(!modifiers.current.alt)}>
                     Alt
                   </button>
                   {([['ArrowLeft', 'bi-arrow-left'], ['ArrowUp', 'bi-arrow-up'], ['ArrowDown', 'bi-arrow-down'], ['ArrowRight', 'bi-arrow-right']] as const).map(([k, icon]) => (

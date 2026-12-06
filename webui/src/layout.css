@@ -20,6 +20,8 @@
   .app-sidebar {
     width: 260px;
     max-width: 85vw;
+    /* On a short screen (landscape) the lower links must stay reachable. */
+    overflow-y: auto;
   }
 
   /* Tables scroll sideways; the last column holds the row actions, keep it in view. */

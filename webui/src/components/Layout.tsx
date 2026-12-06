@@ -1,5 +1,5 @@
 import { Offcanvas } from 'bootstrap';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AboutDialog } from './AboutDialog';
@@ -43,6 +43,16 @@ export function Layout() {
 
   const location = useLocation()
 
+  const navRef = useRef<HTMLElement>(null)
+
+  // Signing out replaces the whole layout: an open drawer must not leave the page's scrolling disabled.
+  useEffect(() => {
+    const el = navRef.current
+    return () => {
+      if (el) Offcanvas.getInstance(el)?.hide()
+    }
+  }, [])
+
   // The drawer (small screens) closes once a page was picked.
   useEffect(() => {
     const el = document.getElementById('appSidebar')
@@ -71,6 +81,7 @@ export function Layout() {
 
       {/* ── Sidebar ─────────────────────────────────────────── */}
       <nav
+        ref={navRef}
         id="appSidebar"
         tabIndex={-1}
         className="app-sidebar offcanvas-md offcanvas-start d-flex flex-column py-3 px-2 text-white flex-shrink-0"
@@ -123,10 +134,10 @@ export function Layout() {
             </button>
           )}
         </div>
-
-        {/* About Dialog */}
-        <AboutDialog id="aboutModal" />
       </nav>
+
+      {/* Outside the drawer: inside it the modal's backdrop (z-index 1050) would cover the dialog (the drawer's stacking context is 1045). */}
+      <AboutDialog id="aboutModal" />
 
       {/* ── Main content ────────────────────────────────────── */}
       <main className="app-main flex-grow-1 bg-light overflow-auto" style={{ position: 'relative' }}>
