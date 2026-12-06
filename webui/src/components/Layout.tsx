@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Offcanvas } from 'bootstrap';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AboutDialog } from './AboutDialog';
 
@@ -39,12 +41,50 @@ export function Layout() {
   const { logout, authMethods } = useAuth()
   const hasPasswordAuth = authMethods.includes('basic') || authMethods.includes('bearer')
 
+  const location = useLocation()
+
+  const navRef = useRef<HTMLElement>(null)
+
+  // Signing out replaces the whole layout: an open drawer must not leave the page's scrolling disabled.
+  useEffect(() => {
+    const el = navRef.current
+    return () => {
+      if (el) Offcanvas.getInstance(el)?.hide()
+    }
+  }, [])
+
+  // The drawer (small screens) closes once a page was picked.
+  useEffect(() => {
+    const el = document.getElementById('appSidebar')
+    if (el) Offcanvas.getInstance(el)?.hide()
+  }, [location.pathname])
+
   return (
-    <div className="d-flex" style={{ minHeight: '100vh' }}>
+    <div className="app-shell d-flex flex-column flex-md-row" style={{ minHeight: '100vh' }}>
+      {/* ── Top bar (small screens) ─────────────────────────── */}
+      <header className="d-md-none d-flex align-items-center gap-3 px-3 py-2 text-white flex-shrink-0" style={{ background: '#1e2030' }}>
+        <button
+          className="btn btn-sm btn-outline-light border-0 fs-5 py-0"
+          type="button"
+          aria-label="Open the menu"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#appSidebar"
+          aria-controls="appSidebar"
+        >
+          <i className="bi bi-list" />
+        </button>
+        <span className="d-flex align-items-center gap-2">
+          <i className="bi bi-box-fill text-primary fs-5" />
+          <span className="fs-5 fw-bold">Caker</span>
+        </span>
+      </header>
+
       {/* ── Sidebar ─────────────────────────────────────────── */}
       <nav
-        className="d-flex flex-column py-3 px-2 text-white flex-shrink-0"
-        style={{ width: 220, background: '#1e2030' }}
+        ref={navRef}
+        id="appSidebar"
+        tabIndex={-1}
+        className="app-sidebar offcanvas-md offcanvas-start d-flex flex-column py-3 px-2 text-white flex-shrink-0"
       >
         {/* Brand */}
         <NavLink
@@ -94,14 +134,14 @@ export function Layout() {
             </button>
           )}
         </div>
-
-        {/* About Dialog */}
-        <AboutDialog id="aboutModal" />
       </nav>
 
+      {/* Outside the drawer: inside it the modal's backdrop (z-index 1050) would cover the dialog (the drawer's stacking context is 1045). */}
+      <AboutDialog id="aboutModal" />
+
       {/* ── Main content ────────────────────────────────────── */}
-      <main className="flex-grow-1 bg-light overflow-auto" style={{ position: 'relative' }}>
-        <div className="p-4">
+      <main className="app-main flex-grow-1 bg-light overflow-auto" style={{ position: 'relative' }}>
+        <div className="p-3 p-md-4">
           <Outlet />
         </div>
       </main>

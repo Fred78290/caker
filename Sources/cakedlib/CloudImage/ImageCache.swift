@@ -279,8 +279,9 @@ public class SimpleStreamsImageCache: CommonCacheImageCache {
 		try self.init(name: String.empty, runMode: runMode)
 	}
 
-	public init(name: String, runMode: Utils.RunMode) throws {
-		try super.init(scheme: Self.scheme, location: "container-images", name: name, ext: ".img", runMode: runMode)
+	/// `root` replaces the cake home's cache folder (tests).
+	public init(name: String, root: URL? = nil, runMode: Utils.RunMode) throws {
+		try super.init(scheme: Self.scheme, location: "container-images", name: name, ext: "img", root: root, runMode: runMode)
 
 		if name.count > 0 {
 			self.cache = try SimpleStreamCache.createSimpleStreamCache(from: URL(fileURLWithPath: "cache.plist", relativeTo: self.baseURL))
@@ -311,6 +312,21 @@ public class SimpleStreamsImageCache: CommonCacheImageCache {
 
 	public func getCache(fingerprint: String) -> CacheEntry? {
 		return self.cache?.getCache(fingerprint: fingerprint)
+	}
+
+	/// Whether this exact image (the sha256 of its disk) is in the cache and its disk is on the file system.
+	///
+	/// `findCache(fingerprintOrAlias:)` is a substring match, which is right to find an entry from what a user typed but wrong to tell
+	/// whether a listed image is cached: a one-letter alias such as `c` or `d` (Ubuntu's series letters) is contained in nearly every
+	/// fingerprint. The entry is also added before the download starts, so an interrupted pull leaves an entry without a disk.
+	public func isImageCached(fingerprint: String) -> Bool {
+		guard self.getCache(fingerprint: fingerprint)?.kind == .image else {
+			return false
+		}
+
+		let disk = self.baseURL.appendingPathComponent(fingerprint, isDirectory: true).appendingPathComponent("disk.img", isDirectory: false)
+
+		return FileManager.default.fileExists(atPath: disk.path(percentEncoded: false))
 	}
 
 	public func deleteCache(fingerprint: String) throws {

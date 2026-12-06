@@ -325,5 +325,9 @@ public final class CakedPasswordAuthClientInterceptorFactory: Caked_ServiceClien
 	public func makeAliasesInterceptors() -> [ClientInterceptor<Caked_Empty, Caked_Reply>] {
 		self.interceptors(self.chainedInterceptors?.makeAliasesInterceptors())
 	}
+
+	public func makeCapabilitiesInterceptors() -> [ClientInterceptor<Caked_CapabilitiesRequest, Caked_Reply>] {
+		self.interceptors(self.chainedInterceptors?.makeCapabilitiesInterceptors())
+	}
 }
 

@@ -86,6 +86,24 @@ extension NetService {
 		return stringValue.lowercased() == "true"
 	}
 
+	/// Whether a client certificate can be used with this service. A recent `caked` announces it (`clientcert`: TLS with a CA); an older
+	/// one doesn't, and then only a TLS service without a password is known to take one (it can't be reached otherwise).
+	var acceptsClientCertificates: Bool {
+		guard let txtRecordData = self.txtRecordData() else {
+			return false
+		}
+
+		let txtRecord = NetService.dictionary(fromTXTRecord: txtRecordData)
+
+		if let value = txtRecord["clientcert"], let stringValue = String(data: value, encoding: .utf8) {
+			return stringValue.lowercased() == "true"
+		}
+
+		let secure = txtRecord["secure"].flatMap { String(data: $0, encoding: .utf8) }?.lowercased() == "true"
+
+		return self.tlsIsRequired && secure == false
+	}
+
 	func serviceURL(_ password: String? = nil) -> URL {
 		var serviceURL = URLComponents()
 
@@ -149,6 +167,7 @@ struct ServiceListView: View {
     @State private var manualPassword: String = ""
     @State private var manualUseTLS: Bool = true
     @State private var manualError: String? = nil
+	@State private var certificates = RemoteCertificateModel()
 
 	private var serviceType: String = "_caked._tcp."
 	private var domain: String = "local."
@@ -177,7 +196,9 @@ struct ServiceListView: View {
 		self.selectedService = service
         self.enteredPassword = ""
 
-		if checkIfPasswordIsRequired(service: service) {
+		self.certificates.load(for: service.serviceURL())
+
+		if checkIfPasswordIsRequired(service: service) || self.needsCertificate(service) {
 			self.isPresentingPasswordPrompt = true
 		} else {
 			let serviceURL = service.serviceURL()
@@ -193,6 +214,19 @@ struct ServiceListView: View {
 				}
 			}
 		}
+	}
+
+	/// A TLS service without a password is reached with a client certificate: ask for one when neither this service nor this Mac has one.
+	private func needsCertificate(_ service: NetService) -> Bool {
+		guard service.acceptsClientCertificates else {
+			return false
+		}
+
+		if RemoteServerCredentials.location(for: service.serviceURL(), runMode: .user) != nil {
+			return false
+		}
+
+		return ((try? ClientCertificatesLocation.getCertificats(runMode: .user))?.exists() ?? false) == false
 	}
 
 	private func failedToConnect(_ service: String, errorMessage: String?) {
@@ -224,7 +258,16 @@ struct ServiceListView: View {
             return
         }
 
-		let serviceURL = service.serviceURL(enteredPassword)
+		let serviceURL = service.serviceURL(enteredPassword.isEmpty ? nil : enteredPassword)
+
+		do {
+			try self.certificates.save(for: service.serviceURL())
+		} catch {
+			self.errorMessage = error.localizedDescription
+			self.displayAlert = true
+
+			return
+		}
 
 		Logger(self).debug("Attempting to connect to \(serviceURL.hiddenPasswordURL)")
 		
@@ -270,6 +313,15 @@ struct ServiceListView: View {
 			return
 		}
 
+		if manualUseTLS, let base = self.manualServiceURL {
+			do {
+				try self.certificates.save(for: base)
+			} catch {
+				manualError = error.localizedDescription
+				return
+			}
+		}
+
 		checkIfServiceIsReachable(url) { (reachable, reason) in
 			if reachable {
 				isPresentingManualSheet = false
@@ -279,6 +331,23 @@ struct ServiceListView: View {
 				manualError = reason
 			}
 		}
+	}
+
+	/// The address typed in the manual sheet, without password: the key the service's certificate is kept under.
+	private var manualServiceURL: URL? {
+		let host = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		guard host.isEmpty == false, (1...65535).contains(manualPort) else {
+			return nil
+		}
+
+		var components = URLComponents()
+
+		components.host = host
+		components.port = manualPort
+		components.scheme = "tcps"
+
+		return components.url
 	}
 
 	func askPassword() -> some View {
@@ -295,21 +364,24 @@ struct ServiceListView: View {
 				.onSubmit {
 					handlePasswordSubmit { }
 				}
+
+			if let service = selectedService, service.acceptsClientCertificates {
+				Divider()
+
+				RemoteCertificateSection(model: certificates, serviceURL: service.serviceURL())
+			}
 			HStack(spacing: 8) {
 				Button("Cancel") {
 					isPresentingPasswordPrompt = false
 					enteredPassword = ""
 				}
-				AsyncButton("Connect") { done in
+				PasswordConnectButton(certificates: certificates, password: $enteredPassword) { done in
 					handlePasswordSubmit { done() }
 				}
-				.withButtonStyle(.borderedProminent)
-				.keyboardShortcut(.defaultAction)
-				.disabled(enteredPassword.isEmpty)
 			}
 		}
 		.padding()
-		.frame(width: 250)
+		.frame(width: 440)
 	}
 
 	func askManualConnection() -> some View {
@@ -338,6 +410,10 @@ struct ServiceListView: View {
 				}
 
 				Toggle("Use TLS", isOn: $manualUseTLS)
+			}
+
+			if manualUseTLS {
+				RemoteCertificateSection(model: certificates, serviceURL: manualServiceURL)
 			}
 
 			if let manualError {
@@ -389,6 +465,15 @@ struct ServiceListView: View {
 									})
 									.tag(service)
 									.contextMenu {
+										if service.acceptsClientCertificates {
+											Button("Choose Client Certificate…") {
+												self.selectedService = service
+												self.enteredPassword = ""
+												self.certificates.load(for: service.serviceURL())
+												self.isPresentingPasswordPrompt = true
+											}
+										}
+
 										if connected {
 											Button("Disconnect") {
 												AppState.shared.connectToLocal()
@@ -433,6 +518,7 @@ struct ServiceListView: View {
 			HStack {
 				Spacer()
 				Button {
+					certificates.load(for: nil)
 					isPresentingManualSheet = true
 				} label: {
 					Label("Connect to a server…", systemImage: "link.badge.plus")
@@ -554,3 +640,21 @@ struct ServiceRowView: View {
 	ServiceListView()
 }
 
+
+/// The Connect button of the password prompt. It reads the certificate model itself: the prompt is shown in an AppKit sheet whose
+/// content is rebuilt outside SwiftUI's observation, so neither a certificate imported nor a password typed while it is open
+/// would enable a button whose state the parent view computed.
+private struct PasswordConnectButton: View {
+	@Bindable var certificates: RemoteCertificateModel
+	@Binding var password: String
+	let action: (@escaping () -> Void) -> Void
+
+	var body: some View {
+		AsyncButton("Connect") { done in
+			action(done)
+		}
+		.withButtonStyle(.borderedProminent)
+		.keyboardShortcut(.defaultAction)
+		.disabled(password.isEmpty && certificates.isUsable == false)
+	}
+}

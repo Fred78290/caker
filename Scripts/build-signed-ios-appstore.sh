@@ -1,0 +1,147 @@
+#!/bin/bash
+
+# Archives the iPhone/iPad app (iOS/CakerMobile.xcodeproj) for the App Store and exports build/appstore-ios/Caker.ipa:
+# the iOS counterpart of build-signed-appstore.sh.
+#
+# usage: ./Scripts/build-signed-ios-appstore.sh [keychain path]
+#
+# Upload the result like the macOS package:
+#   PKG_PATH=build/appstore-ios/Caker.ipa APPSTORE_PLATFORM=ios .ci/upload-appstore.sh
+# and submit it for review with .ci/submit-appstore-review.py (APPSTORE_PLATFORM=ios selects the iOS app,
+# com.aldunelabs.caker.mobile, which must exist in App Store Connect).
+#
+# Signing (team TEAM_ID from .env, else LE7988HTRN):
+# - default: automatic signing with -allowProvisioningUpdates. The first run registers the App ID
+#   com.aldunelabs.caker.mobile and creates its App Store profile on the developer account. With
+#   APP_STORE_CONNECT_API_KEY_ID and APP_STORE_CONNECT_API_KEY_ISSUER_ID set (key in
+#   ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, as for the macOS upload), xcodebuild uses that key instead
+#   of an account signed in to Xcode, which is what a CI runner needs.
+# - IOS_PROVISIONING_PROFILE=<profile name>: manual signing with that installed App Store profile and the
+#   "Apple Distribution" identity.
+# - NO_SIGN=1: archive without signing, to check the release build; nothing is exported.
+set -euo pipefail
+
+export SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+export KEYCHAIN_PATH=${1:-}
+
+if [ -f "${PROJECT_ROOT}/.env" ]; then
+	source "${PROJECT_ROOT}/.env"
+fi
+
+export BASE_VERSION=${BASE_VERSION:-1.0}
+export VERSION="${VERSION:-${BASE_VERSION}.$(git -C "${PROJECT_ROOT}" rev-list --count HEAD)}"
+export TEAM_ID=${TEAM_ID:-LE7988HTRN}
+export OUTDIR="${OUTDIR:-${PROJECT_ROOT}/build/appstore-ios}"
+export NO_SIGN=${NO_SIGN:-0}
+
+PROJECT="${PROJECT_ROOT}/iOS/CakerMobile.xcodeproj"
+SCHEME=CakerMobile
+BUNDLE_ID=com.aldunelabs.caker.mobile
+ARCHIVE="${OUTDIR}/CakerMobile.xcarchive"
+DERIVED_DATA="${PROJECT_ROOT}/.appstore/ios"
+EXPORT_OPTIONS="${OUTDIR}/ExportOptions.plist"
+
+# The project is generated from iOS/project.yml and committed; regenerate it first when asked (needs xcodegen).
+if [ "${REGENERATE:-0}" = "1" ]; then
+	(cd "${PROJECT_ROOT}/iOS" && xcodegen generate)
+fi
+
+rm -rf "${ARCHIVE}" "${OUTDIR}/Caker.ipa"
+mkdir -p "${OUTDIR}"
+
+# App Store Connect API key, when present: lets xcodebuild manage signing without an Xcode account.
+AUTH_ARGS=()
+
+if [ -n "${APP_STORE_CONNECT_API_KEY_ID:-}" ] && [ -n "${APP_STORE_CONNECT_API_KEY_ISSUER_ID:-}" ]; then
+	KEY_PATH="${HOME}/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+
+	if [ -f "${KEY_PATH}" ]; then
+		AUTH_ARGS=(-authenticationKeyPath "${KEY_PATH}" -authenticationKeyID "${APP_STORE_CONNECT_API_KEY_ID}" -authenticationKeyIssuerID "${APP_STORE_CONNECT_API_KEY_ISSUER_ID}")
+	else
+		echo "Warning: ${KEY_PATH} not found, signing with the account signed in to Xcode"
+	fi
+fi
+
+ARCHIVE_ARGS=(
+	-project "${PROJECT}"
+	-scheme "${SCHEME}"
+	-configuration Release
+	-destination "generic/platform=iOS"
+	-archivePath "${ARCHIVE}"
+	-derivedDataPath "${DERIVED_DATA}"
+	MARKETING_VERSION="${VERSION}"
+	CURRENT_PROJECT_VERSION="${VERSION}"
+	DEVELOPMENT_TEAM="${TEAM_ID}"
+)
+
+if [ -n "${KEYCHAIN_PATH}" ]; then
+	ARCHIVE_ARGS+=(OTHER_CODE_SIGN_FLAGS="--keychain ${KEYCHAIN_PATH}")
+fi
+
+if [ "${NO_SIGN}" = "1" ]; then
+	SIGNING="none"
+	ARCHIVE_ARGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+elif [ -n "${IOS_PROVISIONING_PROFILE:-}" ]; then
+	SIGNING="manual"
+	ARCHIVE_ARGS+=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="${IOS_PROVISIONING_PROFILE}")
+else
+	SIGNING="automatic"
+	ARCHIVE_ARGS+=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+fi
+
+echo "Archiving ${BUNDLE_ID} version ${VERSION} (team ${TEAM_ID}, signing: ${SIGNING})"
+
+xcodebuild archive "${ARCHIVE_ARGS[@]}"
+
+if [ "${NO_SIGN}" = "1" ]; then
+	echo "Unsigned archive: ${ARCHIVE} (NO_SIGN=1, nothing exported)"
+	exit 0
+fi
+
+# Export for App Store Connect: re-signs with the Apple Distribution identity and the App Store profile.
+cat > "${EXPORT_OPTIONS}" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>export</string>
+	<key>teamID</key>
+	<string>${TEAM_ID}</string>
+	<key>signingStyle</key>
+	<string>${SIGNING}</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+EOF
+
+if [ "${SIGNING}" = "manual" ]; then
+	cat >> "${EXPORT_OPTIONS}" <<EOF
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>${BUNDLE_ID}</key>
+		<string>${IOS_PROVISIONING_PROFILE}</string>
+	</dict>
+EOF
+fi
+
+cat >> "${EXPORT_OPTIONS}" <<EOF
+</dict>
+</plist>
+EOF
+
+EXPORT_ARGS=(-exportArchive -archivePath "${ARCHIVE}" -exportPath "${OUTDIR}" -exportOptionsPlist "${EXPORT_OPTIONS}")
+
+if [ "${SIGNING}" = "automatic" ]; then
+	EXPORT_ARGS+=(-allowProvisioningUpdates ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+fi
+
+xcodebuild "${EXPORT_ARGS[@]}"
+
+echo "App Store package: ${OUTDIR}/Caker.ipa (version ${VERSION})"

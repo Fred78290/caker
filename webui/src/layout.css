@@ -1,0 +1,39 @@
+/* Below md the sidebar is an off-canvas drawer opened from a top bar (see components/Layout.tsx). */
+.app-sidebar {
+  width: 220px;
+  /* Bootstrap's .offcanvas-md forces a transparent background at >= md (!important): the dark one must win. */
+  background-color: #1e2030 !important;
+}
+
+@media (max-width: 767.98px) {
+  /* The top bar stays put and the content scrolls under it. */
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0 !important;
+  }
+
+  .app-main {
+    min-height: 0;
+  }
+
+  .app-sidebar {
+    width: 260px;
+    max-width: 85vw;
+    /* On a short screen (landscape) the lower links must stay reachable. */
+    overflow-y: auto;
+  }
+
+  /* Tables scroll sideways; the last column holds the row actions, keep it in view. */
+  .table-responsive > .table > thead > tr > th:last-child,
+  .table-responsive > .table > tbody > tr > td:last-child {
+    position: sticky;
+    right: 0;
+    background-color: var(--bs-body-bg);
+    box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.2);
+  }
+
+  .table-responsive > .table > thead.table-light > tr > th:last-child {
+    background-color: var(--bs-light);
+  }
+}

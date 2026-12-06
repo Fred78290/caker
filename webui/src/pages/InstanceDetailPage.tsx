@@ -564,11 +564,21 @@ export function InstanceDetailPage() {
     setState(stateRes?.data.metadata ?? null)
   }, [name])
 
+  // The page polls the instance and every poll returns a new object, so the form can't be rebuilt on each one:
+  // it would drop what the user is typing (an interface just added disappeared a second later). The form follows the
+  // server only while it has no unsaved edits.
+  const settingsFormRef = useRef(settingsForm)
+  settingsFormRef.current = settingsForm
+  const settingsBaseline = useRef<string | null>(null)
+
+  useEffect(() => {
+    settingsBaseline.current = null
+  }, [name])
+
   useEffect(() => {
     if (!instance) return
 
-    const extractedNetworks = extractNetworksFromDevices(instance.expanded_devices ?? {})
-    setSettingsForm({
+    const fromServer: SettingsFormState = {
       cpu: parseLimitValue(instance.config?.['limits.cpu'], 2),
       memoryMB: parseLimitValue(instance.config?.['limits.memory'], 2048),
       diskGB: parseLimitValue(instance.config?.['limits.disk'], 20),
@@ -576,8 +586,16 @@ export function InstanceDetailPage() {
       nested: parseBooleanConfig(instance.config?.['security.nesting']),
       suspendable: parseBooleanConfig(instance.config?.['user.caker.suspendable']),
       dynamicPortForwarding: parseBooleanConfig(instance.config?.['user.caker.dynamic_port_forwarding']),
-      networks: extractedNetworks,
-    })
+      networks: extractNetworksFromDevices(instance.expanded_devices ?? {}),
+    }
+    const serverKey = JSON.stringify(fromServer)
+    const current = JSON.stringify(settingsFormRef.current)
+    const dirty = settingsBaseline.current !== null && current !== settingsBaseline.current
+
+    if (dirty && current !== serverKey) return
+
+    settingsBaseline.current = serverKey
+    if (current !== serverKey) setSettingsForm(fromServer)
   }, [instance])
 
   const loadAvailableNetworks = useCallback(async () => {
@@ -670,6 +688,8 @@ export function InstanceDetailPage() {
       }
 
       await patchInstance(instance.name, payload)
+      // Saved: the form follows the server again (it may normalize what was typed).
+      settingsBaseline.current = null
       await refreshInstanceData()
       setSettingsSuccess('Settings updated successfully.')
     } catch (e) {
@@ -890,13 +910,13 @@ export function InstanceDetailPage() {
   }
 
   const tabClass = (t: ActiveTab) =>
-    `nav-link ${activeTab === t ? 'active' : ''}`
+    `nav-link text-nowrap ${activeTab === t ? 'active' : ''}`
 
   return (
     <div className="d-flex flex-column" style={{ position: 'absolute', inset: 0 }}>
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="px-4 pt-3 pb-0 border-bottom bg-white flex-shrink-0">
-        <div className="d-flex align-items-center gap-3 mb-3">
+      <div className="px-3 px-md-4 pt-3 pb-0 border-bottom bg-white flex-shrink-0">
+        <div className="d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-3">
           <Link to="/instances" className="btn btn-sm btn-outline-secondary">
             <i className="bi bi-arrow-left" />
           </Link>
@@ -913,7 +933,7 @@ export function InstanceDetailPage() {
 
           {/* Start/Stop actions */}
           {instance && (
-            <div className="ms-3 d-flex gap-2 align-items-center">
+            <div className="ms-md-3 d-flex flex-wrap gap-2 align-items-center">
               {instance.status !== 'Running' && instance.status !== 'Provisioning' && (
                 <button
                   className="btn btn-outline-success btn-sm"
@@ -973,7 +993,7 @@ export function InstanceDetailPage() {
         </div>
 
         {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-        <ul className="nav nav-tabs border-0">
+        <ul className="nav nav-tabs border-0 flex-nowrap overflow-x-auto overflow-y-hidden">
           <li className="nav-item">
             <button className={tabClass('overview')} onClick={() => setActiveTab('overview')}>
               <i className="bi bi-info-circle me-1" />

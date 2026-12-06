@@ -9,6 +9,7 @@ import { ImagesPage } from './pages/ImagesPage';
 import { InstanceDetailPage } from './pages/InstanceDetailPage';
 import { InstancesPage } from './pages/InstancesPage';
 import { LoginPage } from './pages/LoginPage';
+import { NetworkDetailPage } from './pages/NetworkDetailPage';
 import { NetworksPage } from './pages/NetworksPage';
 import { OperationsPage } from './pages/OperationsPage';
 import { RemotesPage } from './pages/RemotesPage';
@@ -38,6 +39,7 @@ function AppRoutes() {
         <Route path="images" element={<ImagesPage />} />
         <Route path="remotes" element={<RemotesPage />} />
         <Route path="networks" element={<NetworksPage />} />
+        <Route path="networks/:name" element={<NetworkDetailPage />} />
         <Route path="operations" element={<OperationsPage />} />
         <Route path="auth/groups" element={<GroupsPage />} />
         <Route path="auth/identities" element={<IdentitiesPage />} />

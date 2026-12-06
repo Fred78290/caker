@@ -4,6 +4,7 @@ import Foundation
 import GRPC
 import GRPCLib
 import NIO
+import NIOSSL
 import Semaphore
 import Virtualization
 import vmnet
@@ -153,8 +154,24 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 
 	}
 
-	private var grpcServer: Server? = nil
+	private let controlLock = NSLock()
+	private var controlServer: Server? = nil
+	private var controlStopped = false
 	private let semaphore = AsyncSemaphore(value: 0)
+
+	/// Touched only on `eventLoop`: the certificates the control server was started with, and the watch that restarts it when they change.
+	private var certificateWatch: RepeatedTask? = nil
+	private var loadedCertificateSignature: [String] = []
+	private var pendingCertificateSignature: [String]? = nil
+	private var reloadingControlServer = false
+
+	private var grpcServer: Server? {
+		get { self.controlLock.withLock { self.controlServer } }
+		set { self.controlLock.withLock { self.controlServer = newValue } }
+	}
+
+	/// How often the agent certificates are looked at.
+	static let certificateWatchInterval: TimeAmount = .seconds(2)
 
 	internal let eventLoop: EventLoop
 	internal let networkName: String
@@ -191,31 +208,19 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 			throw ServiceError(String(localized: "VMNet \(self.networkName) is already running"))
 		}
 
-		let serviceProvider = GRPCVMNetService(owner: self)
 		let socketFile = self.socketControl.path(percentEncoded: false)
 
 		try? FileManager.default.removeItem(atPath: socketFile)
 
-		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
-		var serverConfiguration = Server.Configuration.default(
-			target: .unixDomainSocket(socketFile),
-			eventLoopGroup: eventLoop,
-			serviceProviders: [serviceProvider])
+		let (configuration, signature) = try self.makeControlServerConfiguration()
+		let server = try Server.start(configuration: configuration).wait()
 
-		serverConfiguration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
-			caCert: certLocation.caCertURL.path(percentEncoded: false),
-			tlsKey: certLocation.serverKeyURL.path(percentEncoded: false),
-			tlsCert: certLocation.serverCertURL.path(percentEncoded: false))
-
-		let server = try Server.start(configuration: serverConfiguration).wait()
 		self.grpcServer = server
+		self.secureControlSocket()
 
-		if chown(socketFile, geteuid(), self.socketGroup) < 0 {
-			self.logger.error("Failed to set group \(self.socketGroup) on socket \(socketPath), reason: \(String(cString: strerror(errno)))")
-		}
-
-		if chmod(socketFile, 0o660) < 0 {
-			self.logger.error("Failed to set permissions on socket \(socketPath), reason: \(String(cString: strerror(errno)))")
+		self.eventLoop.execute {
+			self.loadedCertificateSignature = signature
+			self.startCertificateWatch()
 		}
 
 		let future = self.eventLoop.makeFutureWithTask {
@@ -241,15 +246,175 @@ public class VZVMNetCommon: NSObject, @unchecked Sendable, VZVMNet {
 		try future.wait()
 	}
 
+	/// Modification time, size and inode of the files the control server's TLS configuration is read from.
+	static func certificateSignature(_ location: CertificatesLocation) -> [String] {
+		[location.caCertURL, location.serverKeyURL, location.serverCertURL].map { url in
+			var info = stat()
+
+			guard stat(url.path(percentEncoded: false), &info) == 0 else {
+				return "\(url.lastPathComponent):missing"
+			}
+
+			return "\(url.lastPathComponent):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
+		}
+	}
+
+	/// The control server's configuration with the agent certificates as they are now, and their signature taken before they were read,
+	/// so a change made while they were being read shows up as another change.
+	private func makeControlServerConfiguration() throws -> (Server.Configuration, [String]) {
+		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let signature = Self.certificateSignature(certLocation)
+		var configuration = Server.Configuration.default(
+			target: .unixDomainSocket(self.socketControl.path(percentEncoded: false)),
+			eventLoopGroup: eventLoop,
+			serviceProviders: [GRPCVMNetService(owner: self)])
+
+		configuration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
+			caCert: certLocation.caCertURL.path(percentEncoded: false),
+			tlsKey: certLocation.serverKeyURL.path(percentEncoded: false),
+			tlsCert: certLocation.serverCertURL.path(percentEncoded: false))
+
+		try Self.validateServerTLS(certLocation)
+
+		return (configuration, signature)
+	}
+
+	/// gRPC builds the SSL context when a connection is accepted, so a key that doesn't match its certificate would only show up then, after
+	/// the working server has been closed. Building the context here refuses such a pair while the current server is still serving.
+	static func validateServerTLS(_ location: CertificatesLocation) throws {
+		let chain = try NIOSSLCertificate.fromPEMFile(location.serverCertURL.path(percentEncoded: false))
+		let key = try NIOSSLPrivateKey(file: location.serverKeyURL.path(percentEncoded: false), format: .pem)
+		var tls = TLSConfiguration.makeServerConfiguration(certificateChain: chain.map { .certificate($0) }, privateKey: .privateKey(key))
+
+		tls.trustRoots = .certificates(try NIOSSLCertificate.fromPEMFile(location.caCertURL.path(percentEncoded: false)))
+
+		_ = try NIOSSLContext(configuration: tls)
+	}
+
+	private func secureControlSocket() {
+		let socketFile = self.socketControl.path(percentEncoded: false)
+
+		if chown(socketFile, geteuid(), self.socketGroup) < 0 {
+			self.logger.error("Failed to set group \(self.socketGroup) on socket \(socketPath), reason: \(String(cString: strerror(errno)))")
+		}
+
+		if chmod(socketFile, 0o660) < 0 {
+			self.logger.error("Failed to set permissions on socket \(socketPath), reason: \(String(cString: strerror(errno)))")
+		}
+	}
+
+	/// A network keeps running across rebuilds and certificate regenerations (`caked certificates generate`, a new cake home...), but the
+	/// control server reads its certificates once: after a change it refused every new client ("unavailable (14)", exit code 14 of `vmrun`)
+	/// until the network was stopped by hand, and the stop goes through that same server. So the certificates are watched and the server
+	/// restarted when they change.
+	private func startCertificateWatch() {
+		self.certificateWatch = self.eventLoop.scheduleRepeatedTask(initialDelay: Self.certificateWatchInterval, delay: Self.certificateWatchInterval) { [weak self] _ in
+			self?.checkCertificates()
+		}
+	}
+
+	private func checkCertificates() {
+		guard self.reloadingControlServer == false, let location = try? CertificatesLocation.getCertificats("agent", runMode: runMode) else {
+			return
+		}
+
+		let current = Self.certificateSignature(location)
+
+		guard current != self.loadedCertificateSignature else {
+			self.pendingCertificateSignature = nil
+			return
+		}
+
+		// Regenerating writes several files one after another: wait until they stopped changing.
+		guard self.pendingCertificateSignature == current else {
+			self.pendingCertificateSignature = current
+			return
+		}
+
+		self.pendingCertificateSignature = nil
+		self.reloadControlServer(current)
+	}
+
+	private func reloadControlServer(_ current: [String]) {
+		let configuration: Server.Configuration
+		let signature: [String]
+
+		do {
+			(configuration, signature) = try self.makeControlServerConfiguration()
+		} catch {
+			// Keep serving with the certificates it has and try again when the files change again.
+			self.logger.error("VMNet \(self.networkName): the new agent certificates can't be loaded, keeping the current ones: \(error)")
+			self.loadedCertificateSignature = current
+			return
+		}
+
+		guard let running = self.grpcServer else {
+			return
+		}
+
+		self.logger.info("VMNet \(self.networkName): the agent certificates changed, restarting the control server")
+		self.reloadingControlServer = true
+
+		let socketFile = self.socketControl.path(percentEncoded: false)
+
+		// A previous attempt may have closed this server and failed to bind the next one: closing it again fails, which must not
+		// stop the bind from being retried.
+		running.close().recover { _ in }.flatMap { () -> EventLoopFuture<Server> in
+			try? FileManager.default.removeItem(atPath: socketFile)
+
+			return Server.start(configuration: configuration)
+		}.whenComplete { result in
+			self.reloadingControlServer = false
+
+			switch result {
+			case .success(let server):
+				let stopped = self.controlLock.withLock { () -> Bool in
+					if self.controlStopped == false {
+						self.controlServer = server
+					}
+
+					return self.controlStopped
+				}
+
+				if stopped {
+					// The network was stopped while the server restarted.
+					server.close().whenComplete { _ in }
+				} else {
+					self.loadedCertificateSignature = signature
+					self.secureControlSocket()
+					self.logger.info("VMNet \(self.networkName): control server restarted with the new agent certificates")
+				}
+			case .failure(let error):
+				// Without a listening server the network can't be reached through its socket: try again at the next ticks. The closed
+				// server stays registered so `stop()` still ends the network.
+				self.logger.error("VMNet \(self.networkName): failed to restart the control server: \(error)")
+				self.loadedCertificateSignature = []
+			}
+		}
+	}
+
 	public func stop() {
-		guard let server = grpcServer else {
+		// One critical section: a server a reload publishes after this point sees `controlStopped` and closes itself, and the one taken
+		// here is the one that is registered, not an older one.
+		let server = self.controlLock.withLock { () -> Server? in
+			guard let server = self.controlServer else {
+				return nil
+			}
+
+			self.controlStopped = true
+			self.controlServer = nil
+
+			return server
+		}
+
+		guard let server else {
 			self.logger.info(String(localized: "VMNet \(self.networkName) is not running"))
 			return
 		}
 
 		self.logger.info(String(localized: "VMNet \(self.networkName) stop network"))
 
-		self.grpcServer = nil
+		self.certificateWatch?.cancel()
 		serializationLock.withLock {
 			self.serialization = nil
 		}

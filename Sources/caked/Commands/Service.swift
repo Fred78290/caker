@@ -90,6 +90,9 @@ extension Service {
 		@Option(name: [.customLong("rest-port")], help: ArgumentHelp(String(localized: "Override LXD REST API listen port"), discussion: "By default LXD will listen on 8443 for https and 8080 for http"))
 		var restPort: Int = 0
 
+		@Flag(inversion: .prefixedNo, exclusivity: .exclusive, help: ArgumentHelp(String(localized: "Let browsers offer a client certificate to the REST API even when a pass phrase is set (default: on)"), discussion: String(localized: "The REST API asks for a client certificate (optionally: a password login still works) so a browser can sign in with one. Browsers then show their certificate picker on each new connection. With --no-rest-client-cert and a pass phrase, it doesn't ask and only the password login works.")))
+		var restClientCert: Bool = true
+
 		@Option(name: [.customLong("web-ui")], help: ArgumentHelp(String(localized: "Path to web UI static files directory"), discussion: "When provided, caked serves the web UI under /ui"))
 		var webUIDirectory: String? = nil
 
@@ -455,7 +458,7 @@ extension Service {
 					do {
 						restServer = try await LXDRESTServer(
 							group: eventLoopGroup, listen: listen, caCert: self.options.caCert, tlsCert: self.options.tlsCert, tlsKey: self.options.tlsKey, runMode: runMode, webUIDirectory: self.webUIDirectory,
-							restLogLevel: self.options.restLogLevel, provider: provider
+							restLogLevel: self.options.restLogLevel, requestClientCertificate: self.options.restClientCert, provider: provider
 						)
 						try restServer?.start()
 						logger.info("LXD REST API listening on \(listen.hiddenPasswordURL)")
@@ -604,6 +607,10 @@ extension Service {
 
 				if self.options.restPort != 0 {
 					arguments.append("--rest-port=\(self.options.restPort)")
+				}
+
+				if self.options.restClientCert == false {
+					arguments.append("--no-rest-client-cert")
 				}
 
 				if self.options.webUIDirectory != nil {

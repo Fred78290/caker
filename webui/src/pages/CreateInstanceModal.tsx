@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createInstance } from '../api/instances';
 import { listNetworks } from '../api/networks';
 import { getOperation } from '../api/operations';
+import { useCapabilities } from '../api/capabilities';
 import { getServerInfo } from '../api/server';
 import { getVMImages } from '../api/vmImages';
+import { ProvisioningView } from '../components/ProvisioningView';
 import { Spinner } from '../components/Spinner';
 import { vmImages } from '../data/vmImages';
 import type { VMImageCatalog, VMImageEntry } from '../data/vmImages';
@@ -78,11 +80,22 @@ const applyMinimumResources = (
   }
 }
 
-const isAutoInstallAllowed = (value: string) => {
+// Autoinstall (PackerLite) drives the first-boot setup of an installer: an ISO (Linux, Windows) or an IPSW (macOS).
+// A cloud image is already installed.
+const isIsoImage = (value: string) => {
   const v = value.toLowerCase().trim()
-  if (!v.startsWith('iso://') && !v.endsWith('.iso')) return false
-  return v.includes('ubuntu')
+  return v.startsWith('iso://') || v.endsWith('.iso')
 }
+
+const isIpswImage = (value: string) => {
+  const v = value.toLowerCase().trim()
+  return v.startsWith('ipsw://') || v.endsWith('.ipsw')
+}
+
+const isAutoInstallAllowed = (value: string) => isIsoImage(value) || isIpswImage(value)
+
+// What `--macos-version` accepts (numeric identifiers; the old marketing names still work on the CLI).
+const MACOS_VERSIONS = ['macos12', 'macos13', 'macos14', 'macos15', 'macos26', 'macos27']
 
 const generateRandomVmName = () => {
   const adjective = VM_NAME_ADJECTIVES[Math.floor(Math.random() * VM_NAME_ADJECTIVES.length)]
@@ -118,6 +131,12 @@ const parseProgressPercent = (value: string | null) => {
   if (!Number.isFinite(progress) || progress < 0 || progress > 100) return null
   return progress
 }
+
+/** The operation text carries the VM's VNC URL, password included: show it without. */
+const hideVncUrl = (text: string) => text.replace(/vnc:\/\/\S+/gi, 'VNC')
+
+/** PackerLite (or the macOS installer) is driving the VM from this point of the build. */
+const isProvisioningStep = (text: string | null) => text !== null && /^provision/i.test(text.trim())
 
 const cleanupModalArtifacts = () => {
   document.querySelectorAll('.modal-backdrop').forEach((element) => {
@@ -158,6 +177,10 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
   const [dynamicPortForwarding, setDynamicPortForwarding] = useState(false)
   const [enableConsole, setEnableConsole] = useState(true)
   const [autoinstall, setAutoinstall] = useState(() => isAutoInstallAllowed(initialAlias?.trim() || DEFAULT_IMAGE_ALIAS))
+  const capabilities = useCapabilities()
+  const [provisionTemplate, setProvisionTemplate] = useState('')
+  const [provisionVars, setProvisionVars] = useState<{ key: string; value: string }[]>([])
+  const [macosVersion, setMacosVersion] = useState('')
   const [networks, setNetworks] = useState('')
   const [availableNetworks, setAvailableNetworks] = useState<LXDNetwork[]>([])
   const [imdsEnabled, setImdsEnabled] = useState(false)
@@ -176,6 +199,11 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
   const [operationDescription, setOperationDescription] = useState<string | null>(null)
   const [operationStatus, setOperationStatus] = useState<string | null>(null)
   const [operationLog, setOperationLog] = useState<OperationLogItem[]>([])
+  // The instance PackerLite is provisioning (autoinstall of an ISO or IPSW), to follow on screen.
+  const [followName, setFollowName] = useState<string | null>(null)
+  const [showFollow, setShowFollow] = useState(true)
+  // Sticky: later progress updates replace the "Provisioning" text, but the VM stays on screen until the build ends.
+  const [provisioningSeen, setProvisioningSeen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function defaultDeviceName(index: number, useNetIfnames: boolean = netIfnames) {
@@ -261,6 +289,9 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
     setDynamicPortForwarding(false)
     setEnableConsole(false)
     setAutoinstall(isAutoInstallAllowed(nextAlias))
+    setProvisionTemplate('')
+    setProvisionVars([])
+    setMacosVersion('')
     const defaultInterfaces = buildDefaultNetworkInterfaces(availableNetworks, true)
     syncInterfacesToConfig(defaultInterfaces)
     setNetworks('')
@@ -272,6 +303,8 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
     setOperationDescription(null)
     setOperationStatus(null)
     setOperationLog([])
+    setFollowName(null)
+    setProvisioningSeen(false)
   }
 
   const handleClose = () => {
@@ -454,6 +487,10 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
         setOperationDescription(nextDescription)
         setOperationStatus(operation.status || null)
 
+        if (operation.metadata?.provisioning === 'true' || isProvisioningStep(nextDescription)) {
+          setProvisioningSeen(true)
+        }
+
         if (nextDescription) {
           setOperationLog((prev) => {
             if (prev.length > 0 && prev[prev.length - 1].description === nextDescription) {
@@ -563,6 +600,17 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
         config[`cloud-init.ssh-keys.${keyName}`] = sshAuthorizedKey.trim()
       }
 
+      // PackerLite options only mean something with autoinstall.
+      const vars = provisionVars.reduce<Record<string, string>>((acc, v) => {
+        if (v.key.trim()) acc[v.key.trim()] = v.value
+        return acc
+      }, {})
+      const provisioning = {
+        ...(provisionTemplate.trim() ? { provision_template: provisionTemplate } : {}),
+        ...(Object.keys(vars).length > 0 ? { provision_vars: vars } : {}),
+        ...(isIpswImage(alias) && macosVersion ? { macos_version: macosVersion } : {}),
+      }
+
       const response = await createInstance({
         name: name.trim(),
         type: type,
@@ -579,6 +627,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
         net_ifnames: netIfnames,
         autostart: autostart,
         autoinstall: autoinstall && isAutoInstallAllowed(alias),
+        ...(autoinstall && isAutoInstallAllowed(alias) ? provisioning : {}),
         bridged_network: bridgedNetwork,
         nested: nested,
         dynamic_port_forwarding: dynamicPortForwarding,
@@ -601,10 +650,14 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
           description: initialDescription,
         },
       ])
+      setFollowName(autoinstall && isAutoInstallAllowed(alias) ? name.trim() : null)
+      setProvisioningSeen(false)
+      setShowFollow(true)
       setActiveOperationId(operationId)
     } catch (e) {
       setBusy(false)
-      setError(String(e))
+      // caked explains a refused request (400) in its `error` field.
+      setError((e as { response?: { data?: { error?: string } } })?.response?.data?.error || String(e))
     }
   }
 
@@ -614,6 +667,24 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
   }
 
   const operationProgress = parseProgressPercent(operationDescription)
+
+  // What this caked can't do: a name too long for its cake home (the VM's sockets live under it), a guest it can't run.
+  const nameProblem =
+    capabilities && name.trim().length > capabilities.max_virtual_machine_name_length
+      ? `The name can't be longer than ${capabilities.max_virtual_machine_name_length} characters on this host.`
+      : null
+  const guestProblem = (() => {
+    // Same rule as caked's build options: Debian 12+ images refuse the default 'admin' account.
+    if (!isIpswImage(alias) && /debian/i.test(alias) && (user.trim() || 'admin') === 'admin') {
+      return "Debian images no longer allow the user 'admin': choose another user name in the Access tab."
+    }
+    if (!capabilities) return null
+    if (isIpswImage(alias) && !capabilities.supports_macos_guests) return 'This host cannot run macOS guests (they need Apple silicon).'
+    if (/windows|win1[01]/i.test(alias) && isIsoImage(alias) && !capabilities.supports_windows_guests) {
+      return 'This host (the App Store build) cannot install or run Windows guests.'
+    }
+    return null
+  })()
 
   const imageCatalog = serverCatalog ?? vmImages[serverArch]
   const macosIpswSources = buildMacosIpswSources(imageCatalog)
@@ -639,7 +710,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
       tabIndex={-1}
       aria-hidden="true"
     >
-      <div className="modal-dialog modal-lg">
+      <div className="modal-dialog modal-lg modal-fullscreen-sm-down">
         <div className="modal-content">
           <div className="modal-header">
             <div>
@@ -667,7 +738,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                 <Spinner size="sm" />
                 <div>
                   <div className="fw-medium">Build in progress</div>
-                  <div className="small">{operationDescription || 'Waiting for status update…'}</div>
+                  <div className="small">{operationDescription ? hideVncUrl(operationDescription) : 'Waiting for status update…'}</div>
                   {operationStatus && (
                     <div className="small text-muted">Status: {operationStatus}</div>
                   )}
@@ -693,7 +764,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                         {operationLog.map((entry, index) => (
                           <li key={`${entry.at}-${index}`}>
                             <span className="text-muted me-1">[{entry.at}]</span>
-                            <span>{entry.description}</span>
+                            <span>{hideVncUrl(entry.description)}</span>
                           </li>
                         ))}
                       </ul>
@@ -702,11 +773,29 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                 </div>
               </div>
             )}
-            <ul className="nav nav-tabs mb-3" role="tablist">
+            {busy && activeOperationId && followName && provisioningSeen && (
+              <>
+                <div className="form-check form-switch mb-2">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    id="create-follow-provisioning"
+                    checked={showFollow}
+                    onChange={(e) => setShowFollow(e.target.checked)}
+                  />
+                  <label className="form-check-label" htmlFor="create-follow-provisioning">
+                    Follow provisioning on screen
+                  </label>
+                </div>
+                {showFollow && <ProvisioningView name={followName} />}
+              </>
+            )}
+            <ul className="nav nav-tabs mb-3 flex-nowrap overflow-x-auto overflow-y-hidden" role="tablist">
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'general' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'general' ? 'active' : ''}`}
                   onClick={() => setActiveTab('general')}
                 >
                   General
@@ -715,7 +804,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'system' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'system' ? 'active' : ''}`}
                   onClick={() => setActiveTab('system')}
                 >
                   System
@@ -724,7 +813,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'access' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'access' ? 'active' : ''}`}
                   onClick={() => setActiveTab('access')}
                 >
                   Access
@@ -733,7 +822,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
               <li className="nav-item" role="presentation">
                 <button
                   type="button"
-                  className={`nav-link ${activeTab === 'network' ? 'active' : ''}`}
+                  className={`nav-link text-nowrap ${activeTab === 'network' ? 'active' : ''}`}
                   onClick={() => setActiveTab('network')}
                 >
                   Network
@@ -747,13 +836,14 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                   <label className="form-label fw-medium">Name</label>
                   <div className="input-group">
                     <input
-                      className="form-control"
+                      className={`form-control${nameProblem ? ' is-invalid' : ''}`}
                       value={name}
                       onChange={(e) => {
                         setName(e.target.value)
                         setNameEdited(true)
                       }}
                       placeholder="my-vm"
+                      maxLength={capabilities?.max_virtual_machine_name_length || undefined}
                     />
                     <button
                       type="button"
@@ -763,6 +853,11 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                       Random
                     </button>
                   </div>
+                  {nameProblem ? (
+                    <div className="text-danger small mt-1">{nameProblem}</div>
+                  ) : capabilities ? (
+                    <div className="form-text">Up to {capabilities.max_virtual_machine_name_length} characters on this host.</div>
+                  ) : null}
                 </div>
                 <div className="mb-3">
                   <label className="form-label fw-medium">Type</label>
@@ -785,7 +880,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                     onChange={(e) => onSelectAlias(e.target.value)}
                   >
                     <option value="">Select or type image alias...</option>
-                    {macosIpswSources.length > 0 && (
+                    {macosIpswSources.length > 0 && capabilities?.supports_macos_guests !== false && (
                       <optgroup label="macOS IPSW">
                         {macosIpswSources.map((opt) => (
                           <option key={opt.url} value={opt.url}>
@@ -825,6 +920,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                       </div>
                     )
                   })()}
+                  {guestProblem && <div className="text-danger small mt-1">{guestProblem}</div>}
                 </div>
                 <div className="mb-0">
                   <label className="form-label fw-medium">Description</label>
@@ -955,9 +1051,108 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
                     />
                     <label className={`form-check-label${!isAutoInstallAllowed(alias) ? ' text-muted' : ''}`} htmlFor="create-autoinstall">
                       Autoinstall
-                      {!isAutoInstallAllowed(alias) && <span className="ms-1 small">(Ubuntu only)</span>}
+                      {!isAutoInstallAllowed(alias) && <span className="ms-1 small">(ISO or IPSW only)</span>}
                     </label>
                   </div>
+
+                  {autoinstall && isAutoInstallAllowed(alias) && (
+                    <div className="border rounded p-3 mt-3">
+                      <div className="fw-medium mb-1">Unattended setup (PackerLite)</div>
+                      <p className="small text-muted mb-3">
+                        After the installer finishes, caked drives the first-boot setup (macOS Setup Assistant, a Linux installer) with a
+                        built-in template chosen from the image{isIpswImage(alias) ? ' and its macOS version' : ' and its distribution'}. The user
+                        and password of the Access tab are the account it creates. Windows ISOs are installed without a template.
+                      </p>
+
+                      {isIpswImage(alias) && (
+                        <div className="mb-3">
+                          <label className="form-label fw-medium" htmlFor="create-macos-version">macOS version</label>
+                          <select
+                            id="create-macos-version"
+                            className="form-select"
+                            value={macosVersion}
+                            onChange={(e) => setMacosVersion(e.target.value)}
+                          >
+                            <option value="">Auto-detect from the IPSW file name</option>
+                            {MACOS_VERSIONS.map((v) => (
+                              <option key={v} value={v}>{v}</option>
+                            ))}
+                          </select>
+                          <div className="form-text">Only needed when the file name doesn't tell (it selects the built-in template).</div>
+                        </div>
+                      )}
+
+                      <div className="mb-3">
+                        <div className="d-flex justify-content-between align-items-end">
+                          <label className="form-label fw-medium" htmlFor="create-provision-template">Provisioning template (optional)</label>
+                          <label className="btn btn-outline-secondary btn-sm mb-2">
+                            Load file…
+                            <input
+                              type="file"
+                              accept=".yaml,.yml,.packerlite"
+                              hidden
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0]
+                                if (file) setProvisionTemplate(await file.text())
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <textarea
+                          id="create-provision-template"
+                          className="form-control font-monospace"
+                          rows={6}
+                          value={provisionTemplate}
+                          onChange={(e) => setProvisionTemplate(e.target.value)}
+                          placeholder="Left empty, the built-in template for this image is used. A distribution without one needs a template here."
+                          style={{ fontSize: '0.8rem' }}
+                        />
+                      </div>
+
+                      <div>
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <span className="form-label fw-medium mb-0">Template variables</span>
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm"
+                            onClick={() => setProvisionVars([...provisionVars, { key: '', value: '' }])}
+                          >
+                            <i className="bi bi-plus-lg me-1" />
+                            Add variable
+                          </button>
+                        </div>
+                        <div className="form-text mb-2">
+                          Values for <code>{'${var.<name>}'}</code> in the template, added to the variables stored on this host. Names and values
+                          can't hold <code>=</code> or <code>|</code> (hostname, username, password and ssh_authorized_key are set by caked).
+                        </div>
+                        {provisionVars.map((v, index) => (
+                          <div className="input-group input-group-sm mb-2" key={index}>
+                            <input
+                              className="form-control"
+                              placeholder="name"
+                              value={v.key}
+                              onChange={(e) => setProvisionVars(provisionVars.map((x, i) => (i === index ? { ...x, key: e.target.value } : x)))}
+                            />
+                            <input
+                              className="form-control"
+                              placeholder="value"
+                              type={/password|secret|token/i.test(v.key) ? 'password' : 'text'}
+                              value={v.value}
+                              onChange={(e) => setProvisionVars(provisionVars.map((x, i) => (i === index ? { ...x, value: e.target.value } : x)))}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger"
+                              onClick={() => setProvisionVars(provisionVars.filter((_, i) => i !== index))}
+                            >
+                              <i className="bi bi-trash" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1133,7 +1328,7 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
             <button
               type="button"
               className="btn btn-primary"
-              disabled={busy || !name.trim() || Boolean(forwardedPortsError)}
+              disabled={busy || !name.trim() || Boolean(forwardedPortsError) || Boolean(nameProblem) || Boolean(guestProblem)}
               onClick={handleSubmit}
             >
               {busy ? <><Spinner size="sm" /> <span className="ms-1">Building...</span></> : 'Create'}

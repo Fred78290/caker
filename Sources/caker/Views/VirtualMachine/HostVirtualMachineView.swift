@@ -401,7 +401,7 @@ struct HostVirtualMachineView: View {
 				AppState.shared.isAgentInstalling = false
 			}
 		}) {
-			if AppState.shared.isAgentInstalling {
+			if AppState.shared.isAgentInstalling || (self.document.agentMonitoring != nil) {
 				ProgressView()
 					.scaleEffect(0.7)
 					.frame(width: 16, height: 16)

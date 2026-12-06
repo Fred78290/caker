@@ -451,6 +451,12 @@ struct LXDCreateInstanceRequest: Content {
 	var userData: String?
 	/// Inline cloud-init network-config content (passed verbatim to cloud-init).
 	var networkConfig: String?
+	/// With `autoinstall` (ISO or IPSW source): a PackerLite provisioning template (YAML text) instead of the built-in one.
+	var provisionTemplate: String?
+	/// With `autoinstall`: the template's `${var.*}` values, merged with the stored provisioning variables.
+	var provisionVars: [String: String]?
+	/// With an IPSW source: the macOS version (`macos12`...), when it can't be told from the IPSW's file name.
+	var macosVersion: String?
 
 	enum CodingKeys: String, CodingKey {
 		case name, source, config, user, password, clearPassword, mainGroup, devices, description, type, profiles, autoinstall
@@ -463,6 +469,9 @@ struct LXDCreateInstanceRequest: Content {
 		case dynamicPortForwarding = "dynamic_port_forwarding"
 		case enableConsole = "enable_console"
 		case networkConfig = "network_config"
+		case provisionTemplate = "provision_template"
+		case provisionVars = "provision_vars"
+		case macosVersion = "macos_version"
 		case autostart, nested
 	}
 
@@ -849,7 +858,18 @@ struct LXDNetwork: Content {
 		}
 
 		if network.dhcpEnd.isEmpty == false {
-			config["ipv4.dhcp.ranges"] = "\(network.dhcpStart)-\(network.dhcpEnd)"
+			// `dhcpEnd` carries the prefix like `gateway` does.
+			config["ipv4.dhcp.ranges"] = "\(network.dhcpStart)-\(network.dhcpEnd.split(separator: "/").first.map(String.init) ?? network.dhcpEnd)"
+		}
+
+		if network.managed, [.shared, .host].contains(network.mode) {
+			config["caker.dns"] = network.dns ? "true" : "false"
+			config["caker.interface_id"] = network.interfaceID
+		}
+
+		if network.managed {
+			// Running instances attached: stopping the network is refused while there are any.
+			config["caker.active_instances"] = "\(network.usedBy.active)"
 		}
 
 		if network.dhcpLease.isEmpty == false {

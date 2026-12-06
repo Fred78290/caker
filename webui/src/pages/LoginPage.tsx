@@ -1,5 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { CakercertDownload } from '../components/CakercertDownload';
+import { defaultCertificateName } from '../utils/cakercert';
 import type { GeneratedCertificate } from '../utils/certgen';
 
 // ─── Password form ───────────────────────────────────────────────────────────
@@ -54,6 +56,44 @@ function PasswordForm() {
   )
 }
 
+// ─── caked certificate file ──────────────────────────────────────────────────
+
+/** Use a `<name>.cakercert` (from `caked auth create`, signed by caked's CA): converted to a .p12 the browser can import. */
+function CakercertFile() {
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const pick = async (file: File | undefined) => {
+    setError(null)
+    setText(null)
+    if (!file) return
+    try {
+      setText(await file.text())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  return (
+    <div>
+      <h6 className="mb-1">Use a caked certificate</h6>
+      <p className="text-muted small mb-3">
+        Pick the <code>.cakercert</code> file <code>caked auth create</code> wrote (or one created on the{' '}
+        <strong>Certificates</strong> page once you are signed in). Your browser can't use it as is: it is converted
+        here to a <code>.p12</code> to import. The file never leaves this page.
+      </p>
+      <input
+        type="file"
+        className="form-control mb-3"
+        accept=".cakercert,.pem"
+        onChange={(e) => pick(e.target.files?.[0])}
+      />
+      {error && <div className="alert alert-danger py-2">{error}</div>}
+      {text && <CakercertDownload key={text} cakercert={text} />}
+    </div>
+  )
+}
+
 // ─── Certificate wizard ──────────────────────────────────────────────────────
 
 type WizardStep = 'form' | 'generating' | 'done'
@@ -77,7 +117,7 @@ function CertificateWizard() {
     setStep('generating')
     // Dynamic import so node-forge is code-split away from the main bundle
     const { generateClientCertificateAsync } = await import('../utils/certgen')
-    const cert = await generateClientCertificateAsync(name || 'caker-client')
+    const cert = await generateClientCertificateAsync(name || defaultCertificateName(window.location.hostname))
     // Revoke previous URL
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
     objectUrlRef.current = URL.createObjectURL(cert.p12Blob)
@@ -95,9 +135,12 @@ function CertificateWizard() {
 
   if (step === 'form') {
     return (
-      <form onSubmit={generate}>
+      <>
+        <CakercertFile />
+        <hr className="my-4" />
+        <form onSubmit={generate}>
         <p className="text-muted small mb-3">
-          Generate a self-signed client certificate to authenticate via mTLS. After importing the
+          Or generate a self-signed client certificate to authenticate via mTLS. After importing the
           certificate into your browser or OS, add the public certificate to Caker (via the{' '}
           <strong>Certificates</strong> page or <code>cakectl</code>).
         </p>
@@ -109,7 +152,7 @@ function CertificateWizard() {
             id="cert-name"
             type="text"
             className="form-control"
-            placeholder="e.g. my-laptop"
+            placeholder={defaultCertificateName(window.location.hostname)}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -119,7 +162,8 @@ function CertificateWizard() {
           <i className="bi bi-shield-lock me-2" />
           Generate certificate
         </button>
-      </form>
+        </form>
+      </>
     )
   }
 

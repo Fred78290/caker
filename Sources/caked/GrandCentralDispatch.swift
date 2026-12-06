@@ -40,9 +40,9 @@ final class GrandCentralDispatch {
 	var stream: AsyncThrowingStreamCakedStatus?
 	var filesWatcher: DirWatcher? = nil
 	var lock = NSLock()
-	/// Start and stop requests to the VMs' updaters run here, one at a time and in order: on separate event loops,
+	/// Start and stop requests to the VMs' updaters are chained here (async promises), one at a time and in order: on separate event loops,
 	/// the stop sent when the last listener left could reach a VM after the start sent for the next listener.
-	let updaterControlQueue = DispatchQueue(label: "com.caker.GrandCentralDispatch.updaters")
+	let updaterControlTail = Mutex<Task<Void, Never>?>(nil)
 	/// Whether the VMs' updaters should run, set under the listeners lock with each first-listener/last-listener
 	/// transition. Those transitions submit their requests after releasing the lock, so two of them can be queued
 	/// in the reverse order: a queued request that no longer matches this state is skipped.
@@ -253,11 +253,21 @@ final class GrandCentralDispatch {
 		return EventLoopFuture.andAllComplete(futures, on: self.group.next())
 	}
 
-	private func submitToUpdaters(_ body: @escaping () throws -> (success: Bool, reason: String)) -> EventLoopFuture<(success: Bool, reason: String)> {
+	private func submitToUpdaters(_ body: @escaping @Sendable () async throws -> (success: Bool, reason: String)) -> EventLoopFuture<(success: Bool, reason: String)> {
 		let promise = self.group.next().makePromise(of: (success: Bool, reason: String).self)
 
-		self.updaterControlQueue.async {
-			promise.completeWith(Result { try body() })
+		self.updaterControlTail.withLock { tail in
+			let previous = tail
+
+			tail = Task {
+				await previous?.value
+
+				do {
+					promise.succeed(try await body())
+				} catch {
+					promise.fail(error)
+				}
+			}
 		}
 
 		return promise.futureResult

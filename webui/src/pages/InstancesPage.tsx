@@ -125,10 +125,10 @@ export function InstancesPage() {
             <thead className="table-light">
               <tr>
                 <th>Name</th>
-                <th>Type</th>
+                <th className="d-none d-md-table-cell">Type</th>
                 <th>Status</th>
-                <th>Profiles</th>
-                <th>Description</th>
+                <th className="d-none d-md-table-cell">Profiles</th>
+                <th className="d-none d-md-table-cell">Description</th>
                 <th className="text-end">Actions</th>
               </tr>
             </thead>
@@ -149,7 +149,7 @@ export function InstancesPage() {
                   <td className="fw-medium">
                     {inst.name}
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     <span className="badge bg-light text-dark border">
                       <i
                         className={`bi me-1 ${inst.type === 'container' ? 'bi-box' : 'bi-display'}`}
@@ -160,12 +160,12 @@ export function InstancesPage() {
                   <td>
                     <StatusBadge status={inst.status} />
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     <small className="text-muted">
                       {inst.profiles.join(', ') || '—'}
                     </small>
                   </td>
-                  <td>
+                  <td className="d-none d-md-table-cell">
                     <small className="text-muted">
                       {inst.description || '—'}
                     </small>

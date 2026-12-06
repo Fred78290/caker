@@ -269,4 +269,8 @@ final class CakeServiceClientInterceptorFactory: Caked_ServiceClientInterceptorF
 	func makeAliasesInterceptors() -> [ClientInterceptor<Caked_Empty, Caked_Reply>] {
 		self.interceptors()
 	}
+
+	func makeCapabilitiesInterceptors() -> [ClientInterceptor<Caked_CapabilitiesRequest, Caked_Reply>] {
+		self.interceptors()
+	}
 }

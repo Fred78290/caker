@@ -107,6 +107,12 @@ export interface LXDCreateInstanceRequest {
   net_ifnames?: boolean
   autostart?: boolean
   autoinstall?: boolean
+  /** PackerLite (autoinstall of an ISO or IPSW): provisioning template (YAML text) instead of the built-in one. */
+  provision_template?: string
+  /** PackerLite: values of the template's `${var.*}` variables. */
+  provision_vars?: Record<string, string>
+  /** IPSW: macOS version (`macos12`...) when it can't be told from the file name. */
+  macos_version?: string
   bridged_network?: boolean
   nested?: boolean
   dynamic_port_forwarding?: boolean
@@ -224,6 +230,8 @@ export interface LXDOperation {
   status: string
   status_code: number
   resources: Record<string, string[]>
+  /** `provisioning: 'true'` once the VM is being installed or provisioned and has a display to follow. */
+  metadata?: Record<string, string> | null
   may_cancel: boolean
   error: string
 }
@@ -270,4 +278,42 @@ export interface LXDCertificate {
   projects: string[]
   certificate: string
   fingerprint: string
+}
+
+/** A client certificate issued by caked's own CA (`caked auth create`): GET /1.0/client-certificates. */
+export interface CakerClientCertificate {
+  name: string
+  fingerprint: string
+  created: string
+  expires: string
+  expired: boolean
+}
+
+/** POST /1.0/client-certificates: shown once, the private key is not kept by caked. */
+export interface CakerCreatedClientCertificate {
+  name: string
+  fingerprint: string
+  created: string
+  expires: string
+  /** `<name>.cakercert`: certificate, private key and CA in one PEM text. */
+  cakercert: string
+}
+
+/** GET /1.0/capabilities: what this caked can do and where its limits are (the gRPC `Capabilities` reply). */
+export interface CakerCapabilities {
+  version: string
+  architecture: string
+  /** The App Store build: host unix sockets only in `socket_directories`, no Windows guests. */
+  sandboxed: boolean
+  cake_home: string
+  user_home: string
+  /** Depends on the length of the server's cake home. */
+  max_virtual_machine_name_length: number
+  max_network_name_length: number
+  max_socket_path_length: number
+  socket_directories: string[]
+  supports_macos_guests: boolean
+  supports_windows_guests: boolean
+  disk_formats: string[]
+  socket_paths: { path: string; resolved: string; valid: boolean; reason: string }[]
 }
