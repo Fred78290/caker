@@ -330,13 +330,21 @@ Once connected, the app has the same sections as the Mac app's sidebar:
 - **Create a virtual machine**: from the catalog, from a URL, or from an image already in the **Image cache**, with a **+** button on each cache entry. The form applies the same checks as the command line, and uses the limits the server reports (a VM or network name that is too long for its Cake home, a socket path an App Store `caked` would refuse) so errors show before the build starts.
 - **Compose**, with the template library, **Networks**, **Image cache** and **Tasks**.
 
-> 📸 **Screenshot 29 — iOS server list.** *The iPhone app's server list with a server connected (green), another one showing a certificate expiry badge, and a Bonjour-discovered server.*
+![The iPhone app's server list](images/caker-app/29-ios-server-list.png)
 
-> 📸 **Screenshot 30 — iOS virtual machines.** *The iPhone app's VM list with live screenshots and OS icons, one VM running and one stopped.*
+*The server list: the connected server has a green shield, the other one a gray one, and caked services found on the network appear under Nearby.*
 
-> 📸 **Screenshot 31 — iOS shell.** *The iPhone app's shell on a running VM, the accessory key row visible above the keyboard.*
+![The iPhone app's virtual machine list](images/caker-app/30-ios-vm-list.png)
 
-> 📸 **Screenshot 32 — iOS create from the image cache.** *The "Create virtual machine" form on an iPad with the Cached source selected and a cache entry chosen, and the Image cache list with its + buttons beside it.*
+*The VM list with live screenshots, OS icons, and the IP, CPU and memory of the running VM. The other VM is stopped.*
+
+![The iPhone app's shell](images/caker-app/31-ios-shell.png)
+
+*The shell on a running VM, with the key row (esc, ctrl, tab, arrows) above the keyboard.*
+
+![Creating a VM from the image cache on an iPad](images/caker-app/32-ios-ipad-create-from-cache.png)
+
+*On an iPad, the New Virtual Machine form with the Cached source selected and a cache entry chosen, opened from the + button of the Image cache list.*
 
 The iPhone and iPad app is the same App Store product as the Mac edition: **[Caker on the App Store](https://apps.apple.com/us/app/caker/id6739181198)**.
 
