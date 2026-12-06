@@ -1,4 +1,5 @@
 import Foundation
+import NIOSSL
 import Testing
 
 @testable import CakerMobileKit
@@ -30,6 +31,15 @@ struct TLSFailureTests {
 			clientKeyPEM: F.phoneKeyPEM
 		)
 		#expect(try CakedConnection.tlsConfiguration(.mutualTLS, secrets: secrets) != nil)
+	}
+
+	@Test("Only a password connection without a CA skips the check of the service's certificate")
+	func serverVerification() {
+		// caked signs with its own CA, which is not a system root: verifying here would refuse every such service.
+		#expect(CakedConnection.serverVerification(.tls, hasCA: false) == .none)
+		#expect(CakedConnection.serverVerification(.tls, hasCA: true) == .noHostnameVerification)
+		#expect(CakedConnection.serverVerification(.mutualTLS, hasCA: false) == .noHostnameVerification)
+		#expect(CakedConnection.serverVerification(.mutualTLS, hasCA: true) == .noHostnameVerification)
 	}
 
 	@Test("An expired client certificate is refused before connecting, with its date")

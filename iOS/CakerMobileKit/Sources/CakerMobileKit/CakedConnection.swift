@@ -91,6 +91,13 @@ public final class CakedConnection: @unchecked Sendable {
 		self.client = Caked_ServiceAsyncClient(channel: self.connection, defaultCallOptions: callOptions)
 	}
 
+	/// How the service's certificate is checked. caked's certificates come from its own CA and name no host, so the host
+	/// name is never checked. A password connection with no imported CA can't verify anything and skips the check, as
+	/// cakectl does with a password; mutual TLS never does (without a CA it falls back to the system roots).
+	static func serverVerification(_ security: ServerSecurity, hasCA: Bool) -> CertificateVerification {
+		security == .tls && hasCA == false ? .none : .noHostnameVerification
+	}
+
 	static func tlsConfiguration(_ security: ServerSecurity, secrets: ServerSecrets, now: Date = Date()) throws -> GRPCTLSConfiguration? {
 		let trustRoots: NIOSSLTrustRoots?
 
@@ -104,9 +111,7 @@ public final class CakedConnection: @unchecked Sendable {
 			trustRoots = nil
 		}
 
-		// caked's certificates come from its own CA and name no host: with an imported CA, verify the chain but not the
-		// host name (as cakectl does). Without an imported CA, use system roots and never disable verification.
-		let verification: CertificateVerification = .noHostnameVerification
+		let verification = serverVerification(security, hasCA: trustRoots != nil)
 
 		switch security {
 		case .plain:
