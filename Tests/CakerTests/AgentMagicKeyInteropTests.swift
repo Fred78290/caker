@@ -85,13 +85,13 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 		}
 	}
 
-	/// What the VM's config says about its agent.
-	private func configure(magicKey: String?) throws {
+	/// What the VM's config says about its agent: with a password, the guest's own authority unless told otherwise.
+	private func configure(magicKey: String?, agentCA: URL? = nil) throws {
 		var cake: [String: Any] = [:]
 
 		if let magicKey {
 			cake["magicKey"] = magicKey
-			cake["agentCA"] = try String(contentsOf: self.guest.appendingPathComponent("ca.pem"), encoding: .ascii)
+			cake["agentCA"] = try String(contentsOf: agentCA ?? self.guest.appendingPathComponent("ca.pem"), encoding: .ascii)
 		}
 
 		try JSONSerialization.data(withJSONObject: cake).write(to: self.vm.appendingPathComponent("cake.json"))
@@ -136,10 +136,12 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 		XCTAssertTrue(try self.reachesAgent(), "a wrong password falls back to the certificate")
 
 		// The host gets brand new certificates
-		_ = try CertificatesLocation.createAgentCertificats(runMode: .user, force: true)
+		let renewed = try CertificatesLocation.createAgentCertificats(runMode: .user, force: true)
 
 		try self.configure(magicKey: "s3cret")
 		XCTAssertTrue(try self.reachesAgent(), "the password and the recorded CA are enough")
+		try self.configure(magicKey: "s3cret", agentCA: renewed.caCertURL)
+		XCTAssertFalse(try self.reachesAgent(), "the right password is not sent to a guest the recorded CA didn't certify")
 		try self.configure(magicKey: "wrong")
 		XCTAssertFalse(try self.reachesAgent(), "wrong password and foreign certificate")
 		try self.configure(magicKey: nil)
