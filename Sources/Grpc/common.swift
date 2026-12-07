@@ -122,6 +122,8 @@ extension FileManager {
 public struct Utils {
 	public static let cakerSignature = "com.aldunelabs.caker"
 	private static var homeDirectories: [Bool: URL] = [:]
+	// Services answer calls in parallel: two threads writing the dictionary at once crash the process.
+	private static let homeDirectoriesLock = NSLock()
 
 	public enum RunMode: Sendable, Codable {
 		case system
@@ -150,10 +152,15 @@ public struct Utils {
 	/// Discards the cached home directory so a subsequent `getHome` call re-resolves it.
 	/// Must be called after relocating the cake home directory to a new path.
 	public static func resetHomeCache() {
-		homeDirectories.removeAll()
+		homeDirectoriesLock.withLock {
+			homeDirectories.removeAll()
+		}
 	}
 
 	public static func getHome(runMode: RunMode, createItIfNotExists: Bool = true) throws -> URL {
+		homeDirectoriesLock.lock()
+		defer { homeDirectoriesLock.unlock() }
+
 		guard let cakeHomeDir = homeDirectories[runMode.isSystem] else {
 			var cakeHomeDir: URL
 
