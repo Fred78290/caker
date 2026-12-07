@@ -477,7 +477,7 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 
 			try CakeAgentPortForwardingServer.createPortForwardingServer(
 				group: group,
-				cakeAgentClient: try CakeAgentConnection.createCakeAgentClient(on: group.next(), listeningAddress: self.location.agentURL, timeout: 5, runMode: runMode),
+				cakeAgentClient: try CakeAgentConnection.createCakeAgentClient(on: group.next(), location: self.location, timeout: 5, runMode: runMode),
 				name: self.location.name,
 				remoteAddress: self.runningIP,
 				forwardedPorts: forwardedPorts,
@@ -1062,7 +1062,7 @@ extension VirtualMachine {
 				do {
 					self.logger.info("Shutting down Windows guest \(self.location.name) through its agent...")
 
-					let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.location.agentURL, timeout: 5, runMode: self.env.runMode)
+					let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self.location, timeout: 5, runMode: self.env.runMode)
 
 					try client.shutdown().log()
 
@@ -1341,7 +1341,7 @@ extension VirtualMachine {
 								if try self.location.agentURL.exists() {
 									let client = try CakeAgentConnection.createCakeAgentConnection(
 										on: Utilities.group.next(),
-										listeningAddress: self.location.agentURL,
+										location: self.location,
 										timeout: 5,
 										runMode: self.env.runMode)
 

@@ -176,7 +176,7 @@ final class LXDExecRunner: @unchecked Sendable, LXDRunnable {
 		}
 
 		// Run the command via CakeAgent.
-		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: location.agentURL, timeout: 300, runMode: context.runMode)
+		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: location, timeout: 300, runMode: context.runMode)
 
 		let command = context.command[0]
 		let args = Array(context.command.dropFirst())

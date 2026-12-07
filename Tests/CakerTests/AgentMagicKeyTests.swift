@@ -19,10 +19,6 @@ final class AgentMagicKeyTests: XCTestCase {
 		try? FileManager.default.removeItem(at: self.directory)
 	}
 
-	private var socket: URL {
-		URL(string: "unix://\(self.directory.path(percentEncoded: false))")!.appendingPathComponent("agent")
-	}
-
 	func testKeysAreRandomAndTheirHashIsSHA256() {
 		let key = CakeConfig.generateMagicKey()
 
@@ -34,19 +30,16 @@ final class AgentMagicKeyTests: XCTestCase {
 
 	func testAVMWithoutAPasswordHasNoCredentials() throws {
 		XCTAssertNil(CakeConfig.agentCredentials(directory: self.directory))
-		XCTAssertNil(CakeConfig.agentCredentials(listeningAddress: self.socket, runMode: .user))
 	}
 
-	func testCredentialsAreReadThroughTheAgentSocketOnly() throws {
+	func testCredentialsAreReadFromTheVMFolder() throws {
 		let config = try CakeConfig(location: self.directory)
 
 		config.magicKey = "s3cret"
 		config.agentCA = "CA PEM"
 		try config.save()
 
-		XCTAssertEqual(CakeConfig.agentCredentials(listeningAddress: self.socket, runMode: .user), AgentCredentials(magicKey: "s3cret", ca: "CA PEM"))
-		XCTAssertNil(CakeConfig.agentCredentials(listeningAddress: URL(string: "tcp://127.0.0.1:5000")!, runMode: .user), "the password goes to the VM's own socket")
-		XCTAssertNil(CakeConfig.agentCredentials(listeningAddress: URL(string: "unix:///tmp/agent.sock")!, runMode: .user))
+		XCTAssertEqual(CakeConfig.agentCredentials(directory: self.directory), AgentCredentials(magicKey: "s3cret", ca: "CA PEM"))
 	}
 
 	/// A running `vmrun` holds its own copy of the config and saves it as a whole.
@@ -97,17 +90,27 @@ final class AgentMagicKeyTests: XCTestCase {
 		XCTAssertEqual(CakeConfig.agentCredentials(directory: self.directory), AgentCredentials(magicKey: "another", ca: "CA C"))
 	}
 
-	/// A VM outside of the cake home, too deep for a socket in its own folder.
-	func testCredentialsAreFoundForAVMWhoseSocketIsElsewhere() throws {
+	/// Two VMs of the same name, too deep for a socket in their own folders, share one socket path.
+	func testVMsSharingASocketPathKeepTheirOwnCredentials() throws {
 		let name = "magic-\(UUID().uuidString.prefix(8))"
-		let root = self.directory.appendingPathComponent(String(repeating: "d", count: 100), isDirectory: true).appendingPathComponent("\(name).cakedvm", isDirectory: true)
 
-		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-		try "{\"magicKey\": \"s3cret\", \"agentCA\": \"CA PEM\"}".write(to: root.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+		func connection(_ parent: String, key: String) throws -> (CakeAgentConnection, URL) {
+			let root = self.directory.appendingPathComponent(parent + String(repeating: "d", count: 100), isDirectory: true).appendingPathComponent("\(name).cakedvm", isDirectory: true)
 
-		let socket = VMLocation(rootURL: root, template: false).agentURL
+			try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+			try "{\"magicKey\": \"\(key)\", \"agentCA\": \"CA \(key)\"}".write(to: root.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
 
-		XCTAssertEqual(socket.lastPathComponent, "\(name).agent", "the path must be too long for this test to mean anything")
-		XCTAssertEqual(CakeConfig.agentCredentials(listeningAddress: socket, runMode: .user), AgentCredentials(magicKey: "s3cret", ca: "CA PEM"))
+			let location = VMLocation(rootURL: root, template: false)
+
+			return (CakeAgentConnection(eventLoop: Utilities.group, location: location, caCert: nil, tlsCert: nil, tlsKey: nil, runMode: .user), location.agentURL)
+		}
+
+		// The second one is set up before the first reads its credentials
+		let (first, firstSocket) = try connection("a", key: "first")
+		let (second, secondSocket) = try connection("b", key: "second")
+
+		XCTAssertEqual(firstSocket, secondSocket, "the paths must be too long for this test to mean anything")
+		XCTAssertEqual(first.agentCredentials, AgentCredentials(magicKey: "first", ca: "CA first"))
+		XCTAssertEqual(second.agentCredentials, AgentCredentials(magicKey: "second", ca: "CA second"))
 	}
 }

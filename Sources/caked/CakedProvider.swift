@@ -21,12 +21,12 @@ public protocol CakedCommandAsync: CakedCommand {
 extension CakedCommand {
 	public func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, name: String) throws -> CakeAgentClient {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
-		let listeningAddress = try StorageLocation(runMode: runMode).find(name).agentURL
-		let agent = CakeConfig.agentCredentials(listeningAddress: listeningAddress, runMode: runMode)
+		let location = try StorageLocation(runMode: runMode).find(name)
+		let agent = CakeConfig.agentCredentials(directory: location.rootURL)
 
 		return try CakeAgentHelper.createClient(
 			on: on,
-			listeningAddress: listeningAddress,
+			listeningAddress: location.agentURL,
 			connectionTimeout: 30,
 			caCert: certificates.caCertURL.path(percentEncoded: false),
 			tlsCert: certificates.clientCertURL.path(percentEncoded: false),
@@ -351,9 +351,9 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 	}
 
 	func createCakeAgentConnection(vmName: String, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentConnection {
-		let listeningAddress = try StorageLocation(runMode: self.runMode).find(vmName).agentURL
+		let location = try StorageLocation(runMode: self.runMode).find(vmName)
 
-		return CakeAgentConnection(eventLoop: self.group, listeningAddress: listeningAddress, certLocation: self.certLocation, retries: retries, runMode: self.runMode)
+		return CakeAgentConnection(eventLoop: self.group, location: location, certLocation: self.certLocation, retries: retries, runMode: self.runMode)
 	}
 
 	func createCakeAgentHelper(vmName: String, connectionTimeout: Int64 = 5, retries: ConnectionBackoff.Retries = .upTo(1)) throws -> CakeAgentHelper {

@@ -98,7 +98,7 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 	}
 
 	private func reachesAgent() throws -> Bool {
-		let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.socket, timeout: 3, runMode: .user, retries: .none)
+		let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: VMLocation(rootURL: self.vm, template: false), timeout: 3, runMode: .user, retries: .none)
 		let result = try? connection.info(callOptions: CallOptions(timeLimit: .timeout(.seconds(5)))).wait()
 
 		if case .success? = result {

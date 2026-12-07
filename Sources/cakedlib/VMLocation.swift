@@ -262,13 +262,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public var agentURL: URL {
-		let socket = rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
-
-		if socket.lastPathComponent != "agent" {
-			CakeConfig.agentSocket(socket, belongsTo: rootURL)
-		}
-
-		return socket
+		return rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
 	}
 
 	public var serviceURL: URL {
@@ -768,7 +762,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		// for the new one. Wait for the old one to go away (a failed call, or an uptime that starts over), then for the new
 		// one. Best effort: a slow boot is not a failed restart, the marker is removed and agent monitoring takes over.
 		func waitForRebootedAgent(previousUptime: UInt64?) {
-			guard let conn = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 5, runMode: runMode, retries: .none) else {
+			guard let conn = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 5, runMode: runMode, retries: .none) else {
 				return
 			}
 
@@ -841,7 +835,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if force || config.agent == false {
 			try killVMRun()
 		} else if try self.agentURL.exists() {
-			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 60, runMode: runMode)
+			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 60, runMode: runMode)
 			var previousUptime: UInt64? = nil
 
 			if case .success(let infos)? = try? client.info(callOptions: CallOptions(timeLimit: .timeout(.seconds(5)))).wait(), infos.hasUptime {
@@ -939,7 +933,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if force || config.agent == false {
 			try killVMRun()
 		} else if try self.agentURL.exists() {
-			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 60, runMode: runMode)
+			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 60, runMode: runMode)
 
 			do {
 				try client.shutdown().log()
@@ -1065,7 +1059,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 	func vmInfos(wait: Int = 5, retries: ConnectionBackoff.Retries = .none, runMode: Utils.RunMode, _ completion: @escaping (Result<Caked_InfoReply, Error>) -> Void) {
 		do {
-			let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: wait, runMode: runMode, retries: retries)
+			let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: wait, runMode: runMode, retries: retries)
 			let result: EventLoopFuture<Result<Caked_InfoReply, Error>> = try conn.info()
 
 			result.whenComplete { result in
@@ -1082,7 +1076,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public func waitIPWithAgent(wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil) throws -> String {
-		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 5, runMode: runMode, retries: .none)
+		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 5, runMode: runMode, retries: .none)
 		let start: Date = Date.now
 		var count = 0
 
@@ -1149,7 +1143,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		if config.agent {
-			return try CakeAgentConnection.createCakeAgentConnection(on: on, listeningAddress: self.agentURL, timeout: wait, runMode: runMode).info().flatMap { response in
+			return try CakeAgentConnection.createCakeAgentConnection(on: on, location: self, timeout: wait, runMode: runMode).info().flatMap { response in
 				switch response {
 				case .success(let infos):
 					return on.makeSucceededFuture(infos.ipaddresses.first)
@@ -1489,7 +1483,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		Logger(self).info("Updating the agent service of \(self.name), flags: \(serviceFlags.isEmpty ? "none" : serviceFlags)")
 
-		let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 30, runMode: runMode, retries: .upTo(10))
+		let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 30, runMode: runMode, retries: .upTo(10))
 
 		// The agent runs `/bin/sh -c "<command> <arguments joined by a space>"`: one properly quoted command line, with the
 		// script base64 encoded so that nothing in it can be taken apart by that join.
@@ -1527,7 +1521,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			let probeTimeout = min(10, Int(remaining))
 
-			guard let probe = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: probeTimeout, runMode: runMode, retries: .upTo(1)),
+			guard let probe = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: probeTimeout, runMode: runMode, retries: .upTo(1)),
 				let recorded = try? probe.run(command: "cat /etc/cakeagent/service-flags", callOptions: CallOptions(timeLimit: .timeout(.seconds(Int64(probeTimeout))))), recorded.exitCode == 0
 			else {
 				continue

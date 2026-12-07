@@ -5,7 +5,6 @@ import CryptoKit
 import Foundation
 import GRPCLib
 import NIOPortForwarding
-import Synchronization
 import System
 import Virtualization
 
@@ -770,7 +769,9 @@ extension CakeConfig {
 		SHA256.hash(data: Data(magicKey.utf8)).map { String(format: "%02x", $0) }.joined()
 	}
 
-	/// Read from the file every time: another process may have just installed the agent.
+	/// The credentials of the VM in this folder, read from the file every time: another process may have just installed the
+	/// agent. Callers give the folder of the VM they connect to, never one guessed from a socket path: two VMs of the same
+	/// name share that path when their own are too long for a socket.
 	public static func agentCredentials(directory: URL) -> AgentCredentials? {
 		guard let data = try? Data(contentsOf: directory.appendingPathComponent(ConfigFileName.cake.rawValue)),
 			let cake = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -780,41 +781,6 @@ extension CakeConfig {
 		}
 
 		return AgentCredentials(magicKey: magicKey, ca: cake["agentCA"] as? String)
-	}
-
-	/// The VM folder of each agent socket this process has placed outside of it, the path there being too long for a socket.
-	private static let relocatedAgentSockets = Mutex<[String: URL]>([:])
-
-	static func agentSocket(_ socket: URL, belongsTo directory: URL) {
-		relocatedAgentSockets.withLock { $0[socket.path(percentEncoded: false)] = directory }
-	}
-
-	/// The credentials of the VM whose agent listens on this socket, nil for any other address.
-	public static func agentCredentials(listeningAddress: URL, runMode: Utils.RunMode) -> AgentCredentials? {
-		guard listeningAddress.scheme == "unix" || listeningAddress.isFileURL else {
-			return nil
-		}
-
-		let socket = URL(fileURLWithPath: listeningAddress.path(percentEncoded: false))
-
-		// The socket is `agent` in the VM's folder, or `<vm>.agent` somewhere else when that path is too long
-		if socket.lastPathComponent == "agent" {
-			return self.agentCredentials(directory: socket.deletingLastPathComponent())
-		}
-
-		// A VM outside of the cake home is only known by the socket path computed for it
-		if let directory = relocatedAgentSockets.withLock({ $0[listeningAddress.path(percentEncoded: false)] }) {
-			return self.agentCredentials(directory: directory)
-		}
-
-		guard socket.pathExtension == "agent",
-			let location = try? StorageLocation(runMode: runMode).find(socket.deletingPathExtension().lastPathComponent),
-			location.agentURL.path(percentEncoded: false) == listeningAddress.path(percentEncoded: false)
-		else {
-			return nil
-		}
-
-		return self.agentCredentials(directory: location.rootURL)
 	}
 
 	public func resetMacAddress() {
