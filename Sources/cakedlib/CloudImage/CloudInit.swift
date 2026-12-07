@@ -1085,7 +1085,9 @@ class CloudInit {
 		let dnsIP = BridgeAttachement.defaultNetworkGateway.stringBefore(before: "/")
 		let guestDNS = AppStoreGuestDNS.cloudInitFragment(domain: ComposeDNS.domainSuffix, ip: dnsIP, port: "\(ComposeDNS.internalBindPort)")
 
-		return try String(format: loadCakeAgentScript(), "\(VMLocation.defaultAgentListenPort)", serviceFlags, caCert, serverKey, serverPem, guestDNS)
+		let magicKeyHash = config.magicKey.map { CakeConfig.magicKeyHash($0) } ?? ""
+
+		return try String(format: loadCakeAgentScript(), "\(VMLocation.defaultAgentListenPort)", serviceFlags, caCert, serverKey, serverPem, magicKeyHash, guestDNS)
 	}
 
 	/// `net.ipv4.conf.*.arp_notify` is off by default on most distros, so the guest kernel
@@ -1497,6 +1499,11 @@ class CloudInit {
 		let serviceFlags = config.agentServiceFlags
 
 		config.agentInstalledFlags = serviceFlags
+
+		// The seed carries the password's hash and, for a guest that has none yet, these certificates. A VM that already
+		// records the authority of its agent keeps it: its disk keeps the certificates it has.
+		config.magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		config.agentCA = try config.agentCA ?? String(contentsOf: CertificatesLocation.createAgentCertificats(runMode: self.runMode).caCertURL, encoding: .ascii)
 
 		// create media
 		let media = try! ISOImageFileMedia(cdromURL, readOnly: false)

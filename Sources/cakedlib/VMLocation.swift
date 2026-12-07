@@ -1246,6 +1246,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let caCert = try String(contentsOf: certificates.caCertURL, encoding: .ascii).base64EncodedString()
 		let serverKey: String = try String(contentsOf: certificates.serverKeyURL, encoding: .ascii).base64EncodedString()
 		let serverPem = try String(contentsOf: certificates.serverCertURL, encoding: .ascii).base64EncodedString()
+		// The VM keeps its password across installs; the guest only ever gets its hash
+		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		let agentCA = try String(contentsOf: certificates.caCertURL, encoding: .ascii)
 		let sshPublicKeys = try getPublicSSHKeys(config: config, runMode: runMode).joined(separator: "\n")
 		// The flags are read once: the host keyboard layout in them can change while the agent is installed, and what is
 		// recorded as installed must be what the script registered.
@@ -1267,7 +1270,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			AppStoreGuestDNS.sshFragment(
 				domain: ComposeDNS.domainSuffix,
 				ip: BridgeAttachement.defaultNetworkGateway.stringBefore(before: "/"),
-				port: "\(ComposeDNS.internalBindPort)")
+				port: "\(ComposeDNS.internalBindPort)"),
+			CakeConfig.magicKeyHash(magicKey).base64EncodedString()
 		)
 
 		// The script embeds the agent's TLS private key: create it private (0600) from the start, never world-readable
@@ -1329,11 +1333,14 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		// Through perform, like the login: cancelling the caller interrupts the transfers and the install
 		try await ssh.perform { ssh in
 			_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
-			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o755))
+			// The script embeds the agent's server key: private in the guest too. A copy left there by an earlier install
+			// would keep its own permissions.
+			_ = try ssh.capture("rm -f /tmp/install-agent.sh")
+			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o700))
 		}
 
 		// The installer's own exit status is the command's: `| tee` would replace it with tee's (sh has no pipefail).
-		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '/tmp/install-agent.sh > ~/install-agent.log 2>&1; status=$?; cat ~/install-agent.log; exit $status'"
+		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '/tmp/install-agent.sh > ~/install-agent.log 2>&1; status=$?; rm -f /tmp/install-agent.sh; cat ~/install-agent.log; exit $status'"
 		let result = try await ssh.perform { try $0.capture(cmd) }
 
 		if result.status == 0 {
@@ -1342,6 +1349,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			// The caller saves the config; this is what a later start compares with to know the service must be re-registered
 			config.agentInstalledFlags = serviceFlags
+			// From now on the guest's agent knows this password and has these certificates
+			config.magicKey = magicKey
+			config.agentCA = agentCA
 		} else {
 			Logger(self).error("Agent installation failed on \(self.name), exit code: \(result.status)\n\(result.output)")
 
@@ -1532,9 +1542,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	/// is. `installAgent` is true only when the agent runs with the version this build asks for.
 	private func installWindowsAgent(config: CakeConfig, runningIP: String, timeout: UInt, runMode: Utils.RunMode) async throws -> Bool {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		let agentCA = try String(contentsOf: certificates.caCertURL, encoding: .ascii)
 		let script = WindowsInstallResources.agentUpdatePowerShell(
 			version: CAKEAGENT_VERSION, port: UInt16(VMLocation.defaultAgentListenPort),
-			caCert: try String(contentsOf: certificates.caCertURL, encoding: .ascii),
+			magicKeyHash: CakeConfig.magicKeyHash(magicKey),
+			caCert: agentCA,
 			serverCert: try String(contentsOf: certificates.serverCertURL, encoding: .ascii),
 			serverKey: try String(contentsOf: certificates.serverKeyURL, encoding: .ascii))
 		let agentBinary = try await Utilities.cakeagentWindowsBinary(runMode: runMode)
@@ -1578,6 +1591,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if result.status == 0 {
 			Logger(self).info("Agent installed on \(self.name), exit code: \(result.status)")
 			Logger(self).debug(result.output)
+
+			config.magicKey = magicKey
+			config.agentCA = agentCA
 		} else {
 			Logger(self).error("Agent installation failed on \(self.name), exit code: \(result.status)\n\(result.output)")
 

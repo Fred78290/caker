@@ -1,6 +1,7 @@
 import AppKit
 import ArgumentParser
 import CakeAgentLib
+import CryptoKit
 import Foundation
 import GRPCLib
 import NIOPortForwarding
@@ -64,6 +65,8 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	internal final class Config: @unchecked Sendable {
 		var data: LazyDictionary
 		var dirty: Bool
+		/// Read from a file, not built in memory.
+		var loaded: Bool = false
 
 		var serializedRepresentation: Data? {
 			self.data.jsonData
@@ -77,6 +80,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		init(contentsOf: URL) throws {
 			self.dirty = false
 			self.data = try Dictionary(contentsOf: contentsOf)
+			self.loaded = true
 		}
 
 		func save(to: URL) throws {
@@ -274,6 +278,20 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	public var agentInstalledFlags: String? {
 		set { self.cake["agentInstalledFlags"] = newValue }
 		get { self.cake["agentInstalledFlags"] as? String }
+	}
+
+	/// The password of this VM's agent. Set once the guest has its hash (agent install, cloud-init seed); without one,
+	/// host and agent only know each other by their certificates (mutual TLS).
+	public var magicKey: String? {
+		set { self.cake["magicKey"] = newValue }
+		get { self.cake["magicKey"] as? String }
+	}
+
+	/// The authority (PEM) of the certificate the guest's agent was installed with, recorded with `magicKey`: the VM stays
+	/// reachable when the host's certificates change.
+	public var agentCA: String? {
+		set { self.cake["agentCA"] = newValue }
+		get { self.cake["agentCA"] as? String }
 	}
 
 	/// An installed agent whose service flags (mounts, seamless windows) no longer match what the config asks for, e.g.
@@ -683,6 +701,12 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	}
 
 	public func save() throws {
+		// Each process saves its own copy as a whole: one that was read before the agent got its password must not erase it
+		if self.cake.dirty, self.cake.loaded, self.magicKey == nil, let stored = Self.agentCredentials(directory: self.locationURL) {
+			self.magicKey = stored.magicKey
+			self.agentCA = stored.ca
+		}
+
 		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
 	}
@@ -707,7 +731,59 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	}
 }
 
+/// What the host knows about one VM's agent besides its own certificates.
+public struct AgentCredentials: Equatable, Sendable {
+	public let magicKey: String
+	public let ca: String?
+}
+
 extension CakeConfig {
+	public static func generateMagicKey() -> String {
+		var generator = SystemRandomNumberGenerator()
+
+		return (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
+	}
+
+	/// What the guest stores for its password.
+	public static func magicKeyHash(_ magicKey: String) -> String {
+		SHA256.hash(data: Data(magicKey.utf8)).map { String(format: "%02x", $0) }.joined()
+	}
+
+	/// Read from the file every time: another process may have just installed the agent.
+	public static func agentCredentials(directory: URL) -> AgentCredentials? {
+		guard let data = try? Data(contentsOf: directory.appendingPathComponent(ConfigFileName.cake.rawValue)),
+			let cake = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			let magicKey = cake["magicKey"] as? String, magicKey.isEmpty == false
+		else {
+			return nil
+		}
+
+		return AgentCredentials(magicKey: magicKey, ca: cake["agentCA"] as? String)
+	}
+
+	/// The credentials of the VM whose agent listens on this socket, nil for any other address.
+	public static func agentCredentials(listeningAddress: URL, runMode: Utils.RunMode) -> AgentCredentials? {
+		guard listeningAddress.scheme == "unix" || listeningAddress.isFileURL else {
+			return nil
+		}
+
+		let socket = URL(fileURLWithPath: listeningAddress.path(percentEncoded: false))
+
+		// The socket is `agent` in the VM's folder, or `<vm>.agent` somewhere else when that path is too long
+		if socket.lastPathComponent == "agent" {
+			return self.agentCredentials(directory: socket.deletingLastPathComponent())
+		}
+
+		guard socket.pathExtension == "agent",
+			let location = try? StorageLocation(runMode: runMode).find(socket.deletingPathExtension().lastPathComponent),
+			location.agentURL.path(percentEncoded: false) == listeningAddress.path(percentEncoded: false)
+		else {
+			return nil
+		}
+
+		return self.agentCredentials(directory: location.rootURL)
+	}
+
 	public func resetMacAddress() {
 		self.macAddress = VZMACAddress.randomLocallyAdministered().string
 		self.networks = self.networks.map {

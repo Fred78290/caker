@@ -800,10 +800,11 @@ final class WindowsGuestTests: XCTestCase {
 	}
 
 	func testAgentUpdateScriptInstallsOrReplacesTheServiceAndDeletesItself() {
-		let script = WindowsInstallResources.agentUpdatePowerShell(version: "abc12345", port: 5000, caCert: "-----CA-----", serverCert: "-----SERVER-----", serverKey: "-----KEY-----")
+		let script = WindowsInstallResources.agentUpdatePowerShell(version: "abc12345", port: 5000, magicKeyHash: "0123abcd", caCert: "-----CA-----", serverCert: "-----SERVER-----", serverKey: "-----KEY-----")
 
 		XCTAssertTrue(script.contains("$agentVersion = 'abc12345'"))
 		XCTAssertTrue(script.contains("vsock://any:5000"))
+		XCTAssertTrue(script.contains("'magic.sha256' = '0123abcd'"), "written and compared with the certificates")
 		XCTAssertTrue(script.contains("-match ('is: ' + [regex]::Escape($agentVersion) + ',')"), "an agent that already has exactly this version is left alone")
 		XCTAssertTrue(script.contains("if ($sameVersion -and $sameCerts)"), "...but only when it also holds the certificates the host presents")
 		XCTAssertTrue(script.contains("function Test-Certs") && script.contains("$sameCerts = Test-Certs"), "the guest's certificates are compared with the host's")

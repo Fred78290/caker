@@ -62,6 +62,12 @@ struct BridgeVirtualDocument: FileDocument {
 			}
 
 			if let cakeConfig {
+				// The agent's password is not part of the document's settings: keep the one the VM has on disk
+				if cakeConfig.magicKey == nil, let agent = CakeConfig.agentCredentials(directory: self.attachedVirtualDocument.url) {
+					cakeConfig.magicKey = agent.magicKey
+					cakeConfig.agentCA = agent.ca
+				}
+
 				return try cakeConfig.fileWrapper()
 			}
 		}

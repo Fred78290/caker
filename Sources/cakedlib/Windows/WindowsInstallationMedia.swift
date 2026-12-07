@@ -26,6 +26,8 @@ public struct WindowsInstallationMedia {
 		var caCert: URL
 		var serverCert: URL
 		var serverKey: URL
+		/// SHA-256 of the VM's password, see `CakeConfig.magicKey`.
+		var magicKeyHash: String
 	}
 
 	/// The OpenSSH server (Win32-OpenSSH): Windows 11 ships the client only, and the server is a Feature on Demand that
@@ -444,6 +446,7 @@ public struct WindowsInstallationMedia {
 			try FileManager.default.copyItem(at: agent.caCert, to: certs.appendingPathComponent("ca.pem"))
 			try FileManager.default.copyItem(at: agent.serverCert, to: certs.appendingPathComponent("server.pem"))
 			try FileManager.default.copyItem(at: agent.serverKey, to: certs.appendingPathComponent("server.key"))
+			try agent.magicKeyHash.write(to: certs.appendingPathComponent("magic.sha256"), atomically: true, encoding: .ascii)
 		}
 
 		// macOS keeps extended attributes on FAT and exFAT in "._" files, which DISM trips over when it

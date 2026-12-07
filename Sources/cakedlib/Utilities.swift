@@ -1285,6 +1285,7 @@ public struct Utilities {
 
 	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, listeningAddress: URL, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let agent = CakeConfig.agentCredentials(listeningAddress: listeningAddress, runMode: runMode)
 
 		return try CakeAgentHelper.createClient(
 			on: on,
@@ -1293,7 +1294,9 @@ public struct Utilities {
 			caCert: certificates.caCertURL.path(percentEncoded: false),
 			tlsCert: certificates.clientCertURL.path(percentEncoded: false),
 			tlsKey: certificates.clientKeyURL.path(percentEncoded: false),
-			retries: retries
+			retries: retries,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca
 		)
 	}
 

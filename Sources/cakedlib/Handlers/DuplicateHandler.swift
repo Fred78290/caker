@@ -112,7 +112,10 @@ public struct DuplicateHandler {
 					runMode: runMode)
 
 				try? cdrom.delete()
+				// Its own password, delivered by the seed
+				config.magicKey = CakeConfig.generateMagicKey()
 				try cloudInit.createDefaultCloudInit(config: config, name: to, cdromURL: cdrom)
+				try config.save()
 			} else {
 				// Change mac address and network mode
 				_ = try resetMacAddress(tempLocation)

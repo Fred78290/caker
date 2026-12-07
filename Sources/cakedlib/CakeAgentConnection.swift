@@ -346,15 +346,16 @@ public final class CakeAgentConnection: Sendable {
 	let listeningAddress: URL
 	let timeout: Int64
 	let retries: ConnectionBackoff.Retries
+	let runMode: Utils.RunMode
 	let logger = Logger("CakeAgentConnection")
 
 	public convenience init(eventLoop: EventLoopGroup, listeningAddress: URL, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode) throws {
 		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 
-		self.init(eventLoop: eventLoop, listeningAddress: listeningAddress, certLocation: certLocation, timeout: timeout, retries: retries)
+		self.init(eventLoop: eventLoop, listeningAddress: listeningAddress, certLocation: certLocation, timeout: timeout, retries: retries, runMode: runMode)
 	}
 
-	public init(eventLoop: EventLoopGroup, listeningAddress: URL, caCert: String?, tlsCert: String?, tlsKey: String?, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited) {  // swiftlint:disable:this function_parameter_count
+	public init(eventLoop: EventLoopGroup, listeningAddress: URL, caCert: String?, tlsCert: String?, tlsKey: String?, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode = .current) {  // swiftlint:disable:this function_parameter_count
 		self.caCert = caCert
 		self.tlsCert = tlsCert
 		self.tlsKey = tlsKey
@@ -362,9 +363,10 @@ public final class CakeAgentConnection: Sendable {
 		self.timeout = timeout
 		self.listeningAddress = listeningAddress
 		self.retries = retries
+		self.runMode = runMode
 	}
 
-	public convenience init(eventLoop: EventLoopGroup, listeningAddress: URL, certLocation: CertificatesLocation, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited) {
+	public convenience init(eventLoop: EventLoopGroup, listeningAddress: URL, certLocation: CertificatesLocation, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode = .current) {
 		self.init(
 			eventLoop: eventLoop,
 			listeningAddress: listeningAddress,
@@ -372,10 +374,14 @@ public final class CakeAgentConnection: Sendable {
 			tlsCert: certLocation.clientCertURL.path(percentEncoded: false),
 			tlsKey: certLocation.clientKeyURL.path(percentEncoded: false),
 			timeout: timeout,
-			retries: retries)
+			retries: retries,
+			runMode: runMode)
 	}
 
 	public func createClient(interceptors: CakeAgentServiceClientInterceptorFactoryProtocol? = nil) throws -> CakeAgentClient {
+		// Read here, not at init: this connection object picks up an agent installed meanwhile
+		let agent = CakeConfig.agentCredentials(listeningAddress: self.listeningAddress, runMode: self.runMode)
+
 		return try CakeAgentHelper.createClient(
 			on: self.eventLoop,
 			listeningAddress: self.listeningAddress,
@@ -384,7 +390,9 @@ public final class CakeAgentConnection: Sendable {
 			tlsCert: self.tlsCert,
 			tlsKey: self.tlsKey,
 			retries: self.retries,
-			interceptors: interceptors)
+			interceptors: interceptors,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca)
 
 	}
 
@@ -726,6 +734,7 @@ public final class CakeAgentConnection: Sendable {
 
 	public static func createCakeAgentClient(on: EventLoop, listeningAddress: URL, timeout: Int, runMode: Utils.RunMode, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
 		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let agent = CakeConfig.agentCredentials(listeningAddress: listeningAddress, runMode: runMode)
 
 		return try CakeAgentHelper.createClient(
 			on: on,
@@ -734,6 +743,8 @@ public final class CakeAgentConnection: Sendable {
 			caCert: certLocation.caCertURL.path(percentEncoded: false),
 			tlsCert: certLocation.clientCertURL.path(percentEncoded: false),
 			tlsKey: certLocation.clientKeyURL.path(percentEncoded: false),
-			retries: retries)
+			retries: retries,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca)
 	}
 }

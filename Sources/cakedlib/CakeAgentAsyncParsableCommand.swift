@@ -54,6 +54,14 @@ extension CakeAgentEnvironment {
 		}
 		
 		if self.options.insecure == false {
+			// The VM's password goes to the VM's own socket only
+			if self.options.magicKey == nil, (self.options.address ?? "").isEmpty || self.options.address == listeningAddress.absoluteString {
+				let agent = CakeConfig.agentCredentials(listeningAddress: listeningAddress, runMode: runMode)
+
+				self.options.magicKey = agent?.magicKey
+				self.options.pinnedCA = agent?.ca
+			}
+
 			if self.options.caCert == nil {
 				self.options.caCert = certificates.caCertURL.path(percentEncoded: false)
 			}
