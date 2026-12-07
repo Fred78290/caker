@@ -5,6 +5,7 @@ import CryptoKit
 import Foundation
 import GRPCLib
 import NIOPortForwarding
+import Synchronization
 import System
 import Virtualization
 
@@ -65,8 +66,10 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	internal final class Config: @unchecked Sendable {
 		var data: LazyDictionary
 		var dirty: Bool
-		/// Read from a file, not built in memory.
+		/// Read from a file or written to one, not only built in memory.
 		var loaded: Bool = false
+		/// This copy set the agent's credentials itself and has not saved them yet.
+		var agentCredentialsChanged: Bool = false
 
 		var serializedRepresentation: Data? {
 			self.data.jsonData
@@ -87,6 +90,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 			if self.dirty {
 				try self.data.write(to: to)
 				self.dirty = false
+				self.loaded = true
 			}
 		}
 
@@ -283,14 +287,20 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	/// The password of this VM's agent. Set once the guest has its hash (agent install, cloud-init seed); without one,
 	/// host and agent only know each other by their certificates (mutual TLS).
 	public var magicKey: String? {
-		set { self.cake["magicKey"] = newValue }
+		set {
+			self.cake["magicKey"] = newValue
+			self.cake.agentCredentialsChanged = true
+		}
 		get { self.cake["magicKey"] as? String }
 	}
 
 	/// The authority (PEM) of the certificate the guest's agent was installed with, recorded with `magicKey`: the VM stays
 	/// reachable when the host's certificates change.
 	public var agentCA: String? {
-		set { self.cake["agentCA"] = newValue }
+		set {
+			self.cake["agentCA"] = newValue
+			self.cake.agentCredentialsChanged = true
+		}
 		get { self.cake["agentCA"] as? String }
 	}
 
@@ -700,15 +710,26 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.diskSize = from.diskSize
 	}
 
+	/// Takes the credentials of the folder's `cake.json`, unless this copy set its own: another process may have installed
+	/// the agent since this one was read.
+	public func refreshAgentCredentials(directory: URL) {
+		guard self.cake.agentCredentialsChanged == false, let stored = Self.agentCredentials(directory: directory) else {
+			return
+		}
+
+		self.cake["magicKey"] = stored.magicKey
+		self.cake["agentCA"] = stored.ca
+	}
+
 	public func save() throws {
-		// Each process saves its own copy as a whole: one that was read before the agent got its password must not erase it
-		if self.cake.dirty, self.cake.loaded, self.magicKey == nil, let stored = Self.agentCredentials(directory: self.locationURL) {
-			self.magicKey = stored.magicKey
-			self.agentCA = stored.ca
+		// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
+		if self.cake.dirty, self.cake.loaded {
+			self.refreshAgentCredentials(directory: self.locationURL)
 		}
 
 		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
+		self.cake.agentCredentialsChanged = false
 	}
 
 	public func fileWrapper() throws -> FileWrapper {
@@ -761,6 +782,13 @@ extension CakeConfig {
 		return AgentCredentials(magicKey: magicKey, ca: cake["agentCA"] as? String)
 	}
 
+	/// The VM folder of each agent socket this process has placed outside of it, the path there being too long for a socket.
+	private static let relocatedAgentSockets = Mutex<[String: URL]>([:])
+
+	static func agentSocket(_ socket: URL, belongsTo directory: URL) {
+		relocatedAgentSockets.withLock { $0[socket.path(percentEncoded: false)] = directory }
+	}
+
 	/// The credentials of the VM whose agent listens on this socket, nil for any other address.
 	public static func agentCredentials(listeningAddress: URL, runMode: Utils.RunMode) -> AgentCredentials? {
 		guard listeningAddress.scheme == "unix" || listeningAddress.isFileURL else {
@@ -772,6 +800,11 @@ extension CakeConfig {
 		// The socket is `agent` in the VM's folder, or `<vm>.agent` somewhere else when that path is too long
 		if socket.lastPathComponent == "agent" {
 			return self.agentCredentials(directory: socket.deletingLastPathComponent())
+		}
+
+		// A VM outside of the cake home is only known by the socket path computed for it
+		if let directory = relocatedAgentSockets.withLock({ $0[listeningAddress.path(percentEncoded: false)] }) {
+			return self.agentCredentials(directory: directory)
 		}
 
 		guard socket.pathExtension == "agent",

@@ -1500,10 +1500,10 @@ class CloudInit {
 
 		config.agentInstalledFlags = serviceFlags
 
-		// The seed carries the password's hash and, for a guest that has none yet, these certificates. A VM that already
-		// records the authority of its agent keeps it: its disk keeps the certificates it has.
+		// The seed carries the password's hash and the host's current certificates, which cloud-init writes over those of a
+		// disk that already has some (a duplicate): that authority is the one to record.
 		config.magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
-		config.agentCA = try config.agentCA ?? String(contentsOf: CertificatesLocation.createAgentCertificats(runMode: self.runMode).caCertURL, encoding: .ascii)
+		config.agentCA = try String(contentsOf: CertificatesLocation.createAgentCertificats(runMode: self.runMode).caCertURL, encoding: .ascii)
 
 		// create media
 		let media = try! ISOImageFileMedia(cdromURL, readOnly: false)

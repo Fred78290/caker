@@ -64,4 +64,50 @@ final class AgentMagicKeyTests: XCTestCase {
 
 		XCTAssertEqual(CakeConfig.agentCredentials(directory: self.directory), AgentCredentials(magicKey: "s3cret", ca: "CA PEM"))
 	}
+
+	/// A reinstall keeps the password and may change the authority: an older copy must not put the previous one back.
+	func testAnOlderCopyOfTheConfigDoesNotRestoreThePreviousAuthority() throws {
+		let installer = try CakeConfig(location: self.directory)
+
+		installer.magicKey = "s3cret"
+		installer.agentCA = "CA A"
+		try installer.save()
+
+		let older = try CakeConfig(location: self.directory)
+
+		installer.agentCA = "CA B"
+		try installer.save()
+
+		older.runningIP = "192.168.32.3"
+		older.agentInstalledFlags = ""
+		try older.save()
+
+		XCTAssertEqual(CakeConfig.agentCredentials(directory: self.directory), AgentCredentials(magicKey: "s3cret", ca: "CA B"))
+
+		// Nor the copy that wrote them first, once it is the older one
+		let other = try CakeConfig(location: self.directory)
+
+		other.magicKey = "another"
+		other.agentCA = "CA C"
+		try other.save()
+
+		installer.runningIP = "192.168.32.4"
+		try installer.save()
+
+		XCTAssertEqual(CakeConfig.agentCredentials(directory: self.directory), AgentCredentials(magicKey: "another", ca: "CA C"))
+	}
+
+	/// A VM outside of the cake home, too deep for a socket in its own folder.
+	func testCredentialsAreFoundForAVMWhoseSocketIsElsewhere() throws {
+		let name = "magic-\(UUID().uuidString.prefix(8))"
+		let root = self.directory.appendingPathComponent(String(repeating: "d", count: 100), isDirectory: true).appendingPathComponent("\(name).cakedvm", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+		try "{\"magicKey\": \"s3cret\", \"agentCA\": \"CA PEM\"}".write(to: root.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+
+		let socket = VMLocation(rootURL: root, template: false).agentURL
+
+		XCTAssertEqual(socket.lastPathComponent, "\(name).agent", "the path must be too long for this test to mean anything")
+		XCTAssertEqual(CakeConfig.agentCredentials(listeningAddress: socket, runMode: .user), AgentCredentials(magicKey: "s3cret", ca: "CA PEM"))
+	}
 }

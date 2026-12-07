@@ -6614,7 +6614,7 @@
 			repositoryURL = "https://github.com/Fred78290/cakeagent.git";
 			requirement = {
 				kind = revision;
-				revision = ab5782964c39551c50b90126bc421b81e48234ec;
+				revision = bb7780b3ffeaaa88d2b691a07caa1eec1b3aa132;
 			};
 		};
 		9BF5531C301BBD0B009E3920 /* XCRemoteSwiftPackageReference "LogManager" */ = {

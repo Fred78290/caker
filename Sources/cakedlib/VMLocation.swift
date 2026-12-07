@@ -262,7 +262,13 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public var agentURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
+		let socket = rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
+
+		if socket.lastPathComponent != "agent" {
+			CakeConfig.agentSocket(socket, belongsTo: rootURL)
+		}
+
+		return socket
 	}
 
 	public var serviceURL: URL {
@@ -1330,17 +1336,18 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
+		// Its own name, so that one install can't remove the script another has just uploaded
+		let remoteScript = "/tmp/\(tempFileURL.lastPathComponent)"
+
 		// Through perform, like the login: cancelling the caller interrupts the transfers and the install
 		try await ssh.perform { ssh in
 			_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
-			// The script embeds the agent's server key: private in the guest too. A copy left there by an earlier install
-			// would keep its own permissions.
-			_ = try ssh.capture("rm -f /tmp/install-agent.sh")
-			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o700))
+			// The script embeds the agent's server key: private in the guest too
+			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: remoteScript, permissions: .init(rawValue: 0o700))
 		}
 
 		// The installer's own exit status is the command's: `| tee` would replace it with tee's (sh has no pipefail).
-		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '/tmp/install-agent.sh > ~/install-agent.log 2>&1; status=$?; rm -f /tmp/install-agent.sh; cat ~/install-agent.log; exit $status'"
+		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '\(remoteScript) > ~/install-agent.log 2>&1; status=$?; rm -f \(remoteScript) /tmp/install-agent.sh; cat ~/install-agent.log; exit $status'"
 		let result = try await ssh.perform { try $0.capture(cmd) }
 
 		if result.status == 0 {

@@ -23,9 +23,10 @@ public struct WindowsInstallationMedia {
 	/// What the cakeagent service needs: the Windows build of the agent and the certificates it authenticates clients with.
 	struct CakeAgent {
 		var executable: URL
-		var caCert: URL
-		var serverCert: URL
-		var serverKey: URL
+		/// PEM contents, not files: what is recorded for the VM is what goes on the media, even if the files change meanwhile.
+		var caCert: Data
+		var serverCert: Data
+		var serverKey: Data
 		/// SHA-256 of the VM's password, see `CakeConfig.magicKey`.
 		var magicKeyHash: String
 	}
@@ -443,9 +444,9 @@ public struct WindowsInstallationMedia {
 
 			try FileManager.default.createDirectory(at: certs, withIntermediateDirectories: true)
 			try FileManager.default.copyItem(at: agent.executable, to: caker.appendingPathComponent("cakeagent.exe"))
-			try FileManager.default.copyItem(at: agent.caCert, to: certs.appendingPathComponent("ca.pem"))
-			try FileManager.default.copyItem(at: agent.serverCert, to: certs.appendingPathComponent("server.pem"))
-			try FileManager.default.copyItem(at: agent.serverKey, to: certs.appendingPathComponent("server.key"))
+			try agent.caCert.write(to: certs.appendingPathComponent("ca.pem"))
+			try agent.serverCert.write(to: certs.appendingPathComponent("server.pem"))
+			try agent.serverKey.write(to: certs.appendingPathComponent("server.key"))
 			try agent.magicKeyHash.write(to: certs.appendingPathComponent("magic.sha256"), atomically: true, encoding: .ascii)
 		}
 
