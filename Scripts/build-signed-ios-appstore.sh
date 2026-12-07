@@ -7,12 +7,12 @@
 #
 # Upload the result like the macOS package:
 #   PKG_PATH=build/appstore-ios/Caker.ipa APPSTORE_PLATFORM=ios .ci/upload-appstore.sh
-# and submit it for review with .ci/submit-appstore-review.py (APPSTORE_PLATFORM=ios selects the iOS app,
-# com.aldunelabs.caker.mobile, which must exist in App Store Connect).
+# and submit it for review with .ci/submit-appstore-review.py (APPSTORE_PLATFORM=ios selects the iOS platform of
+# the com.aldunelabs.caker app, shared with the Mac app, which must exist in App Store Connect).
 #
 # Signing (team TEAM_ID from .env, else LE7988HTRN):
 # - default: automatic signing with -allowProvisioningUpdates. The first run registers the App ID
-#   com.aldunelabs.caker.mobile and creates its App Store profile on the developer account. With
+#   com.aldunelabs.caker if needed and creates its iOS App Store profile on the developer account. With
 #   APP_STORE_CONNECT_API_KEY_ID and APP_STORE_CONNECT_API_KEY_ISSUER_ID set (key in
 #   ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, as for the macOS upload), xcodebuild uses that key instead
 #   of an account signed in to Xcode, which is what a CI runner needs.
@@ -37,7 +37,7 @@ export NO_SIGN=${NO_SIGN:-0}
 
 PROJECT="${PROJECT_ROOT}/iOS/CakerMobile.xcodeproj"
 SCHEME=CakerMobile
-BUNDLE_ID=com.aldunelabs.caker.mobile
+BUNDLE_ID=com.aldunelabs.caker
 ARCHIVE="${OUTDIR}/CakerMobile.xcarchive"
 DERIVED_DATA="${PROJECT_ROOT}/.appstore/ios"
 EXPORT_OPTIONS="${OUTDIR}/ExportOptions.plist"

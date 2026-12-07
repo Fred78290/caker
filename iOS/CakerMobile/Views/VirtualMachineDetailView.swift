@@ -210,7 +210,7 @@ struct VirtualMachineDetailView: View {
 	private func actionButtons(_ vm: VirtualMachineSummary) -> some View {
 		let busy = session.busy.contains(vm.name)
 
-		return HStack(spacing: 10) {
+		return HStack(alignment: .top, spacing: 10) {
 			ForEach(VirtualMachineAction.allCases) { action in
 				Button {
 					if action.isDestructive {
@@ -222,9 +222,13 @@ struct VirtualMachineDetailView: View {
 					VStack(spacing: 4) {
 						Image(systemName: action.systemImage)
 							.font(.title3)
+							.frame(minHeight: 24) // same height for every symbol, so the labels line up
 						Text(action.title)
 							.font(.caption2)
-							.lineLimit(1)
+							// Two words wrap rather than being cut off on a narrow screen ("Forcer l'arrêt");
+							// a single word only shrinks, so it is never split.
+							.lineLimit(action.title.contains(" ") ? 2 : 1)
+							.multilineTextAlignment(.center)
 							.minimumScaleFactor(0.7)
 					}
 					.frame(maxWidth: .infinity)

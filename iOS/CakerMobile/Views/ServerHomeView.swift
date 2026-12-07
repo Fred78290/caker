@@ -62,6 +62,8 @@ struct ServerHomeView: View {
 				ImageCacheView(session: session)
 			}
 		}
+		// A large title under the section picker's inset comes out blank or blurred on iOS 27.
+		.navigationBarTitleDisplayMode(.inline)
 		.safeAreaInset(edge: .top, spacing: 0) {
 			Picker("Section", selection: $section) {
 				ForEach(ServerSection.allCases) { section in
