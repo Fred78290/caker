@@ -21,6 +21,13 @@ final class VMNetControlServerCertificateTests: XCTestCase {
 
 		self.previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
 		setenv("CAKE_HOME", self.home.path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
+
+		// These tests regenerate the agent certificates and leave a broken pair behind: without the reset the home an earlier test
+		// cached would get them, and the network running there could not be stopped any more. Never go on with another home.
+		let used = try Utils.getHome(runMode: .user).lastPathComponent
+
+		_ = try XCTUnwrap(used == self.home.lastPathComponent ? used : nil, "The test would write its certificates into \(used)")
 	}
 
 	override func tearDown() {
@@ -30,6 +37,7 @@ final class VMNetControlServerCertificateTests: XCTestCase {
 			unsetenv("CAKE_HOME")
 		}
 
+		Utils.resetHomeCache()
 		try? FileManager.default.removeItem(at: self.home)
 	}
 
