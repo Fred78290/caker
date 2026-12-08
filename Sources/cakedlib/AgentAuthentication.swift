@@ -77,11 +77,11 @@ public enum AgentAuthentication {
 		if let pinnedCA, pinnedCA.isEmpty == false {
 			trustRoots = .certificates(try NIOSSLCertificate.fromPEMBytes(Array(pinnedCA.utf8)))
 		} else {
-			trustRoots = .certificates([try NIOSSLCertificate(file: caCert, format: .pem)])
+			trustRoots = .certificates(try NIOSSLCertificate.fromPEMFile(caCert))
 		}
 
 		configuration.tlsConfiguration = GRPCTLSConfiguration.makeClientConfigurationBackedByNIOSSL(
-			certificateChain: [.certificate(try NIOSSLCertificate(file: tlsCert, format: .pem))],
+			certificateChain: try NIOSSLCertificate.fromPEMFile(tlsCert).map { .certificate($0) },
 			privateKey: .privateKey(try NIOSSLPrivateKey(file: tlsKey, format: .pem)),
 			trustRoots: trustRoots,
 			certificateVerification: .noHostnameVerification)
