@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Authentication with the agent of VM %@ failed. Reinstall it with: cakectl agent install %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'authentification auprès de l'agent de la VM %@ a échoué. Réinstallez-le avec : cakectl agent install %@"
+          }
+        }
+      }
+    },
     "" : {
       "localizations" : {
         "fr" : {

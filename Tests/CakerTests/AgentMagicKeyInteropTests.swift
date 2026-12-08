@@ -97,6 +97,19 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 		try JSONSerialization.data(withJSONObject: cake).write(to: self.vm.appendingPathComponent("cake.json"))
 	}
 
+	/// The check made before a shell: `false` when it reports refused credentials.
+	private func passesAuthenticationCheck() async -> Bool {
+		do {
+			try await AgentAuthentication.check(location: VMLocation(rootURL: self.vm, template: false), runMode: .user)
+
+			return true
+		} catch {
+			XCTAssertTrue(error.reason.contains("agent install"), "unexpected failure: \(error.reason)")
+
+			return false
+		}
+	}
+
 	private func reachesAgent() throws -> Bool {
 		let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: VMLocation(rootURL: self.vm, template: false), timeout: 3, runMode: .user, retries: .none)
 		let result = try? connection.info(callOptions: CallOptions(timeLimit: .timeout(.seconds(5)))).wait()
@@ -146,5 +159,73 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 		XCTAssertFalse(try self.reachesAgent(), "wrong password and foreign certificate")
 		try self.configure(magicKey: nil)
 		XCTAssertFalse(try self.reachesAgent(), "without a password, new certificates still break the VM")
+	}
+
+	private func assertCheck(_ passes: Bool, _ message: String, line: UInt = #line) async {
+		let started = Date()
+		let passed = await self.passesAuthenticationCheck()
+
+		XCTAssertEqual(passed, passes, message, line: line)
+		XCTAssertLessThan(Date().timeIntervalSince(started), 2, "too slow: \(message)", line: line)
+	}
+
+	func testRefusedCredentialsAreReportedBeforeAShell() async throws {
+		try FileManager.default.createDirectory(at: self.vm, withIntermediateDirectories: true)
+		try FileManager.default.createDirectory(at: self.guest, withIntermediateDirectories: true)
+
+		let certificates = try CertificatesLocation.createAgentCertificats(runMode: .user)
+
+		for url in [certificates.caCertURL, certificates.serverCertURL, certificates.serverKeyURL] {
+			try FileManager.default.copyItem(at: url, to: self.guest.appendingPathComponent(url.lastPathComponent))
+		}
+
+		try self.configure(magicKey: nil)
+		await self.assertCheck(true, "no agent socket yet: the shell waits for it as before")
+
+		try self.startAgent()
+		await self.assertCheck(true, "mutual TLS")
+
+		try CakeConfig.magicKeyHash("s3cret").write(to: self.guest.appendingPathComponent("magic.sha256"), atomically: true, encoding: .ascii)
+		try self.startAgent()
+
+		let renewed = try CertificatesLocation.createAgentCertificats(runMode: .user, force: true)
+
+		try self.configure(magicKey: "s3cret")
+		await self.assertCheck(true, "the password")
+		try self.configure(magicKey: "wrong")
+		await self.assertCheck(false, "the agent refuses both the password and the certificate")
+		try self.configure(magicKey: "s3cret", agentCA: renewed.caCertURL)
+		await self.assertCheck(false, "this host refuses the guest's certificate")
+		try self.configure(magicKey: nil)
+		await self.assertCheck(false, "new host certificates and no password")
+
+		// An agent without password refusing the host's new client certificate, by a TLS alert
+		try FileManager.default.removeItem(at: self.guest.appendingPathComponent("magic.sha256"))
+		try self.startAgent()
+		try self.configure(magicKey: "unused")
+		await self.assertCheck(false, "mutual TLS with a certificate the agent doesn't know")
+
+		// What the VM's socket does while the guest's agent is not listening: accepts, then closes
+		self.stopAgent()
+
+		let proxy = Process()
+
+		proxy.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+		proxy.arguments = [
+			"-c", "import socket,sys\ns=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(8)\nwhile True:\n c,_=s.accept(); c.close()",
+			self.vm.appendingPathComponent("agent").path,
+		]
+		try proxy.run()
+
+		defer {
+			proxy.terminate()
+			proxy.waitUntilExit()
+		}
+
+		for _ in 0..<50 where FileManager.default.fileExists(atPath: self.vm.appendingPathComponent("agent").path) == false {
+			try await Task.sleep(nanoseconds: 100_000_000)
+		}
+
+		await self.assertCheck(true, "an agent that isn't up yet is not an authentication failure")
 	}
 }

@@ -50,6 +50,10 @@ struct Exec: CakeAgentAsyncParsableCommand {
 	}
 
 	func run(on: EventLoopGroup, helper: CakeAgentHelper, callOptions: CallOptions?) async throws {
+		// For a VM already running, the start below waits for its address through the agent: refused credentials would
+		// hold it until it times out. A VM that isn't up yet passes, and is checked again once started.
+		try await self.checkAgentAuthentication()
+
 		guard let result = try? CakedLib.StartHandler.startVM(name: self.execute.name, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: self.execute.waitIPTimeout, startMode: self.execute.foreground ? .foreground : .background, gcd: false, recoveryMode: false, runMode: self.common.runMode) else {
 			Logger.appendNewLine(self.common.format.render("Failed to start VM"))
 
@@ -57,6 +61,8 @@ struct Exec: CakeAgentAsyncParsableCommand {
 		}
 
 		if result.started {
+			try await self.checkAgentAuthentication()
+
 			var arguments = self.execute.arguments
 			let command = arguments.remove(at: 0)
 
