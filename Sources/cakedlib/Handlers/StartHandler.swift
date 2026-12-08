@@ -297,7 +297,14 @@ public struct StartHandler {
 				ip = try internalStartVM(location: location, screenSize: screenSize, vncPassword: vncPassword, vncPort: vncPort, waitIPTimeout: waitIPTimeout, startMode: startMode, gcd: gcd, recoveryMode: recoveryMode, runMode: runMode, promise: promise)
 			}
 
-			return StartedReply(name: location.name, ip: ip, started: true, reason: String(localized: "VM started"))
+			var reason = String(localized: "VM started")
+
+			// Started, but nothing that goes through the agent will work: say so
+			if (try? location.config().agent) == true, AgentAuthentication.isRefused(location: location, runMode: runMode) {
+				reason = AgentAuthentication.failureReason(name: location.name)
+			}
+
+			return StartedReply(name: location.name, ip: ip, started: true, reason: reason)
 		} catch {
 			return StartedReply(name: location.name, ip: String.empty, started: false, reason: error.reason)
 		}

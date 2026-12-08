@@ -86,8 +86,8 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 	}
 
 	/// What the VM's config says about its agent: with a password, the guest's own authority unless told otherwise.
-	private func configure(magicKey: String?, agentCA: URL? = nil) throws {
-		var cake: [String: Any] = [:]
+	private func configure(magicKey: String?, agentCA: URL? = nil, extra: [String: Any] = [:]) throws {
+		var cake: [String: Any] = extra
 
 		if let magicKey {
 			cake["magicKey"] = magicKey
@@ -227,5 +227,59 @@ final class AgentMagicKeyInteropTests: XCTestCase {
 		}
 
 		await self.assertCheck(true, "an agent that isn't up yet is not an authentication failure")
+	}
+
+	func testAStartStopsWaitingForAnAgentThatRefusesTheHost() throws {
+		#if !USE_DHCP_SERVER
+			// Only these builds read the lease table of a network, the one a test can write
+			throw XCTSkip("build with USE_DHCP_SERVER=1")
+		#endif
+
+		try FileManager.default.createDirectory(at: self.vm, withIntermediateDirectories: true)
+		try FileManager.default.createDirectory(at: self.guest, withIntermediateDirectories: true)
+
+		let certificates = try CertificatesLocation.createAgentCertificats(runMode: .user)
+
+		for url in [certificates.caCertURL, certificates.serverCertURL, certificates.serverKeyURL] {
+			try FileManager.default.copyItem(at: url, to: self.guest.appendingPathComponent(url.lastPathComponent))
+		}
+
+		try CakeConfig.magicKeyHash("s3cret").write(to: self.guest.appendingPathComponent("magic.sha256"), atomically: true, encoding: .ascii)
+		try self.startAgent()
+		_ = try CertificatesLocation.createAgentCertificats(runMode: .user, force: true)
+
+		// A VM that looks running, with a lease in the table of its network
+		let mac = "02:aa:bb:cc:dd:ee"
+		let config: [String: Any] = [
+			"version": 1, "os": "linux", "arch": "arm64", "cpuCount": 1, "cpuCountMin": 1, "memorySize": 536_870_912, "memorySizeMin": 536_870_912,
+			"macAddress": mac, "display": ["width": 1024, "height": 768],
+		]
+		let network = self.home.appendingPathComponent("net/default", isDirectory: true)
+
+		try JSONSerialization.data(withJSONObject: config).write(to: self.vm.appendingPathComponent("config.json"))
+		try "\(getpid())".write(to: self.vm.appendingPathComponent("run.pid"), atomically: true, encoding: .ascii)
+		try FileManager.default.createDirectory(at: network, withIntermediateDirectories: true)
+		try "{\n\tname=probe\n\tip_address=192.168.32.77\n\thw_address=1,\(mac)\n\tidentifier=1,\(mac)\n\tlease=0xf0000000\n}\n"
+			.write(to: network.appendingPathComponent("dhcpd_leases"), atomically: true, encoding: .ascii)
+
+		let location = VMLocation(rootURL: self.vm, template: false)
+
+		try self.configure(magicKey: "wrong", extra: ["macAddress": mac])
+		XCTAssertTrue(AgentAuthentication.isRefused(location: location, runMode: .user))
+
+		let started = Date()
+
+		XCTAssertEqual(try location.waitIPWithAgent(wait: 60, runMode: .user, refusalGrace: 3), "192.168.32.77")
+		XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 3, "the refusal has to last")
+		XCTAssertLessThan(Date().timeIntervalSince(started), 15, "not the whole wait")
+
+		// Accepted credentials: the address is the agent's own (this Mac's, here)
+		try self.configure(magicKey: "s3cret", extra: ["macAddress": mac])
+		XCTAssertFalse(AgentAuthentication.isRefused(location: location, runMode: .user))
+		XCTAssertNotEqual(try location.waitIPWithAgent(wait: 10, runMode: .user, refusalGrace: 0), "192.168.32.77")
+
+		// An agent that isn't up is waited for, lease or not
+		self.stopAgent()
+		XCTAssertThrowsError(try location.waitIPWithAgent(wait: 3, runMode: .user, refusalGrace: 0))
 	}
 }

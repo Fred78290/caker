@@ -27,14 +27,34 @@ public enum AgentAuthentication {
 	/// This host refusing the guest's certificate, or the alerts the guest sends about the host's one.
 	private static let refusals = ["CERTIFICATE_VERIFY_FAILED", "ALERT_UNKNOWN_CA", "ALERT_BAD_CERTIFICATE", "ALERT_CERTIFICATE_", "ALERT_DECRYPT_ERROR"]
 
+	static func failureReason(name: String) -> String {
+		String(format: String(localized: "Authentication with the agent of VM %@ failed. Reinstall it with: cakectl agent install %@"), name, name)
+	}
+
+	/// Whether the agent of the VM, or this host, refuses the other's credentials. Blocks: not for an event loop.
+	public static func isRefused(location: VMLocation, runMode: Utils.RunMode) -> Bool {
+		(try? self.probe(location: location, runMode: runMode, timeout: 3).wait()) ?? false
+	}
+
 	/// Throws when the agent, or this host, refuses the other's credentials. Anything else returns: an agent that is not
 	/// listening yet is what the caller already waits for.
 	public static func check(location: VMLocation, runMode: Utils.RunMode, timeout: Int64 = 3) async throws {
+		if try await self.probe(location: location, runMode: runMode, timeout: timeout).get() {
+			throw ServiceError(self.failureReason(name: location.name))
+		}
+	}
+
+	static func check(name: String, listeningAddress: URL, caCert: String, tlsCert: String, tlsKey: String, magicKey: String?, pinnedCA: String?, timeout: Int64 = 3) async throws {  // swiftlint:disable:this function_parameter_count
+		if try await self.probe(listeningAddress: listeningAddress, caCert: caCert, tlsCert: tlsCert, tlsKey: tlsKey, magicKey: magicKey, pinnedCA: pinnedCA, timeout: timeout).get() {
+			throw ServiceError(self.failureReason(name: name))
+		}
+	}
+
+	private static func probe(location: VMLocation, runMode: Utils.RunMode, timeout: Int64) throws -> EventLoopFuture<Bool> {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 		let agent = CakeConfig.agentCredentials(directory: location.rootURL)
 
-		try await self.check(
-			name: location.name,
+		return try self.probe(
 			listeningAddress: location.agentURL,
 			caCert: certificates.caCertURL.path(percentEncoded: false),
 			tlsCert: certificates.clientCertURL.path(percentEncoded: false),
@@ -45,7 +65,7 @@ public enum AgentAuthentication {
 	}
 
 	// The TLS settings are those of `CakeAgentHelper.createClient`, which gives no way to see a connection's errors.
-	static func check(name: String, listeningAddress: URL, caCert: String, tlsCert: String, tlsKey: String, magicKey: String?, pinnedCA: String?, timeout: Int64 = 3) async throws {  // swiftlint:disable:this function_parameter_count
+	private static func probe(listeningAddress: URL, caCert: String, tlsCert: String, tlsKey: String, magicKey: String?, pinnedCA: String?, timeout: Int64) throws -> EventLoopFuture<Bool> {  // swiftlint:disable:this function_parameter_count
 		let errors = Errors()
 		let target: ConnectionTarget =
 			listeningAddress.scheme == "tcp"
@@ -77,18 +97,16 @@ public enum AgentAuthentication {
 
 		// The cheapest call there is; an agent without it answers "unimplemented", which still means it let us in.
 		let call = CakeAgentClient(channel: connection).ping(.with { $0.message = "authentication" }, callOptions: options)
-		let status = try? await call.status.get()
 
-		try? await connection.close().get()
+		return call.status.map { Optional($0.code) }.recover { _ in nil }.flatMap { code in
+			let refused = errors.all.contains { error in
+				let description = String(describing: error)
 
-		let refused = errors.all.contains { error in
-			let description = String(describing: error)
+				return self.refusals.contains { description.contains($0) }
+			}
+			let unauthenticated = code == .unauthenticated
 
-			return self.refusals.contains { description.contains($0) }
-		}
-
-		if refused || status?.code == .unauthenticated {
-			throw ServiceError(String(format: String(localized: "Authentication with the agent of VM %@ failed. Reinstall it with: cakectl agent install %@"), name, name))
+			return connection.close().recover { _ in }.map { refused || unauthenticated }
 		}
 	}
 }

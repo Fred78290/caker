@@ -1075,7 +1075,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	public func waitIPWithAgent(wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil) throws -> String {
+	/// An agent that refuses this host never will answer. A rebuilt copy can do so for a moment, while its first boot writes
+	/// the new credentials, so the refusal has to last `refusalGrace` seconds. The address then comes from the DHCP/ARP
+	/// tables and the VM stays up: stopping it would leave nothing to run `agent install` on.
+	public func waitIPWithAgent(wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil, refusalGrace: TimeInterval = 30) throws -> String {
+		var refusedSince: Date? = nil
 		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 5, runMode: runMode, retries: .none)
 		let start: Date = Date.now
 		var count = 0
@@ -1097,11 +1101,27 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 					}
 
 					Logger(self).debug("Agent of VM \(self.name) answered with no IP address yet, attempt \(count)")
+					refusedSince = nil
 				case .failure(let error):
 					Logger(self).trace("Agent of VM \(self.name) failed, attempt \(count): \(error)")
 				}
 			} catch {
 				Logger(self).debug("Agent of VM \(self.name) not reachable, attempt \(count): \(error)")
+			}
+
+			if AgentAuthentication.isRefused(location: self, runMode: runMode) {
+				let since = refusedSince ?? attemptStart
+
+				refusedSince = since
+
+				// Without an address in the tables the wait goes on, as it would have
+				if Date.now.timeIntervalSince(since) >= refusalGrace, let runningIP = try? self.waitIPWithLease(config: self.config(), wait: 1, runMode: runMode, startedProcess: startedProcess) {
+					Logger(self).warn(AgentAuthentication.failureReason(name: self.name))
+
+					return runningIP
+				}
+			} else {
+				refusedSince = nil
 			}
 
 			// Don't spin while the connection is refused at once
