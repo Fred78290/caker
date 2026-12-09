@@ -178,6 +178,11 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 	public var availableAgentVersion: String? {
 		agentVersion.isEmpty || installerAgentVersion.isEmpty || agentVersion == installerAgentVersion ? nil : installerAgentVersion
 	}
+
+	/// True when the guest already runs the version the service installs: running the install again is a reinstall.
+	public var agentIsCurrent: Bool {
+		!agentVersion.isEmpty && agentVersion == installerAgentVersion
+	}
 }
 
 /// CPU and memory of a running VM, pushed by the GrandCentralDispatcher stream.

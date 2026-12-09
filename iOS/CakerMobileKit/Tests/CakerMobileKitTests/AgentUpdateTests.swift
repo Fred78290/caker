@@ -17,4 +17,12 @@ final class AgentUpdateTests: XCTestCase {
 		XCTAssertNil(details(agent: "", installer: "v1.0.347").availableAgentVersion, "an agent that didn't answer")
 		XCTAssertNil(details(agent: "v1.0.347", installer: "").availableAgentVersion, "a caked that doesn't say")
 	}
+
+	func testTheInstallIsAReinstallOnlyWhenTheVersionsMatch() {
+		XCTAssertTrue(details(agent: "v1.0.347", installer: "v1.0.347").agentIsCurrent)
+		XCTAssertFalse(details(agent: "v1.0.340", installer: "v1.0.347").agentIsCurrent)
+		XCTAssertFalse(details(agent: "", installer: "").agentIsCurrent, "no version known on either side")
+		XCTAssertFalse(details(agent: "", installer: "v1.0.347").agentIsCurrent, "an agent that didn't answer")
+		XCTAssertFalse(details(agent: "v1.0.347", installer: "").agentIsCurrent, "a caked that doesn't say")
+	}
 }

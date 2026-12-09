@@ -2699,6 +2699,16 @@
         }
       }
     },
+    "Reinstall Agent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinstaller l’agent"
+          }
+        }
+      }
+    },
     "Remote access" : {
       "localizations" : {
         "fr" : {

@@ -207,7 +207,11 @@ struct VirtualMachineDetailView: View {
 			}
 		} label: {
 			HStack {
-				Label("Update Agent", systemImage: "arrow.down.circle")
+				if details?.agentIsCurrent == true {
+					Label("Reinstall Agent", systemImage: "arrow.clockwise.circle")
+				} else {
+					Label("Update Agent", systemImage: "arrow.down.circle")
+				}
 
 				Spacer()
 
