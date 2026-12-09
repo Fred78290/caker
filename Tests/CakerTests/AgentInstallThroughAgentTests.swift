@@ -19,18 +19,36 @@ final class AgentInstallThroughAgentTests: XCTestCase {
 	}
 
 	func testLauncherIsValidShell() throws {
-		let result = try run("sh -n <<'EOF'\n\(VMLocation.agentInstallLauncher())\nEOF")
+		let result = try run("sh -n <<'EOF'\n\(VMLocation.agentInstallLauncher(VMLocation.AgentInstallPaths()))\nEOF")
 
 		XCTAssertEqual(result.status, 0, result.output)
 	}
 
 	func testLauncherHandsTheInstallOverToADetachedUnit() {
-		let launcher = VMLocation.agentInstallLauncher()
+		let paths = VMLocation.AgentInstallPaths()
+		let launcher = VMLocation.agentInstallLauncher(paths)
 
 		XCTAssertTrue(launcher.contains("systemd-run --no-block"), "the service stop must not kill the install")
 		XCTAssertTrue(launcher.contains("setsid"), "no systemd: a detached shell")
-		XCTAssertTrue(launcher.contains(VMLocation.agentInstallScriptPath))
-		XCTAssertTrue(launcher.contains(VMLocation.agentInstallStatusPath))
+		XCTAssertTrue(launcher.contains(paths.script))
+		XCTAssertTrue(launcher.contains(paths.status))
+		XCTAssertTrue(launcher.contains("--unit=\(paths.unit)"))
+	}
+
+	/// Two installs never share a file or a unit, and everything one leaves is removed by its own cleanup.
+	func testEveryInstallHasItsOwnPaths() {
+		let first = VMLocation.AgentInstallPaths()
+		let second = VMLocation.AgentInstallPaths()
+
+		XCTAssertNotEqual(first.script, second.script)
+		XCTAssertNotEqual(first.status, second.status)
+		XCTAssertNotEqual(first.log, second.log)
+		XCTAssertNotEqual(first.unit, second.unit)
+
+		for path in [first.script, first.status, first.log] {
+			XCTAssertTrue(first.cleanup.contains(path))
+			XCTAssertFalse(second.cleanup.contains(path))
+		}
 	}
 
 	/// The part of the launcher that runs the script: the status file appears only once the install is over, with its exit code,
@@ -41,6 +59,7 @@ final class AgentInstallThroughAgentTests: XCTestCase {
 		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 		defer { try? FileManager.default.removeItem(at: directory) }
 
+		let paths = VMLocation.AgentInstallPaths()
 		let script = directory.appendingPathComponent("install.sh").path
 		let status = directory.appendingPathComponent("status").path
 		let log = directory.appendingPathComponent("install.log").path
@@ -48,11 +67,11 @@ final class AgentInstallThroughAgentTests: XCTestCase {
 		try "echo working; exit 3".write(toFile: script, atomically: true, encoding: .utf8)
 
 		// The work line of the launcher, with the guest paths replaced by the temporary ones
-		let work = VMLocation.agentInstallLauncher()
+		let work = VMLocation.agentInstallLauncher(paths)
 			.split(separator: "\n").first { $0.hasPrefix("work=") }!
-			.replacingOccurrences(of: VMLocation.agentInstallScriptPath, with: script)
-			.replacingOccurrences(of: VMLocation.agentInstallStatusPath, with: status)
-			.replacingOccurrences(of: VMLocation.agentInstallLogPath, with: log)
+			.replacingOccurrences(of: paths.script, with: script)
+			.replacingOccurrences(of: paths.status, with: status)
+			.replacingOccurrences(of: paths.log, with: log)
 
 		let result = try run("\(work); eval \"$work\"")
 
