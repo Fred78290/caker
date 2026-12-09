@@ -30,4 +30,6 @@ CI workflows run only on `push` and `workflow_dispatch`, never on `pull_request`
 
 Edit `wiki/`, not `docs/` (generated). A new wiki page also needs a line in `Scripts/sync-docs-from-wiki.sh`.
 
-Full project notes are in `CLAUDE.md`. Do not rely on it for review; the rules above are what matter.
+## Do not use `CLAUDE.md`
+
+`CLAUDE.md` (about 430 KB) is written for Claude Code, not for Copilot. Do not load, read, quote or follow it, for code review or for any other task: this file is the complete set of instructions for Copilot, and `CLAUDE.md` is far larger than the prompt allows. If a rule seems to be missing here, do not look for it in `CLAUDE.md`; report the doubt in the review instead.
