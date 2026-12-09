@@ -263,6 +263,8 @@ public struct VMBuilder {
 					runMode: runMode)
 
 				try cloudInit.createDefaultCloudInit(config: config, name: vmName, cdromURL: URL(fileURLWithPath: cloudInitIso, relativeTo: location.configURL))
+				// What the seed carries (agent password, service flags) is recorded by writing it
+				try config.save()
 			}
 
 			#if arch(arm64)

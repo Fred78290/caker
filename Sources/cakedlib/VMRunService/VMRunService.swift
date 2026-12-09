@@ -189,6 +189,8 @@ class VMRunService: NSObject {
 	}
 
 	func createCakeAgentHelper(retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentHelper {
+		let agent = CakeConfig.agentCredentials(directory: self.vm.location.rootURL)
+
 		return try CakeAgentHelper(
 			on: self.group.next(),
 			listeningAddress: self.vm.location.agentURL,
@@ -196,7 +198,9 @@ class VMRunService: NSObject {
 			caCert: self.certLocation.caCertURL.path(percentEncoded: false),
 			tlsCert: self.certLocation.clientCertURL.path(percentEncoded: false),
 			tlsKey: self.certLocation.clientKeyURL.path(percentEncoded: false),
-			retries: retries)
+			retries: retries,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca)
 	}
 
 	func mount(request: Caked.MountRequest, umount: Bool) -> Caked_MountReply {

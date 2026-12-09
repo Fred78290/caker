@@ -5,6 +5,8 @@ LINUX_MOUNTS="%@"
 CACERT="%@"
 SERVERKEY="%@"
 SERVERPEM="%@"
+# SHA-256 of the VM's password: the password itself never enters the guest
+MAGIC_HASH="%@"
 
 CA_CERT_PATH=/etc/cakeagent/ssl/ca.pem
 TLS_CERT_PATH=/etc/cakeagent/ssl/server.pem
@@ -96,6 +98,14 @@ if [ -n "${CACERT}" ] && [ -n "${SERVERKEY}" ] && [ -n "${SERVERPEM}" ] && [ ! -
 	chmod 0600 /etc/cakeagent/ssl/ca.pem
 	chmod 0600 /etc/cakeagent/ssl/server.key
 	chmod 0644 /etc/cakeagent/ssl/server.pem
+fi
+
+# Written on every new instance, certificates or not: a clone or a VM made from a template gets its own password
+if [ -n "${MAGIC_HASH}" ]; then
+	mkdir -p /etc/cakeagent/ssl
+
+	printf '%%s' "${MAGIC_HASH}" > /etc/cakeagent/ssl/magic.sha256
+	chmod 0600 /etc/cakeagent/ssl/magic.sha256
 fi
 
 CIDATA=$(blkid -L CIDATA || :)

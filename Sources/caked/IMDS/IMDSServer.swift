@@ -105,7 +105,7 @@ public final class IMDSMetadata: Sendable {
 	/// This VM's `caked vmrun` agent socket, used to ask the in-guest `cakeagent` for its own
 	/// view of `publicMac`'s IP address — see the resolution comment on the `public-ipv4`
 	/// route for why that's tried before falling back to the host's ARP cache.
-	public let agentURL: URL
+	public let location: VMLocation
 	public let runMode: Utils.RunMode
 
 	public var localIPv4: String {
@@ -113,13 +113,13 @@ public final class IMDSMetadata: Sendable {
 		set { self._localIPv4.withLock { $0 = newValue } }
 	}
 
-	public init(config: CakeConfig, locationName: String, imdsMac: String, agentURL: URL, runMode: Utils.RunMode) {
+	public init(config: CakeConfig, locationName: String, imdsMac: String, location: VMLocation, runMode: Utils.RunMode) {
 		self.imdsMac = imdsMac
 		self.instanceID = config.instanceID
 		self.hostname = locationName
 		self.mac = config.macAddress ?? ""
 		self.instanceType = "caker.\(config.cpuCount)xlarge"
-		self.agentURL = agentURL
+		self.location = location
 		self.runMode = runMode
 
 		let qualified = config.qualifiedNetworks
@@ -397,7 +397,7 @@ public final class IMDSServer: Sendable {
 	private static func queryAgentIPAddress(forMAC mac: String, metadata: IMDSMetadata) -> String? {
 		guard
 			let connection = try? CakeAgentConnection.createCakeAgentConnection(
-				on: Utilities.group.next(), listeningAddress: metadata.agentURL, timeout: 2, runMode: metadata.runMode, retries: .none)
+				on: Utilities.group.next(), location: metadata.location, timeout: 2, runMode: metadata.runMode, retries: .none)
 		else {
 			return nil
 		}

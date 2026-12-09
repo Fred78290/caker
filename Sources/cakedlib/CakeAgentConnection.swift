@@ -344,16 +344,39 @@ public final class CakeAgentConnection: Sendable {
 	let tlsKey: String?
 	let eventLoop: EventLoopGroup
 	let listeningAddress: URL
+	/// The folder of the VM this connects to, which holds the credentials of its agent.
+	let vmDirectory: URL?
 	let timeout: Int64
 	let retries: ConnectionBackoff.Retries
+	let runMode: Utils.RunMode
 	let logger = Logger("CakeAgentConnection")
 
+	public convenience init(eventLoop: EventLoopGroup, location: VMLocation, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode) throws {
+		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+
+		self.init(eventLoop: eventLoop, location: location, certLocation: certLocation, timeout: timeout, retries: retries, runMode: runMode)
+	}
+
+	@available(*, deprecated, message: "Use location-based initializers to include per-VM agent credentials.")
 	public convenience init(eventLoop: EventLoopGroup, listeningAddress: URL, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode) throws {
 		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 
 		self.init(eventLoop: eventLoop, listeningAddress: listeningAddress, certLocation: certLocation, timeout: timeout, retries: retries)
 	}
 
+	public init(eventLoop: EventLoopGroup, location: VMLocation, caCert: String?, tlsCert: String?, tlsKey: String?, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode = .current) {  // swiftlint:disable:this function_parameter_count
+		self.caCert = caCert
+		self.tlsCert = tlsCert
+		self.tlsKey = tlsKey
+		self.eventLoop = eventLoop
+		self.timeout = timeout
+		self.listeningAddress = location.agentURL
+		self.vmDirectory = location.rootURL
+		self.retries = retries
+		self.runMode = runMode
+	}
+
+	@available(*, deprecated, message: "Use location-based initializers to include per-VM agent credentials.")
 	public init(eventLoop: EventLoopGroup, listeningAddress: URL, caCert: String?, tlsCert: String?, tlsKey: String?, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited) {  // swiftlint:disable:this function_parameter_count
 		self.caCert = caCert
 		self.tlsCert = tlsCert
@@ -361,9 +384,24 @@ public final class CakeAgentConnection: Sendable {
 		self.eventLoop = eventLoop
 		self.timeout = timeout
 		self.listeningAddress = listeningAddress
+		self.vmDirectory = nil
 		self.retries = retries
+		self.runMode = .current
 	}
 
+	public convenience init(eventLoop: EventLoopGroup, location: VMLocation, certLocation: CertificatesLocation, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited, runMode: Utils.RunMode = .current) {
+		self.init(
+			eventLoop: eventLoop,
+			location: location,
+			caCert: certLocation.caCertURL.path(percentEncoded: false),
+			tlsCert: certLocation.clientCertURL.path(percentEncoded: false),
+			tlsKey: certLocation.clientKeyURL.path(percentEncoded: false),
+			timeout: timeout,
+			retries: retries,
+			runMode: runMode)
+	}
+
+	@available(*, deprecated, message: "Use location-based initializers to include per-VM agent credentials.")
 	public convenience init(eventLoop: EventLoopGroup, listeningAddress: URL, certLocation: CertificatesLocation, timeout: Int64 = 60, retries: ConnectionBackoff.Retries = .unlimited) {
 		self.init(
 			eventLoop: eventLoop,
@@ -375,7 +413,18 @@ public final class CakeAgentConnection: Sendable {
 			retries: retries)
 	}
 
+	/// Read at each use, not at init: this connection object picks up an agent installed meanwhile.
+	var agentCredentials: AgentCredentials? {
+		guard let vmDirectory = self.vmDirectory else {
+			return nil
+		}
+
+		return CakeConfig.agentCredentials(directory: vmDirectory)
+	}
+
 	public func createClient(interceptors: CakeAgentServiceClientInterceptorFactoryProtocol? = nil) throws -> CakeAgentClient {
+		let agent = self.agentCredentials
+
 		return try CakeAgentHelper.createClient(
 			on: self.eventLoop,
 			listeningAddress: self.listeningAddress,
@@ -384,7 +433,9 @@ public final class CakeAgentConnection: Sendable {
 			tlsCert: self.tlsCert,
 			tlsKey: self.tlsKey,
 			retries: self.retries,
-			interceptors: interceptors)
+			interceptors: interceptors,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca)
 
 	}
 
@@ -720,10 +771,32 @@ public final class CakeAgentConnection: Sendable {
 		return try client.umount(request: request, callOptions: callOptions)
 	}
 
+	public static func createCakeAgentConnection(on: EventLoop, location: VMLocation, timeout: Int, runMode: Utils.RunMode, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentConnection {
+		return try CakeAgentConnection(eventLoop: on, location: location, timeout: Int64(timeout), retries: retries, runMode: runMode)
+	}
+
+	@available(*, deprecated, message: "Use location-based helpers to include per-VM agent credentials.")
 	public static func createCakeAgentConnection(on: EventLoop, listeningAddress: URL, timeout: Int, runMode: Utils.RunMode, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentConnection {
 		return try CakeAgentConnection(eventLoop: on, listeningAddress: listeningAddress, timeout: Int64(timeout), retries: retries, runMode: runMode)
 	}
 
+	public static func createCakeAgentClient(on: EventLoop, location: VMLocation, timeout: Int, runMode: Utils.RunMode, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
+		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let agent = CakeConfig.agentCredentials(directory: location.rootURL)
+
+		return try CakeAgentHelper.createClient(
+			on: on,
+			listeningAddress: location.agentURL,
+			connectionTimeout: Int64(timeout),
+			caCert: certLocation.caCertURL.path(percentEncoded: false),
+			tlsCert: certLocation.clientCertURL.path(percentEncoded: false),
+			tlsKey: certLocation.clientKeyURL.path(percentEncoded: false),
+			retries: retries,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca)
+	}
+
+	@available(*, deprecated, message: "Use location-based helpers to include per-VM agent credentials.")
 	public static func createCakeAgentClient(on: EventLoop, listeningAddress: URL, timeout: Int, runMode: Utils.RunMode, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
 		let certLocation = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 

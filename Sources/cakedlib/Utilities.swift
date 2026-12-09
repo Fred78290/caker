@@ -1275,14 +1275,28 @@ public struct Utilities {
 		return try createCakeAgentClient(on: on, runMode: runMode, location: try VMLocation.newVMLocation(vmURL: vmURL, runMode: runMode).validate(), retries: retries)
 	}
 
-	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, location: VMLocation, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
-		return try createCakeAgentClient(on: on, runMode: runMode, listeningAddress: location.agentURL, retries: retries)
-	}
-
 	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, name: String, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
 		return try createCakeAgentClient(on: on, runMode: runMode, location: try StorageLocation(runMode: runMode).find(name), retries: retries)
 	}
 
+	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, location: VMLocation, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
+		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let agent = CakeConfig.agentCredentials(directory: location.rootURL)
+
+		return try CakeAgentHelper.createClient(
+			on: on,
+			listeningAddress: location.agentURL,
+			connectionTimeout: connectionTimeout,
+			caCert: certificates.caCertURL.path(percentEncoded: false),
+			tlsCert: certificates.clientCertURL.path(percentEncoded: false),
+			tlsKey: certificates.clientKeyURL.path(percentEncoded: false),
+			retries: retries,
+			magicKey: agent?.magicKey,
+			pinnedCA: agent?.ca
+		)
+	}
+
+	@available(*, deprecated, message: "Use location/vmURL/name overloads to include per-VM agent credentials.")
 	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, listeningAddress: URL, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 

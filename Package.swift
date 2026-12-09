@@ -61,7 +61,7 @@ let package = Package(
 	dependencies: [
 		.package(url :"https://github.com/Fred78290/FileMonitor.git", revision: "82bf1ff8dbaccac3359cfd6b49f30db690c8dc38"),
 		.package(url :"https://github.com/Fred78290/royalvnc.git", revision: "6e43c3faacad16ce41bc9ce67a8b17ccf1b287b8"),
-		.package(url: "https://github.com/Fred78290/cakeagent.git", revision: "ab5782964c39551c50b90126bc421b81e48234ec"),
+		.package(url: "https://github.com/Fred78290/cakeagent.git", revision: "bb7780b3ffeaaa88d2b691a07caa1eec1b3aa132"),
 		.package(url: "https://github.com/Fred78290/containerization.git", revision: "f0e7bfebb9b10ff5890b58566a94eb8a439e361d"),
 		.package(url: "https://github.com/Fred78290/GzipSwift", branch: "main"),
 		.package(url: "https://github.com/Fred78290/Multipart.git", revision: "9901ef8f452ed13e176c49e4b079f2daada76bde"),

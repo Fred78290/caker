@@ -46,6 +46,22 @@ public struct ExecuteHandler {
 			}
 		}
 
+		do {
+			try await AgentAuthentication.check(location: location, runMode: runMode)
+		} catch {
+			Logger(self).error(error.reason)
+
+			// The client only learns why through this message
+			try await responseStream.send(.with {
+				$0.established = .with {
+					$0.success = false
+					$0.reason = error.reason
+				}
+			})
+
+			return
+		}
+
 		try await client.execute(requestStream: requestStream, responseStream: responseStream, user: shellUser)
 	}
 }

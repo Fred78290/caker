@@ -67,6 +67,10 @@ struct Sh: CakeAgentAsyncParsableCommand {
 			}
 		}
 
+		// For a VM already running, the start below waits for its address through the agent: refused credentials would
+		// hold it until it times out. A VM that isn't up yet passes, and is checked again once started.
+		try await self.checkAgentAuthentication()
+
 		guard
 			let result = try? CakedLib.StartHandler.startVM(
 				name: self.shell.name, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: self.shell.waitIPTimeout, startMode: self.shell.foreground ? .foreground : .background, gcd: false, recoveryMode: false,
@@ -78,6 +82,8 @@ struct Sh: CakeAgentAsyncParsableCommand {
 		}
 
 		if result.started {
+			try await self.checkAgentAuthentication()
+
 			do {
 				// A configuration that can't be read is an error: an empty user would run the shell as the agent's own (root).
 				let user = try self.shell.shellUser ?? StorageLocation(runMode: self.common.runMode).find(self.shell.name).config().configuredUser

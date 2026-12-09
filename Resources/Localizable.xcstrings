@@ -2229,6 +2229,17 @@
         }
       }
     },
+    "Authentication with the agent of VM %@ failed. Reinstall it with: cakectl agent install %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'authentification auprès de l'agent de la VM %@ a échoué. Réinstallez-le avec : cakectl agent install %@"
+          }
+        }
+      }
+    },
     "Authorization failed: %d" : {
       "localizations" : {
         "fr" : {
@@ -27218,6 +27229,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "erreur zlib"
+          }
+        }
+      }
+    },
+    "Agent installation failed on %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'installation de l'agent a échoué sur %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Agent installation was not confirmed on %@: the agent did not come back with the new version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'installation de l'agent n'a pas été confirmée sur %@: l'agent n'est pas revenu avec la nouvelle version"
           }
         }
       }

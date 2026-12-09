@@ -762,7 +762,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		// for the new one. Wait for the old one to go away (a failed call, or an uptime that starts over), then for the new
 		// one. Best effort: a slow boot is not a failed restart, the marker is removed and agent monitoring takes over.
 		func waitForRebootedAgent(previousUptime: UInt64?) {
-			guard let conn = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 5, runMode: runMode, retries: .none) else {
+			guard let conn = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 5, runMode: runMode, retries: .none) else {
 				return
 			}
 
@@ -835,7 +835,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if force || config.agent == false {
 			try killVMRun()
 		} else if try self.agentURL.exists() {
-			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 60, runMode: runMode)
+			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 60, runMode: runMode)
 			var previousUptime: UInt64? = nil
 
 			if case .success(let infos)? = try? client.info(callOptions: CallOptions(timeLimit: .timeout(.seconds(5)))).wait(), infos.hasUptime {
@@ -933,7 +933,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if force || config.agent == false {
 			try killVMRun()
 		} else if try self.agentURL.exists() {
-			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 60, runMode: runMode)
+			let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 60, runMode: runMode)
 
 			do {
 				try client.shutdown().log()
@@ -1059,7 +1059,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 	func vmInfos(wait: Int = 5, retries: ConnectionBackoff.Retries = .none, runMode: Utils.RunMode, _ completion: @escaping (Result<Caked_InfoReply, Error>) -> Void) {
 		do {
-			let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: wait, runMode: runMode, retries: retries)
+			let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: wait, runMode: runMode, retries: retries)
 			let result: EventLoopFuture<Result<Caked_InfoReply, Error>> = try conn.info()
 
 			result.whenComplete { result in
@@ -1075,8 +1075,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	public func waitIPWithAgent(wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil) throws -> String {
-		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 5, runMode: runMode, retries: .none)
+	/// An agent that refuses this host never will answer. A rebuilt copy can do so for a moment, while its first boot writes
+	/// the new credentials, so the refusal has to last `refusalGrace` seconds. The address then comes from the DHCP/ARP
+	/// tables and the VM stays up: stopping it would leave nothing to run `agent install` on.
+	public func waitIPWithAgent(wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil, refusalGrace: TimeInterval = 30) throws -> String {
+		var refusedSince: Date? = nil
+		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 5, runMode: runMode, retries: .none)
 		let start: Date = Date.now
 		var count = 0
 
@@ -1097,11 +1101,27 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 					}
 
 					Logger(self).debug("Agent of VM \(self.name) answered with no IP address yet, attempt \(count)")
+					refusedSince = nil
 				case .failure(let error):
 					Logger(self).trace("Agent of VM \(self.name) failed, attempt \(count): \(error)")
 				}
 			} catch {
 				Logger(self).debug("Agent of VM \(self.name) not reachable, attempt \(count): \(error)")
+			}
+
+			if AgentAuthentication.isRefused(location: self, runMode: runMode) {
+				let since = refusedSince ?? attemptStart
+
+				refusedSince = since
+
+				// Without an address in the tables the wait goes on, as it would have
+				if Date.now.timeIntervalSince(since) >= refusalGrace, let runningIP = try? self.waitIPWithLease(config: self.config(), wait: 1, runMode: runMode, startedProcess: startedProcess) {
+					Logger(self).warn(AgentAuthentication.failureReason(name: self.name))
+
+					return runningIP
+				}
+			} else {
+				refusedSince = nil
 			}
 
 			// Don't spin while the connection is refused at once
@@ -1143,7 +1163,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		if config.agent {
-			return try CakeAgentConnection.createCakeAgentConnection(on: on, listeningAddress: self.agentURL, timeout: wait, runMode: runMode).info().flatMap { response in
+			return try CakeAgentConnection.createCakeAgentConnection(on: on, location: self, timeout: wait, runMode: runMode).info().flatMap { response in
 				switch response {
 				case .success(let infos):
 					return on.makeSucceededFuture(infos.ipaddresses.first)
@@ -1246,11 +1266,13 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let caCert = try String(contentsOf: certificates.caCertURL, encoding: .ascii).base64EncodedString()
 		let serverKey: String = try String(contentsOf: certificates.serverKeyURL, encoding: .ascii).base64EncodedString()
 		let serverPem = try String(contentsOf: certificates.serverCertURL, encoding: .ascii).base64EncodedString()
+		// The VM keeps its password across installs; the guest only ever gets its hash
+		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		let agentCA = try String(contentsOf: certificates.caCertURL, encoding: .ascii)
 		let sshPublicKeys = try getPublicSSHKeys(config: config, runMode: runMode).joined(separator: "\n")
 		// The flags are read once: the host keyboard layout in them can change while the agent is installed, and what is
 		// recorded as installed must be what the script registered.
 		let serviceFlags = config.agentServiceFlags
-		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 		// One file per invocation: a fixed name let two concurrent installs overwrite each other's script, so one could upload
 		// and run the other's flags/VM, and record the wrong `agentInstalledFlags`.
 		let tempFileURL = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("install-agent-\(UUID().uuidString).sh")
@@ -1267,7 +1289,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			AppStoreGuestDNS.sshFragment(
 				domain: ComposeDNS.domainSuffix,
 				ip: BridgeAttachement.defaultNetworkGateway.stringBefore(before: "/"),
-				port: "\(ComposeDNS.internalBindPort)")
+				port: "\(ComposeDNS.internalBindPort)"),
+			CakeConfig.magicKeyHash(magicKey).base64EncodedString()
 		)
 
 		// The script embeds the agent's TLS private key: create it private (0600) from the start, never world-readable
@@ -1282,6 +1305,29 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
+		// The agent that is already running can do the install itself: no SSH, so nothing depends on the guest's SSH server, its
+		// keys or its password. Anything it can't do (agent not reachable or refused, no way to download the executable in the
+		// guest, a failed install) falls back to SSH below.
+		if config.os == .linux && (updateAgent || config.agent) {
+			do {
+				try await installThroughAgent(script: install_agent, config: config, timeout: timeout, runMode: runMode)
+
+				Logger(self).info("Agent installed on \(self.name) through its own agent")
+
+				// The caller saves the config; this is what a later start compares with to know the service must be re-registered
+				config.agentInstalledFlags = serviceFlags
+				config.magicKey = magicKey
+				config.agentCA = agentCA
+
+				return true
+			} catch is CancellationError {
+				throw CancellationError()
+			} catch {
+				Logger(self).info("Agent install through the agent of \(self.name) not possible, using SSH: \(error)")
+			}
+		}
+
+		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 		let agentBinary = try await Utilities.cakeagentBinary(os: config.os, runMode: runMode)
 
 		let user = config.configuredUser
@@ -1326,14 +1372,18 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
+		// Its own name, so that one install can't remove the script another has just uploaded
+		let remoteScript = "/tmp/\(tempFileURL.lastPathComponent)"
+
 		// Through perform, like the login: cancelling the caller interrupts the transfers and the install
 		try await ssh.perform { ssh in
 			_ = try ssh.sendFile(localURL: agentBinary, remotePath: "/tmp/cakeagent", permissions: .init(rawValue: 0o755))
-			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: "/tmp/install-agent.sh", permissions: .init(rawValue: 0o755))
+			// The script embeds the agent's server key: private in the guest too
+			_ = try ssh.sendFile(localURL: tempFileURL, remotePath: remoteScript, permissions: .init(rawValue: 0o700))
 		}
 
 		// The installer's own exit status is the command's: `| tee` would replace it with tee's (sh has no pipefail).
-		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '/tmp/install-agent.sh > ~/install-agent.log 2>&1; status=$?; cat ~/install-agent.log; exit $status'"
+		let cmd = "echo \(config.configuredPassword ?? config.configuredUser)|sudo -S sh -c '\(remoteScript) > ~/install-agent.log 2>&1; status=$?; rm -f \(remoteScript) /tmp/install-agent.sh; cat ~/install-agent.log; exit $status'"
 		let result = try await ssh.perform { try $0.capture(cmd) }
 
 		if result.status == 0 {
@@ -1342,6 +1392,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			// The caller saves the config; this is what a later start compares with to know the service must be re-registered
 			config.agentInstalledFlags = serviceFlags
+			// From now on the guest's agent knows this password and has these certificates
+			config.magicKey = magicKey
+			config.agentCA = agentCA
 		} else {
 			Logger(self).error("Agent installation failed on \(self.name), exit code: \(result.status)\n\(result.output)")
 
@@ -1349,6 +1402,136 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		return true
+	}
+
+	/// The files and unit of one install on the guest: each invocation has its own, so two installs (two clients, a retry
+	/// while the first still runs) can't overwrite or read each other's script, status or log.
+	struct AgentInstallPaths: Sendable {
+		let script: String
+		let status: String
+		let log: String
+		let unit: String
+
+		init(id: UUID = UUID()) {
+			let id = id.uuidString.lowercased()
+
+			self.script = "/run/cakeagent-install-\(id).sh"
+			self.status = "/run/cakeagent-install-\(id).status"
+			self.log = "/var/log/cakeagent-install-\(id).log"
+			self.unit = "cakeagent-install-\(id)"
+		}
+
+		/// Removes what an install leaves on the guest (the script holds the agent's private key).
+		var cleanup: String {
+			"rm -f \(script) \(status) \(status).tmp \(log)"
+		}
+	}
+
+	/// The shell the guest runs to start the install detached: stopping the agent's service kills the agent that runs the
+	/// command, so the work is handed to a transient systemd unit (or a detached shell where there is no systemd) that
+	/// outlives it. The exit status of the install goes to the status file once it is over.
+	static func agentInstallLauncher(_ paths: AgentInstallPaths) -> String {
+		"""
+		work='sh \(paths.script) > \(paths.log) 2>&1; echo $? > \(paths.status).tmp && mv \(paths.status).tmp \(paths.status); rm -f \(paths.script)'
+		if command -v systemd-run >/dev/null 2>&1; then
+			systemd-run --no-block --collect --unit=\(paths.unit) sh -c "$work"
+		else
+			setsid sh -c "$work" >/dev/null 2>&1 </dev/null &
+		fi
+		"""
+	}
+
+	/// One command on the guest through its agent, on a blocking thread (the gRPC call waits for its answer).
+	/// The gRPC call itself can't be interrupted: a cancelled task stops waiting for the next one (and for this one's result).
+	private func agentRun(_ command: String, input: Data? = nil, timeout: Int, runMode: Utils.RunMode) async throws -> Caked_RunReply {
+		try Task.checkCancellation()
+
+		let reply: Caked_RunReply = try await withCheckedThrowingContinuation { continuation in
+			DispatchQueue.global().async {
+				continuation.resume(
+					with: Result {
+						let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: timeout, runMode: runMode, retries: .upTo(1))
+
+						return try connection.run(command: command, input: input, callOptions: CallOptions(timeLimit: .timeout(.seconds(Int64(timeout)))))
+					})
+			}
+		}
+
+		try Task.checkCancellation()
+
+		return reply
+	}
+
+	/// Installs or updates the agent of a running Linux guest by running the install script through the agent itself. The
+	/// script downloads the executable in the guest (it does nothing but check when the guest already has this version) and
+	/// restarts the service, which ends the connection: the work is detached and its outcome read back afterwards. Throws
+	/// when the agent can't be reached or the install did not succeed, which is the caller's cue to use SSH.
+	private func installThroughAgent(script: String, config: CakeConfig, timeout: UInt, runMode: Utils.RunMode) async throws {
+		let paths = AgentInstallPaths()
+
+		do {
+			try await runInstallThroughAgent(script: script, paths: paths, timeout: timeout, runMode: runMode)
+		} catch {
+			// Cancelled or failed: nothing of this install stays on the guest. Not for a task that is already cancelled, which
+			// can't run another call: a detached one, best effort.
+			let cleanup = paths.cleanup
+			let timeoutSeconds = 5
+
+			Task.detached {
+				_ = try? await self.agentRun(cleanup, timeout: timeoutSeconds, runMode: runMode)
+			}
+
+			throw error
+		}
+
+		// Done: the status and the log are of no use any more
+		_ = try? await agentRun(paths.cleanup, timeout: 5, runMode: runMode)
+	}
+
+	private func runInstallThroughAgent(script: String, paths: AgentInstallPaths, timeout: UInt, runMode: Utils.RunMode) async throws {
+		// The script holds the agent's private key: only root reads it, and it is gone when the install is over
+		let upload = try await agentRun("umask 077 && cat > \(paths.script)", input: Data(script.utf8), timeout: 15, runMode: runMode)
+
+		guard upload.exitCode == 0 else {
+			throw ServiceError(String(decoding: upload.stderr, as: UTF8.self))
+		}
+
+		let launch = try await agentRun("echo \(Data(Self.agentInstallLauncher(paths).utf8).base64EncodedString()) | base64 -d | sh", timeout: 15, runMode: runMode)
+
+		guard launch.exitCode == 0 else {
+			throw ServiceError(String(decoding: launch.stderr, as: UTF8.self))
+		}
+
+		// The download of the executable is the long part
+		let deadline = Date().addingTimeInterval(TimeInterval(max(timeout, 300)))
+		var installed = false
+
+		while Date() < deadline {
+			try await Task.sleep(for: .seconds(3))
+			try Task.checkCancellation()
+
+			// The agent is down while its service restarts: an answer that doesn't come is just not there yet
+			if installed == false {
+				guard let status = try? await agentRun("cat \(paths.status)", timeout: 5, runMode: runMode), status.exitCode == 0, status.stdout.isEmpty == false else {
+					continue
+				}
+
+				guard String(decoding: status.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "0" else {
+					let log = try? await agentRun("tail -n 20 \(paths.log)", timeout: 5, runMode: runMode)
+
+					throw ServiceError(String(format: String(localized: "Agent installation failed on %@: %@"), self.name, log.map { String(decoding: $0.stdout, as: UTF8.self) } ?? ""))
+				}
+
+				installed = true
+			}
+
+			// What the guest runs now has to be the version asked for, answered by the service that was just started
+			if let version = try? await agentRun("/usr/local/bin/cakeagent version", timeout: 5, runMode: runMode), version.exitCode == 0, String(decoding: version.stdout, as: UTF8.self).contains("is: \(CAKEAGENT_VERSION),") {
+				return
+			}
+		}
+
+		throw ServiceError(String(format: String(localized: "Agent installation was not confirmed on %@: the agent did not come back with the new version"), self.name))
 	}
 
 	/// Registers the agent service of a Linux guest again with the flags the config asks for (`agentServiceFlags`: mounts,
@@ -1472,7 +1655,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		Logger(self).info("Updating the agent service of \(self.name), flags: \(serviceFlags.isEmpty ? "none" : serviceFlags)")
 
-		let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: 30, runMode: runMode, retries: .upTo(10))
+		let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: 30, runMode: runMode, retries: .upTo(10))
 
 		// The agent runs `/bin/sh -c "<command> <arguments joined by a space>"`: one properly quoted command line, with the
 		// script base64 encoded so that nothing in it can be taken apart by that join.
@@ -1510,7 +1693,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			let probeTimeout = min(10, Int(remaining))
 
-			guard let probe = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: self.agentURL, timeout: probeTimeout, runMode: runMode, retries: .upTo(1)),
+			guard let probe = try? CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self, timeout: probeTimeout, runMode: runMode, retries: .upTo(1)),
 				let recorded = try? probe.run(command: "cat /etc/cakeagent/service-flags", callOptions: CallOptions(timeLimit: .timeout(.seconds(Int64(probeTimeout))))), recorded.exitCode == 0
 			else {
 				continue
@@ -1532,9 +1715,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	/// is. `installAgent` is true only when the agent runs with the version this build asks for.
 	private func installWindowsAgent(config: CakeConfig, runningIP: String, timeout: UInt, runMode: Utils.RunMode) async throws -> Bool {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		let agentCA = try String(contentsOf: certificates.caCertURL, encoding: .ascii)
 		let script = WindowsInstallResources.agentUpdatePowerShell(
 			version: CAKEAGENT_VERSION, port: UInt16(VMLocation.defaultAgentListenPort),
-			caCert: try String(contentsOf: certificates.caCertURL, encoding: .ascii),
+			magicKeyHash: CakeConfig.magicKeyHash(magicKey),
+			caCert: agentCA,
 			serverCert: try String(contentsOf: certificates.serverCertURL, encoding: .ascii),
 			serverKey: try String(contentsOf: certificates.serverKeyURL, encoding: .ascii))
 		let agentBinary = try await Utilities.cakeagentWindowsBinary(runMode: runMode)
@@ -1578,6 +1764,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if result.status == 0 {
 			Logger(self).info("Agent installed on \(self.name), exit code: \(result.status)")
 			Logger(self).debug(result.output)
+
+			config.magicKey = magicKey
+			config.agentCA = agentCA
 		} else {
 			Logger(self).error("Agent installation failed on \(self.name), exit code: \(result.status)\n\(result.output)")
 

@@ -8,7 +8,7 @@ import Yams
 
 /// The cakeagent release the guests run: the tag of its GitHub release, which is also the version the agent reports.
 /// cakeagent now tags `v<BASE_VERSION>.<commit count>` (like Caker); older releases are `SNAPSHOT-<sha>`.
-public let CAKEAGENT_VERSION = "v1.0.347"
+public let CAKEAGENT_VERSION = "v1.0.353"
 
 /// `Bundle.module` only exists in `swift build`/`swift test` builds; the Xcode projects compile `CakedLib` as a
 /// plain native target, so the lookup branches on the build system (same pattern as `VMImageCatalog.swift`).
@@ -1085,7 +1085,9 @@ class CloudInit {
 		let dnsIP = BridgeAttachement.defaultNetworkGateway.stringBefore(before: "/")
 		let guestDNS = AppStoreGuestDNS.cloudInitFragment(domain: ComposeDNS.domainSuffix, ip: dnsIP, port: "\(ComposeDNS.internalBindPort)")
 
-		return try String(format: loadCakeAgentScript(), "\(VMLocation.defaultAgentListenPort)", serviceFlags, caCert, serverKey, serverPem, guestDNS)
+		let magicKeyHash = config.magicKey.map { CakeConfig.magicKeyHash($0) } ?? ""
+
+		return try String(format: loadCakeAgentScript(), "\(VMLocation.defaultAgentListenPort)", serviceFlags, caCert, serverKey, serverPem, magicKeyHash, guestDNS)
 	}
 
 	/// `net.ipv4.conf.*.arp_notify` is off by default on most distros, so the guest kernel
@@ -1497,6 +1499,11 @@ class CloudInit {
 		let serviceFlags = config.agentServiceFlags
 
 		config.agentInstalledFlags = serviceFlags
+
+		// The seed carries the password's hash and the host's current certificates, which cloud-init writes over those of a
+		// disk that already has some (a duplicate): that authority is the one to record.
+		config.magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		config.agentCA = try String(contentsOf: CertificatesLocation.createAgentCertificats(runMode: self.runMode).caCertURL, encoding: .ascii)
 
 		// create media
 		let media = try! ISOImageFileMedia(cdromURL, readOnly: false)

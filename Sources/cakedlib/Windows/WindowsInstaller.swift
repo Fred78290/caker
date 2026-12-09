@@ -112,11 +112,15 @@ public class WindowsInstaller: @unchecked Sendable {
 		let mediaURL = location.rootURL.appendingPathComponent(mediaFileName)
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 		let agent = try await Utilities.cakeagentWindowsBinary(runMode: runMode)
+		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
+		let caCert = try Data(contentsOf: certificates.caCertURL)
+		let serverCert = try Data(contentsOf: certificates.serverCertURL)
+		let serverKey = try Data(contentsOf: certificates.serverKeyURL)
 		let openSSH = try await downloadOpenSSH(progressHandler: progressHandler)
 		let authorizedKeys = (try? CloudInit.sshAuthorizedKeys(sshAuthorizedKeyPath: config.sshAuthorizedKey, runMode: runMode)) ?? []
 		let options = WindowsInstallationMedia.Options(
 			username: username, password: password, computerName: Self.computerName(for: location.name), productKey: productKey, frameSegmentMiB: frameSegmentMiB, audioDriver: audioDriver, autologon: autologon, whqlDriversOnly: whqlOnly,
-			cakeAgent: .init(executable: agent, caCert: certificates.caCertURL, serverCert: certificates.serverCertURL, serverKey: certificates.serverKeyURL),
+			cakeAgent: .init(executable: agent, caCert: caCert, serverCert: serverCert, serverKey: serverKey, magicKeyHash: CakeConfig.magicKeyHash(magicKey)),
 			openSSH: .init(archive: openSSH, authorizedKeys: authorizedKeys))
 		let windowsISO = self.windowsISO
 
@@ -223,6 +227,10 @@ public class WindowsInstaller: @unchecked Sendable {
 
 				// "agent=<install exit code>-running": the service is up, so the host can talk to it
 				config.agent = agentInstalled
+
+				// Kept even when the service isn't running: the guest has the password's hash either way
+				config.magicKey = magicKey
+				config.agentCA = String(decoding: caCert, as: UTF8.self)
 				config.provisioned = true
 
 				// With caker's driver the display may be bigger (see WindowsDisplayLimit); the stock one keeps 16 MiB

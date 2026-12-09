@@ -41,19 +41,29 @@ extension CakeAgentEnvironment {
 		Logger.setLevel(self.logLevel)
 		
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
-		let listeningAddress: URL
+		let location: VMLocation
 		
 		if name.contains("/") {
 			throw ValidationError(String(localized: "\(name) should be a local name"))
 		}
 		
 		if self.createVM {
-			listeningAddress = StorageLocation(runMode: runMode).location(name).agentURL
+			location = StorageLocation(runMode: runMode).location(name)
 		} else {
-			listeningAddress = try StorageLocation(runMode: runMode).find(name).agentURL
+			location = try StorageLocation(runMode: runMode).find(name)
 		}
 		
+		let listeningAddress = location.agentURL
+		
 		if self.options.insecure == false {
+			// The VM's password goes to the VM's own socket only
+			if self.options.magicKey == nil, (self.options.address ?? "").isEmpty || self.options.address == listeningAddress.absoluteString {
+				let agent = CakeConfig.agentCredentials(directory: location.rootURL)
+
+				self.options.magicKey = agent?.magicKey
+				self.options.pinnedCA = agent?.ca
+			}
+
 			if self.options.caCert == nil {
 				self.options.caCert = certificates.caCertURL.path(percentEncoded: false)
 			}

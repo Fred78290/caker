@@ -25,7 +25,7 @@ enum GuestApplicationsHandler {
 		}
 
 		let location = VMLocation(rootURL: vmURL)
-		let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: location.agentURL, timeout: 10, runMode: runMode, retries: .upTo(1))
+		let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: location, timeout: 10, runMode: runMode, retries: .upTo(1))
 
 		return { line in try connection.run(command: line) }
 	}

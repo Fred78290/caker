@@ -11,6 +11,8 @@ SSH_PUBLIC_KEYS='%5$@'
 CA_CERT="%6$@"
 SERVER_CERT="%7$@"
 SERVER_KEY="%8$@"
+# base64 of the SHA-256 of the VM's password: the password itself never enters the guest
+MAGIC_HASH="%10$@"
 
 case $(uname -m) in
 	x86_64)
@@ -44,6 +46,7 @@ mkdir -p "${CERTS}"
 CA="${CERTS}/ca.pem"
 SERVER="${CERTS}/server.pem"
 KEY="${CERTS}/server.key"
+MAGIC="${CERTS}/magic.sha256"
 UPDATE=0
 
 # The service flags (mounts, seamless windows...) the installed service was registered with. They live in the unit, so a
@@ -64,7 +67,7 @@ fi
 # (In this String(format:) template "%%" renders as "%": the entry is cut at its "|" with ${entry%|*}.)
 CERTS_CHANGED=0
 
-for entry in "${CA}|${CA_CERT}" "${SERVER}|${SERVER_CERT}" "${KEY}|${SERVER_KEY}"
+for entry in "${CA}|${CA_CERT}" "${SERVER}|${SERVER_CERT}" "${KEY}|${SERVER_KEY}" "${MAGIC}|${MAGIC_HASH}"
 do
 	if test "$(cat "${entry%%|*}" 2>/dev/null | cksum)" != "$(echo "${entry#*|}" | base64 -d 2>/dev/null | cksum)"
 	then
@@ -153,6 +156,9 @@ echo ${SERVER_CERT} | base64 -d > "${SERVER}"
 
 echo "Creating server key file at ${KEY}"
 echo ${SERVER_KEY} | base64 -d > "${KEY}"
+
+echo "Creating password hash file at ${MAGIC}"
+echo ${MAGIC_HASH} | base64 -d > "${MAGIC}"
 
 chmod -R 600 "${CERTS}"
 

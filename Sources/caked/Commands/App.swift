@@ -38,7 +38,7 @@ struct Apps: ParsableCommand {
 		}
 
 		let connection = try retrying(wait: wait) {
-			try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: location.agentURL, timeout: 10, runMode: runMode, retries: .upTo(1))
+			try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: location, timeout: 10, runMode: runMode, retries: .upTo(1))
 		}
 
 		return (user: config.configuredUser, run: { try connection.run(command: $0) })

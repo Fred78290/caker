@@ -63,7 +63,7 @@ public struct TemplateHandler {
 		// The vmrun process itself, so the copy is never used, nor deleted, while it still runs (`temporaryProcessID`)
 		location.temporaryProcessID = location.pidFile.isPIDRunning().pid
 
-		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), listeningAddress: location.agentURL, timeout: 30, runMode: runMode, retries: .upTo(10))
+		let conn = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: location, timeout: 30, runMode: runMode, retries: .upTo(10))
 
 		Logger(self).info("Clean cloud-init on \(runningIP)")
 

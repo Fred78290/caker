@@ -395,7 +395,7 @@ enum WindowsInstallResources {
 	/// the same steps as `SetupComplete.cmd`, for a guest whose agent is missing or older than `version`. The new
 	/// executable is already at `C:\ProgramData\caker\cakeagent-update.exe`. The script deletes itself (it carries the
 	/// agent's private key) and the executable, whatever happens. Exit code 0 means the agent is running with `version`.
-	static func agentUpdatePowerShell(version: String, port: UInt16, caCert: String, serverCert: String, serverKey: String) -> String {
+	static func agentUpdatePowerShell(version: String, port: UInt16, magicKeyHash: String, caCert: String, serverCert: String, serverKey: String) -> String {
 		#"""
 		$ErrorActionPreference = 'Stop'
 		$ProgressPreference = 'SilentlyContinue'
@@ -409,6 +409,7 @@ enum WindowsInstallResources {
 		# What the host presents. The guest must hold exactly these: an agent installed with another CA (another cake home,
 		# regenerated certificates) answers "unknown ca" to every call although its version still matches.
 		$pems = @{
+			'magic.sha256' = '\#(magicKeyHash)'
 			'ca.pem' = @'
 		\#(caCert)
 		'@
