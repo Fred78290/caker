@@ -165,7 +165,7 @@ public struct Utils {
 			var cakeHomeDir: URL
 
 			if let customHome = ProcessInfo.processInfo.environment["CAKE_HOME"] {
-				cakeHomeDir = URL(fileURLWithPath: customHome)
+				cakeHomeDir = URL(fileURLWithPath: customHome, isDirectory: true)
 			} else if Bundle.isApplicationSandboxed == false, let relocatedHome = CakedKeyConfig.cakeHome.string(), relocatedHome.isEmpty == false {
 				// Non-App Store builds only: the App Store build is sandboxed and must always use
 				// its App Group container, which cannot be relocated.
@@ -195,7 +195,9 @@ public struct Utils {
 				try FileManager.default.createDirectory(at: cakeHomeDir, withIntermediateDirectories: true)
 			}
 
-			cakeHomeDir = cakeHomeDir.resolvingSymlinksInPath()
+			// Always a directory URL: resolvingSymlinksInPath keeps a trailing slash or not depending on whether the directory
+			// existed when the URL was made, so the same home printed differently before and after it was created.
+			cakeHomeDir = URL(fileURLWithPath: cakeHomeDir.resolvingSymlinksInPath().path(percentEncoded: false), isDirectory: true)
 
 			homeDirectories[runMode.isSystem] = cakeHomeDir.absoluteURL
 
