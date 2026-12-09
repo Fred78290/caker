@@ -14,6 +14,8 @@ struct VirtualMachineDetailView: View {
 	@State private var confirm: VirtualMachineAction?
 	@State private var showConsole = false
 	@State private var showShell = false
+	@State private var agentUpdated = false
+	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
 	var body: some View {
 		if let vm = session.virtualMachine(named: name) {
@@ -88,6 +90,8 @@ struct VirtualMachineDetailView: View {
 						} label: {
 							Label("Open Shell", systemImage: "terminal")
 						}
+
+						updateAgentButton(vm)
 					}
 				} footer: {
 					Text("The console shows the VM's screen live over VNC. The shell is a terminal through the VM's agent, like `cakectl sh`.")
@@ -172,6 +176,13 @@ struct VirtualMachineDetailView: View {
 				EmptyView()
 			}
 		}
+		// On iPhone this page covers the list that shows the failed actions, so it has to show them itself.
+		.alert(
+			"Error",
+			isPresented: Binding(get: { horizontalSizeClass == .compact && session.lastError != nil }, set: { if $0 == false { session.lastError = nil } }),
+			actions: { Button("OK", role: .cancel) {} },
+			message: { Text(session.lastError ?? "") }
+		)
 		.fullScreenCover(isPresented: $showConsole) {
 			ConsoleView(session: session, name: vm.name)
 		}
@@ -179,6 +190,41 @@ struct VirtualMachineDetailView: View {
 		.fullScreenCover(isPresented: $showShell) {
 			ShellView(session: session, name: vm.name)
 		}
+	}
+
+	// Offered whether or not the agent answers: an agent that doesn't is a reason to install it again.
+	private func updateAgentButton(_ vm: VirtualMachineSummary) -> some View {
+		Button {
+			agentUpdated = false
+
+			Task {
+				if await session.updateAgent(of: vm.name) {
+					agentUpdated = true
+					// The agent restarts with the install
+					try? await Task.sleep(for: .seconds(2))
+					await loadDetails(vm)
+				}
+			}
+		} label: {
+			HStack {
+				Label("Update Agent", systemImage: "arrow.down.circle")
+
+				Spacer()
+
+				if session.updatingAgent.contains(vm.name) {
+					ProgressView()
+				} else if let version = details?.availableAgentVersion {
+					Text("\(version) available")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else if agentUpdated {
+					Image(systemName: "checkmark.circle.fill")
+						.foregroundStyle(.green)
+						.accessibilityLabel("Agent updated")
+				}
+			}
+		}
+		.disabled(session.busy.contains(vm.name))
 	}
 
 	@ViewBuilder

@@ -302,6 +302,21 @@ public final class CakedConnection: @unchecked Sendable {
 		}
 	}
 
+	/// Installs the agent of a running VM, or updates it, like `cakectl agent install`: the service does it over SSH.
+	/// `sshTimeout` is how long it waits for the guest's SSH server; the call itself lasts as long as the install.
+	public func installAgent(name: String, sshTimeout: Int32 = 30) async throws {
+		let reply = try await client.installAgent(
+			.with {
+				$0.name = name
+				$0.timeout = sshTimeout
+			}, callOptions: callOptions(timeLimit: .timeout(.seconds(600))))
+		let agent = reply.vms.installedAgent
+
+		guard agent.installed else {
+			throw CakedClientError.failed(agent.reason.isEmpty ? String(localized: "Unable to update the agent of \(name)") : agent.reason)
+		}
+	}
+
 	public func delete(name: String) async throws {
 		let reply = try await client.delete(.with { $0.names = .with { $0.list = [name] } }, callOptions: callOptions(timeLimit: .timeout(.seconds(120))))
 		let delete = reply.vms.delete

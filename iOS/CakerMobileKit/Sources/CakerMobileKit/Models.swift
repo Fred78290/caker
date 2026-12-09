@@ -139,6 +139,8 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 	public var release: String?
 	public var hostname: String?
 	public var agentVersion: String
+	/// The agent the service would install; empty from a caked that doesn't say.
+	public var installerAgentVersion: String
 	public var uptime: UInt64?
 	public var cpuCount: Int32
 	public var cpuUsage: Double?
@@ -157,6 +159,7 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 		self.release = infos.hasRelease ? infos.release : nil
 		self.hostname = infos.hasHostname ? infos.hostname : nil
 		self.agentVersion = infos.agentVersion
+		self.installerAgentVersion = infos.installerAgentVersion
 		self.uptime = infos.hasUptime ? infos.uptime : nil
 		self.cpuCount = infos.cpuCount
 		self.cpuUsage = infos.hasCpu ? infos.cpu.totalUsagePercent : nil
@@ -169,6 +172,11 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 		}
 		self.mounts = infos.mounts
 		self.processes = infos.hasNumOfProcesses ? infos.numOfProcesses : nil
+	}
+
+	/// The version an update would bring, nil when the guest already runs it or either version is unknown.
+	public var availableAgentVersion: String? {
+		agentVersion.isEmpty || installerAgentVersion.isEmpty || agentVersion == installerAgentVersion ? nil : installerAgentVersion
 	}
 }
 

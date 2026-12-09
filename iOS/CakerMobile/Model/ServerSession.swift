@@ -103,6 +103,8 @@ final class ServerSession {
 	private(set) var usage: [String: VirtualMachineUsage] = [:]
 	/// VMs with an action in progress.
 	private(set) var busy: Set<String> = []
+	/// VMs whose agent is being installed or updated; they are in `busy` too.
+	private(set) var updatingAgent: Set<String> = []
 	/// Whether the live stream is up (screenshots and states are current).
 	private(set) var isLive = false
 	private(set) var hasLoaded = false
@@ -443,6 +445,30 @@ final class ServerSession {
 
 	func openShell(name: String, rows: Int, cols: Int) -> ShellSession? {
 		connection?.openShell(name: name, rows: rows, cols: cols)
+	}
+
+	/// Installs or updates the agent of a running VM; `true` when it worked.
+	func updateAgent(of name: String) async -> Bool {
+		guard let connection, busy.contains(name) == false else {
+			return false
+		}
+
+		busy.insert(name)
+		updatingAgent.insert(name)
+
+		defer {
+			busy.remove(name)
+			updatingAgent.remove(name)
+		}
+
+		do {
+			try await connection.installAgent(name: name)
+		} catch {
+			lastError = String(localized: "Updating the agent of \(name): \(connection.describe(error))")
+			return false
+		}
+
+		return true
 	}
 
 	func perform(_ action: VirtualMachineAction, on name: String) async {
