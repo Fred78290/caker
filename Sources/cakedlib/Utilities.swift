@@ -1296,6 +1296,21 @@ public struct Utilities {
 		)
 	}
 
+	@available(*, deprecated, message: "Use location/vmURL/name overloads to include per-VM agent credentials.")
+	public static func createCakeAgentClient(on: EventLoopGroup, runMode: Utils.RunMode, listeningAddress: URL, connectionTimeout: Int64 = 30, retries: ConnectionBackoff.Retries = .unlimited) throws -> CakeAgentClient {
+		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
+
+		return try CakeAgentHelper.createClient(
+			on: on,
+			listeningAddress: listeningAddress,
+			connectionTimeout: connectionTimeout,
+			caCert: certificates.caCertURL.path(percentEncoded: false),
+			tlsCert: certificates.clientCertURL.path(percentEncoded: false),
+			tlsKey: certificates.clientKeyURL.path(percentEncoded: false),
+			retries: retries
+		)
+	}
+
 	public static func waitPortReady(host: String = String.empty, port: Int, timeout: TimeInterval = 60) -> Bool {
 		let start = Date()
 
