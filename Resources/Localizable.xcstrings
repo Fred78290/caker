@@ -27232,6 +27232,28 @@
           }
         }
       }
+    },
+    "Agent installation failed on %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'installation de l'agent a échoué sur %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Agent installation was not confirmed on %@: the agent did not come back with the new version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'installation de l'agent n'a pas été confirmée sur %@: l'agent n'est pas revenu avec la nouvelle version"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
