@@ -211,6 +211,14 @@ private final class VNCTunnelHandler: ChannelInboundHandler, Identifiable {
 				}
 			}
 		}
+
+		// The call ends when the VM's VNC server goes away or can't be reached: close the local connection too,
+		// or the viewer waits for ever on a server that will never answer.
+		self.grpcStream.status.whenComplete { _ in
+			channel.eventLoop.execute {
+				channel.close(promise: nil)
+			}
+		}
 	}
 
 	func channelRead(context: ChannelHandlerContext, data: NIOAny) {

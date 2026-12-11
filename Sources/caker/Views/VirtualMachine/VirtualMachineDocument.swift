@@ -655,9 +655,19 @@ extension VirtualMachineDocument {
 			connection.disconnect()
 		}
 
+		self.vncView = nil
+
 		if let vncTunnel = self.vncTunnel {
 			self.vncTunnel = nil
 			try? vncTunnel.close().wait()
+		}
+	}
+
+	/// Without waiting for it: the connection that used it is already gone.
+	private func closeVNCTunnel() {
+		if let vncTunnel = self.vncTunnel {
+			self.vncTunnel = nil
+			_ = vncTunnel.close()
 		}
 	}
 
@@ -1835,7 +1845,8 @@ extension VirtualMachineDocument {
 			connection.delegate = self
 
 			Task {
-				if Utilities.waitPortReady(host: vncHost, port: vncPort) {
+				// Given up on while waiting (VM stopped, window closed): connecting would leave a connection nobody owns.
+				if Utilities.waitPortReady(host: vncHost, port: vncPort), self.connection === connection {
 					connection.connect()
 
 					#if DEBUG
@@ -1880,11 +1891,14 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 		#endif
 
 		DispatchQueue.main.async {
+			// A connection already dropped or replaced reports late: it must not change the state of the current one.
+			guard self.connection === connection else {
+				return
+			}
+
 			var newStatus = VncStatus(vncStatus: connectionState.status)
 
 			if connectionState.status == .connected {
-				self.connection = connection
-
 				if connection.framebuffer != nil {
 					newStatus = .ready
 				}
@@ -1893,21 +1907,21 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 					newStatus = .connecting
 				}
 			} else if connectionState.status == .disconnected {
-				if self.connection != nil {
-					self.connection = nil
+				self.connection = nil
+				self.closeVNCTunnel()
 
-					if self.status == .restarting {
-						// The VM process was replaced (forced restart) and its VNC address may have changed: no retry on the old
-						// one, the switch back to "running" fetches the new address and reconnects.
-						newStatus = .connecting
-					} else if self.status == .starting || self.status == .running || self.status == .provisioning {
-						DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-							self.tryVNCConnect()
-						}
-						newStatus = .connecting
-					} else {
-						self.vncView = nil
+				if self.status == .restarting {
+					// The VM process was replaced (forced restart) and its VNC address may have changed: no retry on the old
+					// one, the switch back to "running" fetches the new address and reconnects.
+					newStatus = .connecting
+				} else if self.status == .starting || self.status == .running || self.status == .provisioning {
+					// A tunnel to a VM without a VNC server fails at once, and each retry is a call to the service
+					let delay = self.connectionManager.connectionMode == .remote ? 1.0 : 0.05
+
+					DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+						self.tryVNCConnect()
 					}
+					newStatus = .connecting
 				} else {
 					self.vncView = nil
 				}
@@ -1954,6 +1968,10 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 			#endif
 
 			DispatchQueue.main.async {
+				guard self.connection === connection else {
+					return
+				}
+
 				self.logger.debug("vnc ready")
 				self.vncStatus = .ready
 			}

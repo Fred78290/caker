@@ -138,6 +138,10 @@ final class VNCTunnel {
 							}
 						}
 
+						// Either side ending ends the tunnel. Waiting for both would keep the call open after the VNC server
+						// is gone (VM stopped), the request stream only ending once the client gives up.
+						await group.next()
+						group.cancelAll()
 						await group.waitForAll()
 
 						self.taskGroup = nil
