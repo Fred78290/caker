@@ -177,16 +177,31 @@ final class ServerSession {
 		}
 	}
 
+	/// Replaces a connection gRPC gave up on (see `CakedConnection.isShutDown`); every later call would fail with it.
+	private func renewConnectionIfShutDown() {
+		guard let current = connection, current.isShutDown, let renewed = try? CakedConnection(profile: profile, secrets: secrets) else {
+			return
+		}
+
+		connection = renewed
+	}
+
 	/// Follows the service's live stream, reconnecting after a failure (every 5 seconds) until cancelled.
 	private func startEvents() {
 		eventsTask?.cancel()
 
-		guard let connection else {
+		guard connection != nil else {
 			return
 		}
 
 		eventsTask = Task { [weak self] in
 			while Task.isCancelled == false {
+				self?.renewConnectionIfShutDown()
+
+				guard let connection = self?.connection else {
+					break
+				}
+
 				await self?.refresh()
 
 				do {
@@ -379,6 +394,8 @@ final class ServerSession {
 	}
 
 	func vncEndpoint(of name: String) async throws -> VNCEndpoint {
+		renewConnectionIfShutDown()
+
 		guard let connection else {
 			throw CakedClientError.failed(String(localized: "Not connected"))
 		}
@@ -444,7 +461,31 @@ final class ServerSession {
 	}
 
 	func openShell(name: String, rows: Int, cols: Int) -> ShellSession? {
-		connection?.openShell(name: name, rows: rows, cols: cols)
+		renewConnectionIfShutDown()
+
+		return connection?.openShell(name: name, rows: rows, cols: cols)
+	}
+
+	/// Asks the service now whether a VM that lost its shell or screen can be reached again.
+	func availability(of name: String) async -> ShellAvailability {
+		renewConnectionIfShutDown()
+
+		guard let connection else {
+			return .unreachable(String(localized: "Not connected"))
+		}
+
+		do {
+			let list = try await connection.listVirtualMachines()
+
+			return list.contains { $0.name == name && $0.state == .running } ? .ready : .notRunning
+		} catch {
+			return .unreachable(connection.describe(error))
+		}
+	}
+
+	/// A message for an error of a call or stream on the current connection.
+	func describe(_ error: Error) -> String {
+		connection?.describe(error) ?? ErrorText.describe(error)
 	}
 
 	/// Installs or updates the agent of a running VM; `true` when it worked.

@@ -14,11 +14,12 @@ struct ShellView: View {
 	let name: String
 
 	@Environment(\.dismiss) private var dismiss
-	@State private var status: String?
+	@State private var state: ShellState = .connecting
+	@State private var reconnectToken = 0
 
 	var body: some View {
 		NavigationStack {
-			TerminalContainer(session: session, name: name, status: $status)
+			TerminalContainer(session: session, name: name, state: $state, reconnectToken: reconnectToken)
 				.ignoresSafeArea(.container, edges: .bottom)
 				.navigationTitle(name)
 				.navigationBarTitleDisplayMode(.inline)
@@ -26,6 +27,14 @@ struct ShellView: View {
 					ToolbarItem(placement: .confirmationAction) {
 						Button("Close") {
 							dismiss()
+						}
+					}
+
+					if needsReconnect {
+						ToolbarItem(placement: .topBarLeading) {
+							Button("Reconnect", systemImage: "arrow.triangle.2.circlepath") {
+								reconnectToken += 1
+							}
 						}
 					}
 
@@ -40,15 +49,43 @@ struct ShellView: View {
 		}
 		.interactiveDismissDisabled()
 	}
+
+	private var needsReconnect: Bool {
+		switch state {
+		case .connecting, .connected:
+			false
+		case .reconnecting, .failed, .exited:
+			true
+		}
+	}
+
+	private var status: String? {
+		switch state {
+		case .connecting:
+			String(localized: "Connecting…")
+		case .connected:
+			nil
+		case .reconnecting(.notRunning):
+			String(localized: "Waiting for the VM to run…")
+		case .reconnecting:
+			String(localized: "Reconnecting…")
+		case .failed(let reason):
+			reason ?? String(localized: "Disconnected")
+		case .exited(let code):
+			String(localized: "Exited (\(code))")
+		}
+	}
 }
 
 private struct TerminalContainer: UIViewRepresentable {
 	let session: ServerSession
 	let name: String
-	@Binding var status: String?
+	@Binding var state: ShellState
+	/// Changes when the user asks to reconnect.
+	let reconnectToken: Int
 
 	func makeCoordinator() -> Coordinator {
-		Coordinator(status: $status)
+		Coordinator(state: $state)
 	}
 
 	func makeUIView(context: Context) -> TerminalView {
@@ -67,7 +104,9 @@ private struct TerminalContainer: UIViewRepresentable {
 		return terminal
 	}
 
-	func updateUIView(_ uiView: TerminalView, context: Context) {}
+	func updateUIView(_ uiView: TerminalView, context: Context) {
+		context.coordinator.reconnect(token: reconnectToken)
+	}
 
 	static func dismantleUIView(_ uiView: TerminalView, coordinator: Coordinator) {
 		coordinator.close()
@@ -75,74 +114,88 @@ private struct TerminalContainer: UIViewRepresentable {
 
 	@MainActor
 	final class Coordinator: NSObject, TerminalViewDelegate {
-		private var shell: ShellSession?
-		private var reader: Task<Void, Never>?
+		private var shell: ReconnectingShell?
 		private weak var terminal: TerminalView?
-		private let status: Binding<String?>
+		private let state: Binding<ShellState>
+		private var reconnectToken = 0
+		/// A shell was open and the terminal still shows it.
+		private var wasConnected = false
 
-		init(status: Binding<String?>) {
-			self.status = status
+		init(state: Binding<ShellState>) {
+			self.state = state
 		}
 
 		func attach(_ terminal: TerminalView, session: ServerSession, name: String) {
 			self.terminal = terminal
 
 			let size = terminal.getTerminal()
+			let shell = ReconnectingShell(
+				rows: size.rows, cols: size.cols,
+				open: { session.openShell(name: name, rows: $0, cols: $1) },
+				availability: { await session.availability(of: name) },
+				describe: { session.describe($0) },
+				onUpdate: { [weak self] update in
+					switch update {
+					case .state(let state):
+						self?.changed(state)
+					case .data(let data):
+						self?.terminal?.feed(byteArray: ArraySlice(data))
+					}
+				}
+			)
 
-			guard let shell = session.openShell(name: name, rows: size.rows, cols: size.cols) else {
-				terminal.feed(text: String(localized: "Not connected to the server.\r\n"))
+			self.shell = shell
+			shell.start()
+		}
+
+		private func changed(_ new: ShellState) {
+			state.wrappedValue = new
+
+			switch new {
+			case .connecting:
+				break
+			case .connected:
+				wasConnected = true
+			case .reconnecting:
+				if wasConnected {
+					wasConnected = false
+					resetTerminalModes()
+					say(String(localized: "Connection lost. A new shell opens when the VM can be reached again."))
+				}
+			case .failed(let reason):
+				if let reason {
+					say(reason)
+				}
+			case .exited(let code):
+				wasConnected = false
+				say(String(localized: "Process exited with code \(code)"))
+			}
+		}
+
+		private func say(_ message: String) {
+			terminal?.feed(text: "\r\n[\(message)]\r\n")
+		}
+
+		/// The lost shell may have left a full screen program's modes behind: back to the normal screen, a soft reset, no
+		/// mouse reporting and no bracketed paste. What was printed stays.
+		private func resetTerminalModes() {
+			terminal?.feed(text: "\u{1b}[?1047l\u{1b}[!p\u{1b}[?1000l\u{1b}[?1002l\u{1b}[?1003l\u{1b}[?1006l\u{1b}[?2004l")
+		}
+
+		func reconnect(token: Int) {
+			guard token != reconnectToken else {
 				return
 			}
 
-			self.shell = shell
-			status.wrappedValue = String(localized: "Connecting…")
+			reconnectToken = token
 
-			reader = Task { [weak self] in
-				do {
-					for try await output in shell.output {
-						self?.handle(output)
-					}
-
-					self?.ended(nil)
-				} catch is CancellationError {
-					// Closed by the user.
-				} catch {
-					self?.ended(ErrorText.describe(error))
-				}
+			// Not during SwiftUI's view update: reconnecting changes the state it shows.
+			DispatchQueue.main.async { [weak self] in
+				self?.shell?.reconnect()
 			}
-		}
-
-		private func handle(_ output: ShellOutput) {
-			switch output {
-			case .established(let success, let reason):
-				status.wrappedValue = success ? nil : reason
-
-				if success == false {
-					terminal?.feed(text: "\r\n\(reason)\r\n")
-				}
-			case .data(let data):
-				status.wrappedValue = nil
-				terminal?.feed(byteArray: ArraySlice(data))
-			case .exit(let code):
-				status.wrappedValue = String(localized: "Exited (\(code))")
-				terminal?.feed(text: String(localized: "\r\n[Process exited with code \(code)]\r\n"))
-			}
-		}
-
-		private func ended(_ reason: String?) {
-			if let reason {
-				status.wrappedValue = reason
-				terminal?.feed(text: "\r\n[\(reason)]\r\n")
-			} else if status.wrappedValue == nil {
-				status.wrappedValue = String(localized: "Disconnected")
-			}
-
-			shell = nil
 		}
 
 		func close() {
-			reader?.cancel()
-			reader = nil
 			shell?.close()
 			shell = nil
 		}

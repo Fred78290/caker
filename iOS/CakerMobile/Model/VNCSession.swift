@@ -22,6 +22,9 @@ final class VNCSession {
 	}
 
 	private(set) var state: State = .idle
+	/// The screen has been shown at least once: losing it afterwards is a lost link, worth reconnecting by itself.
+	@ObservationIgnored
+	private(set) var hasConnected = false
 	/// Size of the VM's display, in pixels.
 	private(set) var framebufferSize: CGSize = .zero
 
@@ -42,11 +45,17 @@ final class VNCSession {
 		self.name = name
 	}
 
+	var isLost: Bool {
+		hasConnected && (state == .closed || state.isFailure)
+	}
+
 	func start(with session: ServerSession) async {
 		guard state == .idle || state == .closed || state.isFailure else {
 			return
 		}
 
+		// What a lost connection left behind.
+		tearDown()
 		state = .connecting
 
 		do {
@@ -58,6 +67,8 @@ final class VNCSession {
 
 			try await relay.start()
 			self.relay = relay
+			// The console may have been closed meanwhile: nothing would stop this connection.
+			try Task.checkCancellation()
 
 			if endpoint.width > 0, endpoint.height > 0 {
 				framebufferSize = CGSize(width: endpoint.width, height: endpoint.height)
@@ -157,6 +168,14 @@ final class VNCSession {
 	}
 
 	func stop() {
+		tearDown()
+
+		if state != .closed && state.isFailure == false {
+			state = .closed
+		}
+	}
+
+	private func tearDown() {
 		connection?.disconnect()
 		connection = nil
 		proxy = nil
@@ -168,10 +187,6 @@ final class VNCSession {
 		}
 
 		relay = nil
-
-		if state != .closed && state.isFailure == false {
-			state = .closed
-		}
 	}
 
 	// MARK: - Called by the delegate proxy (main thread)
@@ -182,6 +197,7 @@ final class VNCSession {
 			state = .connecting
 		case .connected:
 			state = .connected
+			hasConnected = true
 		case .disconnecting:
 			break
 		case .disconnected:

@@ -169,6 +169,12 @@ public final class CakedConnection: @unchecked Sendable {
 		_ = connection.close()
 	}
 
+	/// grpc-swift gives up for good once a connection has used its retries (a link lost for a few seconds is enough):
+	/// every later call fails, and the connection has to be replaced.
+	public var isShutDown: Bool {
+		connection.connectivity.state == .shutdown
+	}
+
 	/// A message for an error of a call on this connection. A call that failed because the TLS handshake did says so,
 	/// where gRPC alone only reports a dropped connection.
 	public func describe(_ error: Error) -> String {
