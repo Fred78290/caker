@@ -33,6 +33,7 @@ private struct LinkLost: Error {}
 private final class Harness {
 	var shells: [FakeShell] = []
 	var sizes: [Int] = []
+	var recoveries: [Bool] = []
 	var available: [ShellAvailability] = []
 	var checks = 0
 	var states: [ShellState] = []
@@ -42,11 +43,12 @@ private final class Harness {
 	init() {
 		shell = ReconnectingShell(
 			rows: 24, cols: 80, delays: [.milliseconds(5)],
-			open: { [unowned self] rows, _ in
+			open: { [unowned self] rows, _, recovering in
 				let fake = FakeShell()
 
 				shells.append(fake)
 				sizes.append(rows)
+				recoveries.append(recovering)
 				return fake
 			},
 			availability: { [unowned self] in
@@ -93,6 +95,8 @@ final class ReconnectingShellTests: XCTestCase {
 		await harness.wait("second shell") { harness.shells.count == 2 }
 		XCTAssertTrue(harness.shells[0].closed)
 		XCTAssertEqual(harness.sizes, [24, 40])
+		// Only the first open may start a stopped VM.
+		XCTAssertEqual(harness.recoveries, [false, true])
 
 		harness.shells[1].continuation.yield(.data(Data("$ ".utf8)))
 		await harness.wait("connected again") { harness.shell.state == .connected }
@@ -124,6 +128,19 @@ final class ReconnectingShellTests: XCTestCase {
 		XCTAssertEqual(harness.checks, 4)
 		XCTAssertTrue(harness.states.contains(.reconnecting(.unreachable("down"))))
 		XCTAssertTrue(harness.states.contains(.reconnecting(.notRunning)))
+		harness.shell.close()
+	}
+
+	func testAServiceRefusingARecoveryKeepsWaiting() async {
+		let harness = Harness()
+
+		await harness.connect()
+		harness.shells[0].continuation.finish(throwing: LinkLost())
+		await harness.wait("second shell") { harness.shells.count == 2 }
+		harness.shells[1].continuation.yield(.established(success: false, reason: "not running"))
+
+		await harness.wait("third shell") { harness.shells.count == 3 }
+		XCTAssertEqual(harness.recoveries, [false, true, true])
 		harness.shell.close()
 	}
 

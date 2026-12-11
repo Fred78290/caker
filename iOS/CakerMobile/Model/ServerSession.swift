@@ -460,10 +460,10 @@ final class ServerSession {
 		connection?.vncRelay(name: name)
 	}
 
-	func openShell(name: String, rows: Int, cols: Int) -> ShellSession? {
+	func openShell(name: String, rows: Int, cols: Int, startIfStopped: Bool) -> ShellSession? {
 		renewConnectionIfShutDown()
 
-		return connection?.openShell(name: name, rows: rows, cols: cols)
+		return connection?.openShell(name: name, rows: rows, cols: cols, startIfStopped: startIfStopped)
 	}
 
 	/// Asks the service now whether a VM that lost its shell or screen can be reached again.

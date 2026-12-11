@@ -9,7 +9,8 @@ import Foundation
 /// Whether a lost shell can be opened again now.
 public enum ShellAvailability: Sendable, Equatable {
 	case ready
-	/// `Execute` starts a stopped VM, so a lost shell waits for the VM to run again rather than starting it.
+	/// `Execute` starts a stopped VM, so a lost shell waits for the VM to run again, and tells the service not to start it
+	/// if it stopped meanwhile.
 	case notRunning
 	case unreachable(String)
 }
@@ -35,7 +36,7 @@ public enum ShellUpdate: Sendable, Equatable {
 public final class ReconnectingShell {
 	public nonisolated static let defaultDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(3), .seconds(5)]
 
-	private let open: (_ rows: Int, _ cols: Int) -> (any ShellChannel)?
+	private let open: (_ rows: Int, _ cols: Int, _ recovering: Bool) -> (any ShellChannel)?
 	private let availability: () async -> ShellAvailability
 	private let describe: (Error) -> String
 	private let onUpdate: (ShellUpdate) -> Void
@@ -49,7 +50,7 @@ public final class ReconnectingShell {
 
 	public init(
 		rows: Int, cols: Int, delays: [Duration] = ReconnectingShell.defaultDelays,
-		open: @escaping (_ rows: Int, _ cols: Int) -> (any ShellChannel)?,
+		open: @escaping (_ rows: Int, _ cols: Int, _ recovering: Bool) -> (any ShellChannel)?,
 		availability: @escaping () async -> ShellAvailability,
 		describe: @escaping (Error) -> String = ErrorText.describe,
 		onUpdate: @escaping (ShellUpdate) -> Void
@@ -144,7 +145,7 @@ public final class ReconnectingShell {
 				}
 			}
 
-			guard let channel = open(rows, cols) else {
+			guard let channel = open(rows, cols, reopening) else {
 				if reopening {
 					obstacle = nil
 					continue

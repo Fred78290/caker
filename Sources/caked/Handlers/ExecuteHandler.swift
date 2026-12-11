@@ -22,6 +22,7 @@ struct ExecuteHandler: CakedCommandAsync {
 	let responseStream: GRPCAsyncResponseStreamWriter<Caked_ExecuteResponse>
 	let vmname: String
 	let shellUser: String?
+	let startIfStopped: Bool
 	let client: CakeAgentConnection
 
 	init(provider: CakedProvider, requestStream: GRPCAsyncRequestStream<Caked_ExecuteRequest>, responseStream: GRPCAsyncResponseStreamWriter<Caked_ExecuteResponse>, context: GRPCAsyncServerCallContext) throws {
@@ -36,11 +37,12 @@ struct ExecuteHandler: CakedCommandAsync {
 		self.responseStream = responseStream
 		self.vmname = vmname
 		self.shellUser = context.request.headers.first(name: CakedServiceClient.META_CAKEAGENT_SHELLUSER)
+		self.startIfStopped = context.request.headers.first(name: CakedServiceClient.META_CAKEAGENT_NOSTART) != "true"
 	}
 
 	mutating func run(on: EventLoop, runMode: Utils.RunMode) async -> Caked_Reply {
 		do {
-			try await CakedLib.ExecuteHandler.execute(on: on, runMode: runMode, requestStream: requestStream, responseStream: responseStream, vmname: vmname, shellUser: shellUser, client: client)
+			try await CakedLib.ExecuteHandler.execute(on: on, runMode: runMode, requestStream: requestStream, responseStream: responseStream, vmname: vmname, shellUser: shellUser, startIfStopped: startIfStopped, client: client)
 		} catch {
 			return replyError(error: error)
 		}

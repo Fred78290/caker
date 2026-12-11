@@ -38,6 +38,9 @@ final class VNCSession {
 	private var connection: VNCConnection?
 	@ObservationIgnored
 	private var proxy: VNCDelegateProxy?
+	/// Which connection attempt is current. `stop()` moves it on, so a start still waiting leaves the state alone.
+	@ObservationIgnored
+	private var attempt = 0
 
 	let name: String
 
@@ -58,14 +61,28 @@ final class VNCSession {
 		tearDown()
 		state = .connecting
 
+		let attempt = attempt
+		var started: VNCRelay?
+
 		do {
 			let endpoint = try await session.vncEndpoint(of: name)
+
+			guard attempt == self.attempt else {
+				return
+			}
 
 			guard let relay = session.vncRelay(for: name) else {
 				throw CakedClientError.failed(String(localized: "Not connected"))
 			}
 
+			started = relay
 			try await relay.start()
+
+			guard attempt == self.attempt else {
+				await relay.stop()
+				return
+			}
+
 			self.relay = relay
 			// The console may have been closed meanwhile: nothing would stop this connection.
 			try Task.checkCancellation()
@@ -89,7 +106,7 @@ final class VNCSession {
 				frameEncodings: VNCFrameEncodingType.defaultFrameEncodings
 			)
 
-			let proxy = VNCDelegateProxy(password: endpoint.password, owner: self)
+			let proxy = VNCDelegateProxy(password: endpoint.password, owner: self, attempt: attempt)
 			let connection = VNCConnection(settings: settings)
 
 			connection.delegate = proxy
@@ -97,9 +114,13 @@ final class VNCSession {
 			self.connection = connection
 			connection.connect()
 		} catch {
-			state = .failed(ErrorText.describe(error))
-			await relay?.stop()
-			relay = nil
+			// Only this attempt's relay: a newer one may be running.
+			if attempt == self.attempt {
+				state = .failed(ErrorText.describe(error))
+				relay = nil
+			}
+
+			await started?.stop()
 		}
 	}
 
@@ -176,6 +197,7 @@ final class VNCSession {
 	}
 
 	private func tearDown() {
+		attempt += 1
 		connection?.disconnect()
 		connection = nil
 		proxy = nil
@@ -191,7 +213,11 @@ final class VNCSession {
 
 	// MARK: - Called by the delegate proxy (main thread)
 
-	fileprivate func connectionStateChanged(_ status: VNCConnection.Status, error: Error?) {
+	fileprivate func connectionStateChanged(_ status: VNCConnection.Status, error: Error?, attempt: Int) {
+		guard attempt == self.attempt else {
+			return
+		}
+
 		switch status {
 		case .connecting:
 			state = .connecting
@@ -311,22 +337,26 @@ private extension VNCSession.State {
 private final class VNCDelegateProxy: NSObject, VNCConnectionDelegate, @unchecked Sendable {
 	private let password: String?
 	private weak var owner: VNCSession?
+	private let attempt: Int
 	private let renderQueue = DispatchQueue(label: "CakerMobile.VNCRender", qos: .userInteractive)
 	private let lock = NSLock()
 	private var rendering = false
 	private var pending = false
 
-	init(password: String?, owner: VNCSession) {
+	init(password: String?, owner: VNCSession, attempt: Int) {
 		self.password = password
 		self.owner = owner
+		self.attempt = attempt
 	}
 
 	func connection(_ connection: VNCConnection, stateDidChange connectionState: VNCConnection.ConnectionState) {
 		let status = connectionState.status
 		let error = connectionState.error
 
+		let attempt = attempt
+
 		Task { @MainActor [weak owner] in
-			owner?.connectionStateChanged(status, error: error)
+			owner?.connectionStateChanged(status, error: error, attempt: attempt)
 		}
 	}
 

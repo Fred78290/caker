@@ -47,6 +47,8 @@ public final class CakedConnection: @unchecked Sendable {
 	/// Metadata key naming the VM of an `Execute` or `VncTunnel` stream (`CakedServiceClient.META_CAKEAGENT_VMNAME`).
 	public static let vmNameMetadataKey = "CAKEAGENT_VMNAME"
 	public static let shellUserMetadataKey = "CAKEAGENT_SHELLUSER"
+	/// An `Execute` stream with this key is refused when the VM is stopped, instead of starting it.
+	public static let noStartMetadataKey = "CAKEAGENT_NOSTART"
 
 	public let profile: ServerProfile
 	private let connection: ClientConnection
@@ -417,8 +419,12 @@ public final class CakedConnection: @unchecked Sendable {
 	// MARK: - Shell
 
 	/// Opens an interactive shell in the VM through its agent (the `Execute` stream, as `cakectl sh`).
-	public func openShell(name: String, user: String? = nil, rows: Int, cols: Int) -> ShellSession {
+	public func openShell(name: String, user: String? = nil, rows: Int, cols: Int, startIfStopped: Bool = true) -> ShellSession {
 		var metadata = [(Self.vmNameMetadataKey, name)]
+
+		if startIfStopped == false {
+			metadata.append((Self.noStartMetadataKey, "true"))
+		}
 
 		if let user, user.isEmpty == false {
 			metadata.append((Self.shellUserMetadataKey, user))

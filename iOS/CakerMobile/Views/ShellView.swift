@@ -131,7 +131,7 @@ private struct TerminalContainer: UIViewRepresentable {
 			let size = terminal.getTerminal()
 			let shell = ReconnectingShell(
 				rows: size.rows, cols: size.cols,
-				open: { session.openShell(name: name, rows: $0, cols: $1) },
+				open: { session.openShell(name: name, rows: $0, cols: $1, startIfStopped: $2 == false) },
 				availability: { await session.availability(of: name) },
 				describe: { session.describe($0) },
 				onUpdate: { [weak self] update in
@@ -177,9 +177,13 @@ private struct TerminalContainer: UIViewRepresentable {
 		}
 
 		/// The lost shell may have left a full screen program's modes behind: back to the normal screen, a soft reset, no
-		/// mouse reporting and no bracketed paste. What was printed stays.
+		/// mouse or focus reporting, no bracketed paste, and the enhanced keyboard off. What was printed stays.
 		private func resetTerminalModes() {
-			terminal?.feed(text: "\u{1b}[?1047l\u{1b}[!p\u{1b}[?1000l\u{1b}[?1002l\u{1b}[?1003l\u{1b}[?1006l\u{1b}[?2004l")
+			// The keyboard flags belong to a screen, and a soft reset keeps them: popped on the other screen, then on this one.
+			let keyboard = "\u{1b}[?1047h\u{1b}[<99u\u{1b}[?1047l\u{1b}[<99u"
+			let mouse = "\u{1b}[?1000l\u{1b}[?1002l\u{1b}[?1003l\u{1b}[?1006l"
+
+			terminal?.feed(text: keyboard + "\u{1b}[!p" + mouse + "\u{1b}[?1004l\u{1b}[?2004l")
 		}
 
 		func reconnect(token: Int) {
