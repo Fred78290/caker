@@ -128,6 +128,7 @@ struct ConsoleView: View {
 		}
 		.task {
 			await vnc.start(with: session)
+			await reconnectWhenLost()
 		}
 		.task(id: FitRequest(viewSize: viewSize, connected: vnc.state == .connected, enabled: fitsVMDisplay, keyboardUp: showKeyboard)) {
 			await fitVMDisplay()
@@ -137,6 +138,21 @@ struct ConsoleView: View {
 		}
 		.onDisappear {
 			vnc.stop()
+		}
+	}
+
+	/// Shows the screen again after the link to it was lost, once the VM can be reached.
+	private func reconnectWhenLost() async {
+		while Task.isCancelled == false {
+			try? await Task.sleep(for: .seconds(3))
+
+			guard Task.isCancelled == false, vnc.isLost, await session.availability(of: name) == .ready, Task.isCancelled == false else {
+				continue
+			}
+
+			// The guest may have come back with another display size.
+			requestedDisplaySize = nil
+			await vnc.start(with: session)
 		}
 	}
 

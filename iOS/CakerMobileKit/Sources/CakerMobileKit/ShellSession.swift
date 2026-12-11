@@ -17,8 +17,17 @@ public enum ShellOutput: Sendable, Equatable {
 	case exit(Int32)
 }
 
+/// What `ReconnectingShell` needs of a shell.
+public protocol ShellChannel: Sendable {
+	var output: AsyncThrowingStream<ShellOutput, Error> { get }
+
+	func send(_ data: Data)
+	func resize(rows: Int, cols: Int)
+	func close()
+}
+
 /// One shell. Messages to the VM are sent in order by a single task; output arrives on `output`.
-public final class ShellSession: @unchecked Sendable {
+public final class ShellSession: ShellChannel, @unchecked Sendable {
 	public typealias Request = Caked_Caked.VMRequest.ExecuteRequest
 	public typealias Response = Caked_Caked.VMRequest.ExecuteResponse
 

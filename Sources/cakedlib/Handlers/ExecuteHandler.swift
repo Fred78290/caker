@@ -14,7 +14,7 @@ import CakeAgentLib
 import SwiftUI
 
 public struct ExecuteHandler {	
-	public static func execute(on: EventLoop, runMode: Utils.RunMode, requestStream: GRPCAsyncRequestStream<Caked_ExecuteRequest>, responseStream: GRPCAsyncResponseStreamWriter<Caked_ExecuteResponse>, vmname: String, shellUser: String?, client: CakeAgentConnection) async throws {
+	public static func execute(on: EventLoop, runMode: Utils.RunMode, requestStream: GRPCAsyncRequestStream<Caked_ExecuteRequest>, responseStream: GRPCAsyncResponseStreamWriter<Caked_ExecuteResponse>, vmname: String, shellUser: String?, startIfStopped: Bool = true, client: CakeAgentConnection) async throws {
 		var vmname = vmname
 
 		if vmname == String.empty {
@@ -35,6 +35,17 @@ public struct ExecuteHandler {
 		let shellUser = try shellUser ?? location.config().configuredUser
 
 		if case .stopped = location.status {
+			guard startIfStopped else {
+				try await responseStream.send(.with {
+					$0.established = .with {
+						$0.success = false
+						$0.reason = String(format: String(localized: "VM %@ is not running"), vmname)
+					}
+				})
+
+				return
+			}
+
 			Logger(self).info("Starting \(vmname)")
 
 			// The daemon shows the windows through its SeamlessTunnel: a VM started here must not listen for them itself.

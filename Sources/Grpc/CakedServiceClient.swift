@@ -69,6 +69,8 @@ public final class VNCTunnel {
 
 extension CakedServiceClient {
 	public static let META_CAKEAGENT_VMNAME = "CAKEAGENT_VMNAME"
+	/// An `Execute` stream with this header does not start a stopped VM (a shell reconnecting by itself).
+	public static let META_CAKEAGENT_NOSTART = "CAKEAGENT_NOSTART"
 	public static let META_CAKEAGENT_SHELLUSER = "CAKEAGENT_SHELLUSER"
 
 	public func stopService(timeout: Int64 = 5) throws {
