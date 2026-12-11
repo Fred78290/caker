@@ -20,6 +20,10 @@ class InteractiveShell {
 
 	private var shellStream: (any ShellHandler.ShellHandlerProtocol)! = nil
 	private var cancelled = false
+	/// The shell was established at least once in this session: losing it afterwards is worth telling the user about.
+	private var establishedOnce = false
+	/// The "waiting for reconnection" notice is already in the terminal, so a retry loop doesn't repeat it.
+	private var announcedReconnection = false
 	private let logger = Logger("InteractiveShell")
 	private var task: Task<Void, Error>?
 
@@ -44,6 +48,25 @@ class InteractiveShell {
 		terminalView.bounds = CGRect(origin: .zero, size: frame.size)
 
 		return terminalView
+	}
+
+	/// The shell is up: say so if it was announced as lost.
+	func shellEstablished() {
+		self.establishedOnce = true
+
+		if self.announcedReconnection {
+			self.announcedReconnection = false
+			self.terminalView?.displayStatus(String(localized: "Reconnected."))
+		}
+	}
+
+	private func announceReconnection() {
+		guard self.establishedOnce, self.announcedReconnection == false else {
+			return
+		}
+
+		self.announcedReconnection = true
+		self.terminalView?.displayStatus(String(localized: "Connection lost, waiting for reconnection…"))
 	}
 
 	func sendTerminalSize(rows: Int, cols: Int) {
@@ -118,6 +141,8 @@ class InteractiveShell {
 
 		// Reset cancellation state when starting a new shell session
 		self.cancelled = false
+		self.establishedOnce = false
+		self.announcedReconnection = false
 
 		self.task = Task { [weak self] in
 			guard let self else { return }
@@ -183,6 +208,7 @@ class InteractiveShell {
 					}
 
 					self.logger.debug("Shell not ready, VM: \(self.name), waiting...")
+					self.announceReconnection()
 
 					try? await Task.sleep(nanoseconds: 1_000_000_000)
 				}

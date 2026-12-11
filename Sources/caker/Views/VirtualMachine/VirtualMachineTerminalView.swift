@@ -133,6 +133,13 @@ class VirtualMachineTerminalView: TerminalView, TerminalViewDelegate {
 		self.feed(byteArray: converted[...])
 	}
 
+	/// A status line of our own in the terminal (connection lost, reconnected), dimmed so it isn't taken for the guest's output.
+	func displayStatus(_ message: String) {
+		DispatchQueue.main.async {
+			self.displayDatas(Data("\n\u{1b}[2m[\(message)]\u{1b}[0m\n".utf8))
+		}
+	}
+
 	func startShell() {
 		guard self.window != nil else {
 			self.startShellOnWindow = true
@@ -154,6 +161,7 @@ class VirtualMachineTerminalView: TerminalView, TerminalViewDelegate {
 					self.closeShell()
 				} else {
 					logger.debug("Shell established for \(self.interactiveShell.name)")
+					self.interactiveShell.shellEstablished()
 				}
 			} else if case .exitCode(let code) = response {
 				#if DEBUG

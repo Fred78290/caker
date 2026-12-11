@@ -4603,6 +4603,26 @@
         }
       }
     },
+    "Connection lost, waiting for reconnection…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion perdue, en attente de reconnexion…"
+          }
+        }
+      }
+    },
+    "Reconnected." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnecté."
+          }
+        }
+      }
+    },
     "Connecting to VNC" : {
       "localizations" : {
         "fr" : {
