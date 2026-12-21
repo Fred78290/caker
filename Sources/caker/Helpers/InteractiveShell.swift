@@ -114,9 +114,9 @@ class InteractiveShell {
 	}
 
 	func closeShell(_ completionHandler: (@MainActor () -> Void)? = nil) {
+		// The terminal view is kept for as long as this object: the reconnection loop goes on writing into the view that
+		// started it, so a new view built after a view switch would stay empty and look stuck.
 		defer {
-			self.terminalView = nil
-
 			// Even if there is no active shell stream, honor the completion handler contract.
 			if let completionHandler {
 				Task { @MainActor in

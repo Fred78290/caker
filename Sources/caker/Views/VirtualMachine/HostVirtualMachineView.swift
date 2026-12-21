@@ -777,6 +777,8 @@ struct HostVirtualMachineView: View {
 			ExternalVirtualMachineView(interactiveShell: interactiveShell, size: size)
 				.addModifiers(placement: .secondaryAction)
 				.frame(size: size)
+				// A replacement shell has its own terminal view, which must replace the one on screen
+				.id(ObjectIdentifier(interactiveShell))
 		} else if self.document.agent == .installed {
 			LabelView("Waiting for agent to be ready...", size: size)
 		} else if self.document.agent == .installing {
