@@ -365,6 +365,7 @@ extension UTType {
 	private(set) var agentReady: Bool = false
 	private(set) var connection: VNCConnection! = nil
 	private(set) var vncTunnel: VNCTunnel? = nil
+	private var vncTunnelRetryScheduled = false
 	private(set) var vncStatus: VncStatus = .disconnected
 	var documentSize: ViewSize = .zero
 	var launchVMExternally: Bool? = nil
@@ -1861,27 +1862,53 @@ extension VirtualMachineDocument {
 		if self.connectionManager.connectionMode != .app {
 			let vncURL = vncURL.first!
 
-			if let client = self.connectionManager.serviceClient {
-				if let tunnel = try? client.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.name) {
-					self.vncTunnel = tunnel
-					var components = URLComponents()
+			guard let client = self.connectionManager.serviceClient,
+				let tunnel = try? client.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.name)
+			else {
+				self.vncStatus = .connecting
+				self.retryVNCTunnelLater()
 
-					components.scheme = "vnc"
-					components.host = "127.0.0.1"
-					components.port = tunnel.localPort
+				return
+			}
 
-					if let password = vncURL.password {
-						components.password = password
-					}
+			self.vncTunnel = tunnel
+			var components = URLComponents()
 
-					if let tunneledVNCURL = components.url {
-						establishConnection(tunneledVNCURL)
-					}
-				}
+			components.scheme = "vnc"
+			components.host = "127.0.0.1"
+			components.port = tunnel.localPort
+
+			if let password = vncURL.password {
+				components.password = password
+			}
+
+			if let tunneledVNCURL = components.url {
+				establishConnection(tunneledVNCURL)
 			}
 		} else if let vncURL = VNCServer.findHostMatching(urls: self.vncURL) {
 			// No service: the app runs the VMs itself
 			establishConnection(vncURL)
+		}
+	}
+
+	/// Without a tunnel there is no viewer whose disconnection would ask for another attempt.
+	private func retryVNCTunnelLater() {
+		guard self.vncTunnelRetryScheduled == false else {
+			return
+		}
+
+		self.vncTunnelRetryScheduled = true
+
+		DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+			guard let self else {
+				return
+			}
+
+			self.vncTunnelRetryScheduled = false
+
+			if self.inView && (self.status == .starting || self.status == .running || self.status == .provisioning || self.status == .restarting) {
+				self.tryVNCConnect()
+			}
 		}
 	}
 }

@@ -508,6 +508,7 @@
 		9BA180A52EFBFCB6000D1424 /* ZlibDeflateStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA180A42EFBFCB6000D1424 /* ZlibDeflateStream.swift */; };
 		9BA22F102E250F6900172D25 /* VirtualMachineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA22F0F2E250F6900172D25 /* VirtualMachineView.swift */; };
 		9BA4A2F0307837D5005EEA30 /* ComposeDNSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA4A2EF307837D5005EEA30 /* ComposeDNSTests.swift */; };
+		9BF216B03079000000000000 /* VNCTunnelClosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF216A03079000000000000 /* VNCTunnelClosureTests.swift */; };
 		9BA4CDB118A1637675D760D5 /* PFRedirect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDED2FD321364180ED54517 /* PFRedirect.swift */; };
 		9BA7B0222F56010F004AFAE8 /* VirtualMachineConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA7B0212F56010C004AFAE8 /* VirtualMachineConfiguration.swift */; };
 		9BA7B0242F5601DF004AFAE8 /* ImageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA7B0232F5601DD004AFAE8 /* ImageSource.swift */; };
@@ -1903,6 +1904,7 @@
 		9BA22FFE2E26512500172D25 /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
 		9BA22FFF2E26512500172D25 /* CoreAudioKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudioKit.framework; path = System/Library/Frameworks/CoreAudioKit.framework; sourceTree = SDKROOT; };
 		9BA4A2EF307837D5005EEA30 /* ComposeDNSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSTests.swift; sourceTree = "<group>"; };
+		9BF216A03079000000000000 /* VNCTunnelClosureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCTunnelClosureTests.swift; sourceTree = "<group>"; };
 		9BA7B0212F56010C004AFAE8 /* VirtualMachineConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineConfiguration.swift; sourceTree = "<group>"; };
 		9BA7B0232F5601DD004AFAE8 /* ImageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageSource.swift; sourceTree = "<group>"; };
 		9BA941162F3C890C00B51543 /* PingHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingHandler.swift; sourceTree = "<group>"; };
@@ -2782,6 +2784,7 @@
 				0F0FA43D0D41CEB953302854 /* CakerEnvTests.swift */,
 				9B345C0C2DB4EB700047D00B /* CloudInitTest.swift */,
 				9BA4A2EF307837D5005EEA30 /* ComposeDNSTests.swift */,
+				9BF216A03079000000000000 /* VNCTunnelClosureTests.swift */,
 				058B466BCACDBE36578DFB31 /* AgentHandlerTests.swift */,
 				6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */,
 				26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */,
@@ -5059,6 +5062,7 @@
 				D4E522F081604C779F4ED78F /* CacheAndNetworkCleanupTests.swift in Sources */,
 				9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */,
 				9BA4A2F0307837D5005EEA30 /* ComposeDNSTests.swift in Sources */,
+				9BF216B03079000000000000 /* VNCTunnelClosureTests.swift in Sources */,
 				B0FA48482153E21134CAA6C9 /* AgentHandlerTests.swift in Sources */,
 				5B95A1C1C440C6ED1BC809F2 /* AgentMagicKeyInteropTests.swift in Sources */,
 				8D8CBE037A486E345DBD5B1F /* AgentMagicKeyTests.swift in Sources */,
