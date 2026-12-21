@@ -478,6 +478,7 @@
 		9BA180A32EFBF9D8000D1424 /* ZlibStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA180A12EFBF9D8000D1424 /* ZlibStream.swift */; };
 		9BA180A52EFBFCB6000D1424 /* ZlibDeflateStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA180A42EFBFCB6000D1424 /* ZlibDeflateStream.swift */; };
 		9BA4A2F2307839DC005EEA30 /* ComposeDNSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA4A2F1307839DC005EEA30 /* ComposeDNSTests.swift */; };
+		9BF216B03079000000000001 /* VNCTunnelClosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF216A03079000000000001 /* VNCTunnelClosureTests.swift */; };
 		9BA60F0A30962A83001C8C3E /* cloudinit-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = 9BA60F0930962A83001C8C3E /* cloudinit-install-cakeagent.sh */; };
 		9BA60F0B30962A83001C8C3E /* cloudinit-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = 9BA60F0930962A83001C8C3E /* cloudinit-install-cakeagent.sh */; };
 		9BA60F0C30962A83001C8C3E /* cloudinit-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = 9BA60F0930962A83001C8C3E /* cloudinit-install-cakeagent.sh */; };
@@ -1810,6 +1811,7 @@
 		9BA22FFE2E26512500172D25 /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
 		9BA22FFF2E26512500172D25 /* CoreAudioKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudioKit.framework; path = System/Library/Frameworks/CoreAudioKit.framework; sourceTree = SDKROOT; };
 		9BA4A2F1307839DC005EEA30 /* ComposeDNSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSTests.swift; sourceTree = "<group>"; };
+		9BF216A03079000000000001 /* VNCTunnelClosureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCTunnelClosureTests.swift; sourceTree = "<group>"; };
 		9BA60F0930962A83001C8C3E /* cloudinit-install-cakeagent.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "cloudinit-install-cakeagent.sh"; sourceTree = "<group>"; };
 		9BA7B0212F56010C004AFAE8 /* VirtualMachineConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMachineConfiguration.swift; sourceTree = "<group>"; };
 		9BA7B0232F5601DD004AFAE8 /* ImageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageSource.swift; sourceTree = "<group>"; };
@@ -2632,6 +2634,7 @@
 				D777B8DF669779B5A4A93A72 /* CakerEnvTests.swift */,
 				9B345C0C2DB4EB700047D00B /* CloudInitTest.swift */,
 				9BA4A2F1307839DC005EEA30 /* ComposeDNSTests.swift */,
+				9BF216A03079000000000001 /* VNCTunnelClosureTests.swift */,
 				D519E026105393EB9DDA8DC1 /* AgentHandlerTests.swift */,
 				6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */,
 				26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */,
@@ -4798,6 +4801,7 @@
 				9BDD14D7306A7E3E0091E8DC /* CachedImageKindTests.swift in Sources */,
 				5C967FBF984042FFBF20472B /* CacheAndNetworkCleanupTests.swift in Sources */,
 				9BA4A2F2307839DC005EEA30 /* ComposeDNSTests.swift in Sources */,
+				9BF216B03079000000000001 /* VNCTunnelClosureTests.swift in Sources */,
 				E35971AF25C967D75787BC71 /* AgentHandlerTests.swift in Sources */,
 				5B95A1C1C440C6ED1BC809F2 /* AgentMagicKeyInteropTests.swift in Sources */,
 				8D8CBE037A486E345DBD5B1F /* AgentMagicKeyTests.swift in Sources */,

@@ -13,7 +13,10 @@ public final class VNCTunnel {
 	private let logger = Logger(label: "VNCTunnel")
 	private let vmName: String
 	private var channel: Channel! = nil
-	private var connections: [UUID:VNCTunnelHandler] = [:]
+	/// Guards `connections` and `closed`: the local connections come and go on their own event loops.
+	private let lock = NSLock()
+	private var connections: [UUID: Channel] = [:]
+	private var closed = false
 	public var localPort: Int
 
 	init(vmName: String, localPort: Int) {
@@ -30,11 +33,25 @@ public final class VNCTunnel {
 			.childChannelInitializer { channel in
 				// For each new VNC client connection, create a tunnel
 				let handler = VNCTunnelHandler(client: client, vmName: self.vmName) { handler in
-					// Remove the handler from the connections dictionary when the connection is closed
-					self.connections.removeValue(forKey: handler.id)
+					// Forget the connection once it is closed
+					self.lock.withLock {
+						_ = self.connections.removeValue(forKey: handler.id)
+					}
 				}
 
-				self.connections[handler.id] = handler
+				let admitted = self.lock.withLock {
+					guard self.closed == false else {
+						return false
+					}
+
+					self.connections[handler.id] = channel
+
+					return true
+				}
+
+				guard admitted else {
+					return channel.close()
+				}
 
 				return channel.pipeline.addHandler(handler)
 			}
@@ -49,17 +66,21 @@ public final class VNCTunnel {
 	}
 
 	public func close() -> EventLoopFuture<Void> {
-		let connections = self.connections.values
+		let connections = self.lock.withLock {
+			let connections = Array(self.connections.values)
+
+			self.closed = true
+			self.connections.removeAll()
+
+			return connections
+		}
 
 		guard connections.isEmpty == false else {
 			return channel.close()
 		}
 
-		self.connections.removeAll()
-
-		var result = connections.compactMap{ handler in
-			handler.disconnect()?.futureResult
-		}
+		// Closing a connection ends its gRPC stream, from the connection's own event loop
+		var result = connections.map { $0.close() }
 
 		result.append(channel.close())
 
@@ -211,6 +232,14 @@ private final class VNCTunnelHandler: ChannelInboundHandler, Identifiable {
 				}
 			}
 		}
+
+		// The call ends when the VM's VNC server goes away or can't be reached: close the local connection too,
+		// or the viewer waits for ever on a server that will never answer.
+		self.grpcStream.status.whenComplete { _ in
+			channel.eventLoop.execute {
+				channel.close(promise: nil)
+			}
+		}
 	}
 
 	func channelRead(context: ChannelHandlerContext, data: NIOAny) {
@@ -255,19 +284,5 @@ private final class VNCTunnelHandler: ChannelInboundHandler, Identifiable {
 	func errorCaught(context: ChannelHandlerContext, error: Error) {
 		logger.error("VNC tunnel error: \(error)")
 		context.close(promise: nil)
-	}
-
-	public func disconnect() -> EventLoopPromise<Void>? {
-		if let grpcStream {
-			let promise = grpcStream.eventLoop.makePromise(of: Void.self)
-
-			grpcStream.sendEnd(promise: promise)
-
-			self.grpcStream = nil
-
-			return promise
-		}
-
-		return nil
 	}
 }

@@ -365,6 +365,7 @@ extension UTType {
 	private(set) var agentReady: Bool = false
 	private(set) var connection: VNCConnection! = nil
 	private(set) var vncTunnel: VNCTunnel? = nil
+	private var vncTunnelRetryScheduled = false
 	private(set) var vncStatus: VncStatus = .disconnected
 	var documentSize: ViewSize = .zero
 	var launchVMExternally: Bool? = nil
@@ -655,9 +656,19 @@ extension VirtualMachineDocument {
 			connection.disconnect()
 		}
 
+		self.vncView = nil
+
 		if let vncTunnel = self.vncTunnel {
 			self.vncTunnel = nil
 			try? vncTunnel.close().wait()
+		}
+	}
+
+	/// Without waiting for it: the connection that used it is already gone.
+	private func closeVNCTunnel() {
+		if let vncTunnel = self.vncTunnel {
+			self.vncTunnel = nil
+			_ = vncTunnel.close()
 		}
 	}
 
@@ -1835,7 +1846,8 @@ extension VirtualMachineDocument {
 			connection.delegate = self
 
 			Task {
-				if Utilities.waitPortReady(host: vncHost, port: vncPort) {
+				// Given up on while waiting (VM stopped, window closed): connecting would leave a connection nobody owns.
+				if Utilities.waitPortReady(host: vncHost, port: vncPort), self.connection === connection {
 					connection.connect()
 
 					#if DEBUG
@@ -1845,29 +1857,58 @@ extension VirtualMachineDocument {
 			}
 		}
 
-		if self.connectionManager.connectionMode == .remote {
+		// Through the service's tunnel whenever there is a service, on this Mac or not: the VM's VNC server lists one URL
+		// per interface and some of them don't answer, while the service reaches it by itself.
+		if self.connectionManager.connectionMode != .app {
 			let vncURL = vncURL.first!
 
-			if let client = self.connectionManager.serviceClient {
-				if let tunnel = try? client.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.name) {
-					self.vncTunnel = tunnel
-					var components = URLComponents()
+			guard let client = self.connectionManager.serviceClient,
+				let tunnel = try? client.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.name)
+			else {
+				self.vncStatus = .connecting
+				self.retryVNCTunnelLater()
 
-					components.scheme = "vnc"
-					components.host = "127.0.0.1"
-					components.port = tunnel.localPort
+				return
+			}
 
-					if let password = vncURL.password {
-						components.password = password
-					}
+			self.vncTunnel = tunnel
+			var components = URLComponents()
 
-					if let tunneledVNCURL = components.url {
-						establishConnection(tunneledVNCURL)
-					}
-				}
+			components.scheme = "vnc"
+			components.host = "127.0.0.1"
+			components.port = tunnel.localPort
+
+			if let password = vncURL.password {
+				components.password = password
+			}
+
+			if let tunneledVNCURL = components.url {
+				establishConnection(tunneledVNCURL)
 			}
 		} else if let vncURL = VNCServer.findHostMatching(urls: self.vncURL) {
+			// No service: the app runs the VMs itself
 			establishConnection(vncURL)
+		}
+	}
+
+	/// Without a tunnel there is no viewer whose disconnection would ask for another attempt.
+	private func retryVNCTunnelLater() {
+		guard self.vncTunnelRetryScheduled == false else {
+			return
+		}
+
+		self.vncTunnelRetryScheduled = true
+
+		DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+			guard let self else {
+				return
+			}
+
+			self.vncTunnelRetryScheduled = false
+
+			if self.inView && (self.status == .starting || self.status == .running || self.status == .provisioning || self.status == .restarting) {
+				self.tryVNCConnect()
+			}
 		}
 	}
 }
@@ -1880,11 +1921,14 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 		#endif
 
 		DispatchQueue.main.async {
+			// A connection already dropped or replaced reports late: it must not change the state of the current one.
+			guard self.connection === connection else {
+				return
+			}
+
 			var newStatus = VncStatus(vncStatus: connectionState.status)
 
 			if connectionState.status == .connected {
-				self.connection = connection
-
 				if connection.framebuffer != nil {
 					newStatus = .ready
 				}
@@ -1893,21 +1937,21 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 					newStatus = .connecting
 				}
 			} else if connectionState.status == .disconnected {
-				if self.connection != nil {
-					self.connection = nil
+				self.connection = nil
+				self.closeVNCTunnel()
 
-					if self.status == .restarting {
-						// The VM process was replaced (forced restart) and its VNC address may have changed: no retry on the old
-						// one, the switch back to "running" fetches the new address and reconnects.
-						newStatus = .connecting
-					} else if self.status == .starting || self.status == .running || self.status == .provisioning {
-						DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-							self.tryVNCConnect()
-						}
-						newStatus = .connecting
-					} else {
-						self.vncView = nil
+				if self.status == .restarting {
+					// The VM process was replaced (forced restart) and its VNC address may have changed: no retry on the old
+					// one, the switch back to "running" fetches the new address and reconnects.
+					newStatus = .connecting
+				} else if self.status == .starting || self.status == .running || self.status == .provisioning {
+					// A tunnel to a VM without a VNC server fails at once, and each retry is a call to the service
+					let delay = self.connectionManager.connectionMode != .app ? 1.0 : 0.05
+
+					DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+						self.tryVNCConnect()
 					}
+					newStatus = .connecting
 				} else {
 					self.vncView = nil
 				}
@@ -1954,6 +1998,10 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 			#endif
 
 			DispatchQueue.main.async {
+				guard self.connection === connection else {
+					return
+				}
+
 				self.logger.debug("vnc ready")
 				self.vncStatus = .ready
 			}

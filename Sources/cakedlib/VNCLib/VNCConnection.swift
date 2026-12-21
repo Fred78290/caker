@@ -1622,7 +1622,8 @@ extension VNCConnection {
 			guard let self = self else { return }
 
 			if self.handleError(error) {
-				if let data = data, data.count >= dataLength {
+				// The whole run is needed: a client that sends less and closes (a port probe) would otherwise index past the buffer
+				if let data = data, data.count >= countOf * dataLength {
 					var values: [T] = []
 					values.reserveCapacity(countOf)
 
@@ -1729,7 +1730,8 @@ extension VNCConnection {
 				var result: Result<[T], Error>
 
 				if self.handleError(error) {
-					if let data = data, data.count >= dataLength {
+					// The whole run is needed: a client that sends less and closes would otherwise index past the buffer
+					if let data = data, data.count >= countOf * dataLength {
 						var values: [T] = []
 						values.reserveCapacity(countOf)
 

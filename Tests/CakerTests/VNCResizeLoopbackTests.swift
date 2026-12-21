@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Network
 import RoyalVNCKit
 import XCTest
 
@@ -111,6 +112,55 @@ final class VNCResizeLoopbackTests: XCTestCase {
 		}
 
 		return data[offset] != 0 || data[offset + 1] != 0 || data[offset + 2] != 0
+	}
+
+	/// Opens a connection, reads the server's version, sends `reply` if any and closes: true when the version came
+	private func probe(port: UInt16, reply: Data?) -> Bool {
+		let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+		let done = DispatchSemaphore(value: 0)
+		let answered = DispatchSemaphore(value: 0)
+
+		connection.start(queue: .global())
+		connection.receive(minimumIncompleteLength: 12, maximumLength: 12) { data, _, _, _ in
+			if data?.starts(with: Data("RFB ".utf8)) == true {
+				answered.signal()
+			}
+
+			if let reply {
+				connection.send(content: reply, completion: .contentProcessed { _ in done.signal() })
+			} else {
+				done.signal()
+			}
+		}
+
+		var finished = false
+
+		pump(5) {
+			finished = finished || done.wait(timeout: .now()) == .success
+
+			return finished
+		}
+
+		connection.cancel()
+
+		return answered.wait(timeout: .now()) == .success
+	}
+
+	/// A client that sends less than the handshake and closes must not take the server, and its VM, down
+	func testShortHandshakeLeavesTheServerRunning() throws {
+		let server = try VNCServer(makeGuest().view, name: "loopback", password: nil, port: 0, allInet: false)
+
+		try server.start()
+
+		defer {
+			server.stop()
+		}
+
+		pump(0.5)
+
+		XCTAssertTrue(probe(port: server.port, reply: Data([0x52])))
+		pump(1)
+		XCTAssertTrue(probe(port: server.port, reply: nil), "the server no longer answers")
 	}
 
 	private func makeGuest() -> Guest {
