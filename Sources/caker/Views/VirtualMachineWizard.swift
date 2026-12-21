@@ -1638,7 +1638,11 @@ struct VirtualMachineWizard: View {
 	}
 
 	func createVncTunnel(_ infos: ProgressObserver.ProvisionInfo) throws -> (VNCTunnel, URL) {
-		let tunnel = try self.connectionManager.serviceClient!.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.config.vmname)
+		guard let client = self.connectionManager.serviceClient else {
+			throw ServiceError(String(localized: "Unable to connect to the service"))
+		}
+
+		let tunnel = try client.createVNCTunnel(eventLoopGroup: Utilities.group, vmName: self.config.vmname)
 		var components = URLComponents()
 
 		components.scheme = "vnc"
@@ -1657,7 +1661,7 @@ struct VirtualMachineWizard: View {
 		var tunnel: VNCTunnel? = nil
 
 		do {
-			if self.connectionManager.connectionMode == .remote {
+			if self.connectionManager.connectionMode != .app {
 				(tunnel, vncURL) = try createVncTunnel(infos)
 			}
 

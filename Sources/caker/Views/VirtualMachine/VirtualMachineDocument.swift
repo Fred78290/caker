@@ -1856,7 +1856,9 @@ extension VirtualMachineDocument {
 			}
 		}
 
-		if self.connectionManager.connectionMode == .remote {
+		// Through the service's tunnel whenever there is a service, on this Mac or not: the VM's VNC server lists one URL
+		// per interface and some of them don't answer, while the service reaches it by itself.
+		if self.connectionManager.connectionMode != .app {
 			let vncURL = vncURL.first!
 
 			if let client = self.connectionManager.serviceClient {
@@ -1878,6 +1880,7 @@ extension VirtualMachineDocument {
 				}
 			}
 		} else if let vncURL = VNCServer.findHostMatching(urls: self.vncURL) {
+			// No service: the app runs the VMs itself
 			establishConnection(vncURL)
 		}
 	}
@@ -1916,7 +1919,7 @@ extension VirtualMachineDocument: VNCConnectionDelegate {
 					newStatus = .connecting
 				} else if self.status == .starting || self.status == .running || self.status == .provisioning {
 					// A tunnel to a VM without a VNC server fails at once, and each retry is a call to the service
-					let delay = self.connectionManager.connectionMode == .remote ? 1.0 : 0.05
+					let delay = self.connectionManager.connectionMode != .app ? 1.0 : 0.05
 
 					DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
 						self.tryVNCConnect()
