@@ -333,13 +333,13 @@ struct VirtualMachineDetailView: View {
 		ByteCountFormatter.string(fromByteCount: Int64(clamping: value), countStyle: .memory)
 	}
 
-	private func duration(_ seconds: UInt64) -> String {
+	private func duration(_ seconds: TimeInterval) -> String {
 		let formatter = DateComponentsFormatter()
 
 		formatter.allowedUnits = [.day, .hour, .minute]
 		formatter.unitsStyle = .abbreviated
 
-		return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds)s"
+		return formatter.string(from: seconds) ?? "\(Int(seconds))s"
 	}
 }
 

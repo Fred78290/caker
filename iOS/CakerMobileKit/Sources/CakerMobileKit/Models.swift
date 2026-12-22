@@ -141,7 +141,8 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 	public var agentVersion: String
 	/// The agent the service would install; empty from a caked that doesn't say.
 	public var installerAgentVersion: String
-	public var uptime: UInt64?
+	/// How long the guest has been up, in seconds.
+	public var uptime: TimeInterval?
 	public var cpuCount: Int32
 	public var cpuUsage: Double?
 	public var memoryTotal: UInt64
@@ -152,6 +153,14 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 	public var mounts: [String]
 	public var processes: Int32?
 
+	/// The agent reports nanoseconds. Its Linux and macOS builds take them from the sub-second parts of two dates only,
+	/// which gives less than a second, or a negative number wrapped around to centuries: neither is an uptime.
+	static func uptime(nanoseconds: UInt64) -> TimeInterval? {
+		let seconds = TimeInterval(nanoseconds) / 1_000_000_000
+
+		return seconds >= 1 && seconds < 100 * 365 * 86400 ? seconds : nil
+	}
+
 	public init(_ infos: Caked_Caked.Reply.VirtualMachineReply.StatusReply.InfoReply) {
 		self.name = infos.name
 		self.state = VirtualMachineState(infos.status)
@@ -160,7 +169,7 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 		self.hostname = infos.hasHostname ? infos.hostname : nil
 		self.agentVersion = infos.agentVersion
 		self.installerAgentVersion = infos.installerAgentVersion
-		self.uptime = infos.hasUptime ? infos.uptime : nil
+		self.uptime = infos.hasUptime ? Self.uptime(nanoseconds: infos.uptime) : nil
 		self.cpuCount = infos.cpuCount
 		self.cpuUsage = infos.hasCpu ? infos.cpu.totalUsagePercent : nil
 		self.memoryTotal = infos.memory.total
