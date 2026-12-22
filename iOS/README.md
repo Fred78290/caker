@@ -49,24 +49,6 @@ The same app and target (same bundle id), tvOS 18+, with the same sections. It i
 selected with a click, Back goes up, and **holding the click** on a row offers what a swipe offers on iOS (edit, remove,
 delete). Sheets take the whole screen.
 
-> **tvOS does not build from a clean checkout yet.** The pinned SwiftTerm revision declares tvOS but does not compile for
-> it. The fix is `scripts/swiftterm-tvos.patch`, not yet in the `Fred78290/SwiftTerm` fork. Until it is, apply it to the
-> checkout Xcode made (Xcode may put it back to the pinned revision when it resolves packages again):
->
-> ```bash
-> xcodebuild -resolvePackageDependencies -project iOS/CakerMobile.xcodeproj -scheme CakerMobile -derivedDataPath ~/Library/Caches/caker-tvos
-> ```
->
-> ```bash
-> git -C ~/Library/Caches/caker-tvos/SourcePackages/checkouts/SwiftTerm apply "$PWD/iOS/scripts/swiftterm-tvos.patch"
-> ```
->
-> ```bash
-> xcodebuild build -project iOS/CakerMobile.xcodeproj -scheme CakerMobile -derivedDataPath ~/Library/Caches/caker-tvos -destination "generic/platform=tvOS Simulator"
-> ```
->
-> Run these from the repository root. The iOS build is not affected.
-
 ### Console
 
 | Remote | Sends |
@@ -118,7 +100,7 @@ certificate, and the search fields.
 open iOS/CakerMobile.xcodeproj
 ```
 
-Pick the `CakerMobile` scheme and an iPhone, iPad or Apple TV simulator or device (Apple TV: see the note [above](#apple-tv)). Building for a device needs a signing team (`DEVELOPMENT_TEAM` in `project.yml`).
+Pick the `CakerMobile` scheme and an iPhone, iPad or Apple TV simulator or device. Building for a device needs a signing team (`DEVELOPMENT_TEAM` in `project.yml`).
 
 After adding or removing files under `CakerMobile/`, or changing `project.yml`, regenerate the project:
 

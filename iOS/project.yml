@@ -28,9 +28,9 @@ packages:
   CakerMobileKit:
     path: CakerMobileKit
   SwiftTerm:
-    # Same fork and revision as the root Package.swift.
+    # Same fork as the root Package.swift, on the branch `tvos-build`: its revision plus the fixes that let tvOS compile.
     url: https://github.com/Fred78290/SwiftTerm.git
-    revision: f153512964bc92b278d1d422d6f317cdeee8a3e3
+    revision: 8d0eecc809bd785191a84d57b8ffdd1ea082842c
   royalvnc:
     # VNC client of the console; same fork and revision as the root Package.swift (branch `caker`, which builds for iOS
     # since Fred78290/royalvnc#1).
