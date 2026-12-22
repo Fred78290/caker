@@ -46,7 +46,6 @@ extension ShellState {
 }
 
 #if !os(tvOS)
-import CakerMobileKit
 import SwiftTerm
 import SwiftUI
 import UIKit
