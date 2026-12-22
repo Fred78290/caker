@@ -42,8 +42,8 @@ struct ComposeListView: View {
 
 			ForEach(session.composeProjects) { project in
 				ComposeRow(project: project, isBusy: busy.contains(project.name))
-					.tag(project.name)
-					.swipeActions(edge: .leading) {
+					.listRow(selecting: project.name, in: $selection)
+					.rowSwipeActions(edge: .leading) {
 						if project.runningCount > 0 {
 							Button("Stop", systemImage: "stop.fill") {
 								ComposeActions.run(session, project.name, busy: $busy) { try await $0.composeDown(name: project.name) }
@@ -56,7 +56,7 @@ struct ComposeListView: View {
 							.tint(.green)
 						}
 					}
-					.swipeActions(edge: .trailing) {
+					.rowSwipeActions(edge: .trailing) {
 						Button("Delete", systemImage: "trash", role: .destructive) {
 							pendingDelete = project
 						}
@@ -122,7 +122,7 @@ struct ComposeListView: View {
 				try? await Task.sleep(for: .seconds(5))
 			}
 		}
-		.sheet(item: $sheet) { sheet in
+		.formSheet(item: $sheet) { sheet in
 			Group {
 				switch sheet {
 				case .library:
@@ -295,21 +295,26 @@ struct ComposeDetailView: View {
 								.font(.caption)
 								.foregroundStyle(.secondary)
 						}
+						.readableRow()
 					}
 				}
 
 				if project.definition.isEmpty == false {
 					Section("Definition") {
+						#if os(tvOS)
+						DefinitionLines(text: project.definition)
+						#else
 						Text(project.definition)
 							.font(.caption.monospaced())
-							.textSelection(.enabled)
+							.selectableText()
+						#endif
 					}
 				}
 			}
 			.navigationTitle(name)
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.refreshable { try? await session.reloadComposeProjects() }
-			.sheet(item: Binding(get: { editing.map { EditorText(text: $0) } }, set: { editing = $0?.text })) { item in
+			.formSheet(item: Binding(get: { editing.map { EditorText(text: $0) } }, set: { editing = $0?.text })) { item in
 				ComposeEditorView(session: session, text: item.text) { _ in }
 					.presentationSizing(.page)
 			}
@@ -401,11 +406,19 @@ struct ComposeEditorView: View {
 	var body: some View {
 		NavigationStack {
 			VStack(spacing: 0) {
+				#if os(tvOS)
+				// Apple TV has no text editor: the file is shown as it will be started. One focusable row per line lets the
+				// remote scroll it.
+				List {
+					DefinitionLines(text: text)
+				}
+				#else
 				TextEditor(text: $text)
 					.font(.system(.footnote, design: .monospaced))
 					.autocorrectionDisabled()
 					.textInputAutocapitalization(.never)
 					.padding(.horizontal, 8)
+				#endif
 
 				VStack(alignment: .leading, spacing: 6) {
 					if running {
@@ -424,10 +437,10 @@ struct ComposeEditorView: View {
 				.font(.callout)
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.padding()
-				.background(.bar)
+				.pinnedBarBackground()
 			}
 			.navigationTitle("Compose File")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") { dismiss() }
@@ -527,9 +540,9 @@ struct ComposeLibraryView: View {
 					ContentUnavailableView("No Templates", systemImage: "books.vertical")
 				}
 			}
-			.searchable(text: $search, prompt: "Name, summary or tag")
+			.listSearch(text: $search, prompt: "Name, summary or tag")
 			.navigationTitle("Compose Library")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Close") { dismiss() }
@@ -617,13 +630,13 @@ private struct ComposeTemplateView: View {
 			Section("compose.yml") {
 				Text(text ?? template.compose)
 					.font(.caption.monospaced())
-					.textSelection(.enabled)
+					.selectableText()
 			}
 		}
 		.navigationTitle(template.name)
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.interactiveDismissDisabled(running)
-		.sheet(item: Binding(get: { editing.map { EditorText(text: $0) } }, set: { editing = $0?.text })) { item in
+		.formSheet(item: Binding(get: { editing.map { EditorText(text: $0) } }, set: { editing = $0?.text })) { item in
 			ComposeEditorView(session: session, text: item.text) { name in
 				onStarted(name)
 			}
@@ -654,3 +667,18 @@ private struct ComposeTemplateView: View {
 		}
 	}
 }
+
+#if os(tvOS)
+/// A compose file on Apple TV: one focusable row per line lets the remote scroll it.
+private struct DefinitionLines: View {
+	let text: String
+
+	var body: some View {
+		ForEach(Array(text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()), id: \.offset) { line in
+			Text(line.element.isEmpty ? " " : String(line.element))
+				.font(.system(.caption, design: .monospaced))
+				.focusable()
+		}
+	}
+}
+#endif

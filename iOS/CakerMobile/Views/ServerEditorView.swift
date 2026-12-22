@@ -41,6 +41,8 @@ struct ServerEditorView: View {
 	@State private var testResult: TestResult?
 	@State private var importError: String?
 	@State private var importingFromICloud = false
+	/// Apple TV only: waiting for a certificate sent over the local network.
+	@State private var receiving = false
 
 	init(request: ServerEditorRequest, onSave: @escaping (ServerProfile, ServerSecrets) -> Void) {
 		self.request = request
@@ -141,6 +143,11 @@ struct ServerEditorView: View {
 						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key, importable: false)
 						certificateStatus
 
+						#if os(tvOS)
+						Button("Receive from a Computer or Phone…", systemImage: "wave.3.left") {
+							receiving = true
+						}
+						#else
 						Button("Import from iCloud…", systemImage: "icloud.and.arrow.down") {
 							importingFromICloud = true
 						}
@@ -148,15 +155,26 @@ struct ServerEditorView: View {
 						Button("Import Certificate File…", systemImage: "square.and.arrow.down") {
 							importing = .all
 						}
+						#endif
 					}
 				} header: {
 					Text("Certificates")
 				} footer: {
+					#if os(tvOS)
+					if profile.security == .mutualTLS {
+						Text("Run `cakectl auth create <name>` on the Mac, then send the `<name>.cakerauth` file it saves in iCloud Drive to this Apple TV and type the pairing code it prints. It stays in this Apple TV's keychain.")
+							// The form gives a footer one line on Apple TV.
+							.fixedSize(horizontal: false, vertical: true)
+					} else if profile.security == .tls {
+						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
+					}
+					#else
 					if profile.security == .mutualTLS {
 						Text("Run `cakectl auth create <name>` on the Mac and import the certificate from iCloud with the pairing code it prints, or import the `<name>.cakercert` file it writes. It stays in this device's keychain. Deleting the certificate on the Mac stops new connections with it.")
 					} else if profile.security == .tls {
 						Text("Without the CA, the server certificate is not verified (caked signs it with its own CA).")
 					}
+					#endif
 				}
 				.disabled(profile.security == .plain)
 
@@ -174,7 +192,7 @@ struct ServerEditorView: View {
 				}
 			}
 			.navigationTitle(request.isNew ? "New Server" : "Edit Server")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") {
@@ -198,6 +216,13 @@ struct ServerEditorView: View {
 					.disabled(canSave == false)
 				}
 			}
+			#if os(tvOS)
+			.formSheet(isPresented: $receiving) {
+				ReceiveCertificateView { header, contents in
+					applyBundle(header: header, contents: contents)
+				}
+			}
+			#else
 			.fileImporter(
 				isPresented: Binding(get: { importing != nil }, set: { if $0 == false { importing = nil } }),
 				allowedContentTypes: importing == .all ? Self.certificateFileTypes : [.x509Certificate, .data, .plainText, .text],
@@ -205,11 +230,12 @@ struct ServerEditorView: View {
 			) { result in
 				importPEM(result)
 			}
-			.sheet(isPresented: $importingFromICloud) {
+			.formSheet(isPresented: $importingFromICloud) {
 				ICloudImportView(host: profile.host, caFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: secrets.caCertificatePEM ?? "")) { imported in
-					applyICloud(imported)
+					applyBundle(header: imported.header, contents: imported.contents)
 				}
 			}
+			#endif
 			.alert(
 				"Import failed",
 				isPresented: Binding(get: { importError != nil }, set: { if $0 == false { importError = nil } }),
@@ -255,6 +281,8 @@ struct ServerEditorView: View {
 
 			Spacer()
 
+			// On Apple TV the row itself takes the focus, so it can't hold buttons: clearing is in its context menu.
+			#if !os(tvOS)
 			if value != nil {
 				Button("Clear", role: .destructive) {
 					set(nil, for: slot)
@@ -268,7 +296,18 @@ struct ServerEditorView: View {
 				}
 				.buttonStyle(.borderless)
 			}
+			#endif
 		}
+		.readableRow()
+		#if os(tvOS)
+		.contextMenu {
+			if value != nil {
+				Button("Clear", role: .destructive) {
+					set(nil, for: slot)
+				}
+			}
+		}
+		#endif
 	}
 
 	private func set(_ value: String?, for slot: PEMSlot) {
@@ -379,21 +418,19 @@ struct ServerEditorView: View {
 
 	/// What came out of a `.cakerauth` bundle: its three PEM texts go through the same path as imported files, and the bundle's
 	/// service hint fills the address of a server that has none yet.
-	private func applyICloud(_ imported: ICloudImportView.Imported) {
-		let contents = imported.contents
-
+	private func applyBundle(header: ClientAuthBundle, contents: ClientAuthBundle.Contents) {
 		apply([contents.caCertificatePEM, contents.clientCertificatePEM, contents.clientKeyPEM], to: .all)
 
-		if profile.host.isEmpty, let host = imported.header.service?.host {
+		if profile.host.isEmpty, let host = header.service?.host {
 			profile.host = host
 
-			if let port = imported.header.service?.port {
+			if let port = header.service?.port {
 				profile.port = port
 			}
 		}
 
 		if profile.name.isEmpty {
-			profile.name = imported.header.name
+			profile.name = header.name
 		}
 	}
 
@@ -428,12 +465,14 @@ struct ServerEditorView: View {
 				}
 			}
 			.font(.caption)
+			.readableRow()
 		}
 
 		ForEach(blockingProblems, id: \.self) { problem in
 			Label(problem.message, systemImage: "xmark.octagon.fill")
 				.foregroundStyle(.red)
 				.font(.caption)
+				.readableRow()
 		}
 	}
 

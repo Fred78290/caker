@@ -46,12 +46,17 @@ struct ImageCacheView: View {
 						CachedImageRow(image: image, isBusy: deleting.contains(image.id)) {
 							createFrom = image
 						}
-							.swipeActions(edge: .trailing) {
+							.readableRow {
+								if image.buildSource != nil {
+									createFrom = image
+								}
+							}
+							.rowSwipeActions(edge: .trailing) {
 								Button("Delete", systemImage: "trash", role: .destructive) {
 									pendingDelete = image
 								}
 							}
-							.swipeActions(edge: .leading) {
+							.rowSwipeActions(edge: .leading) {
 								if image.buildSource != nil {
 									Button("New VM", systemImage: "plus") {
 										createFrom = image
@@ -81,13 +86,13 @@ struct ImageCacheView: View {
 				ContentUnavailableView("Empty Cache", systemImage: "externaldrive", description: Text("Images caked downloads to build VMs appear here."))
 			}
 		}
-		.searchable(text: $search, prompt: "Name or kind")
+		.listSearch(text: $search, prompt: "Name or kind")
 		.navigationTitle("Image Cache")
 		.refreshable { await load() }
 		// Not `.task`: pushing a server's page can send this view a disappear while it stays on screen, which cancels a
 		// `.task` for good and leaves the spinner up. The load is short and only fills the session.
 		.onAppear { Task { await load() } }
-		.sheet(item: $createFrom) { image in
+		.formSheet(item: $createFrom) { image in
 			CreateVirtualMachineView(session: session, preset: image)
 				.presentationSizing(.page)
 		}
@@ -177,12 +182,18 @@ private struct CachedImageRow: View {
 				ProgressView()
 			} else if image.buildSource != nil {
 				// Visible, like Caker.app's "+" on the row: the swipe and the context menu are easy to miss.
+				#if os(tvOS)
+				// The whole row is the button there.
+				Image(systemName: "plus.circle")
+					.imageScale(.large)
+				#else
 				Button(action: onCreate) {
 					Image(systemName: "plus.circle")
 						.imageScale(.large)
 				}
 				.buttonStyle(.borderless)
 				.accessibilityLabel("New Virtual Machine…")
+				#endif
 			}
 		}
 	}

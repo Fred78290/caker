@@ -5,6 +5,7 @@
 //  Lists the certificates `cakectl auth create <name>` left in iCloud and imports one: pick it, type the pairing code
 //  the Mac printed, and its CA, certificate and key go to the server being edited.
 //
+#if !os(tvOS)
 import CakerMobileKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -133,7 +134,7 @@ struct ICloudImportView: View {
 				}
 			}
 			.navigationTitle("Import from iCloud")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") {
@@ -396,3 +397,4 @@ extension UTType {
 	/// `<name>.cakerauth`, declared in the app's Info.plist.
 	static let cakerAuthBundle = UTType(exportedAs: "com.aldunelabs.caker.auth", conformingTo: .json)
 }
+#endif

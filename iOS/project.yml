@@ -1,4 +1,4 @@
-# XcodeGen spec of the iPhone/iPad client. After changing it (or adding/removing files under CakerMobile/), run:
+# XcodeGen spec of the iPhone/iPad/Apple TV client. After changing it (or adding/removing files under CakerMobile/), run:
 #   cd iOS && xcodegen generate
 # and commit the regenerated CakerMobile.xcodeproj.
 name: CakerMobile
@@ -7,6 +7,7 @@ options:
   bundleIdPrefix: com.aldunelabs.caker
   deploymentTarget:
     iOS: "18.0"
+    tvOS: "18.0"
   createIntermediateGroups: true
   indentWidth: 4
   tabWidth: 4
@@ -39,9 +40,13 @@ packages:
 targets:
   CakerMobile:
     type: application
-    platform: iOS
+    # One target and bundle id for iPhone, iPad and Apple TV; what differs on tvOS is in the `[sdk=appletv*]` settings below
+    # and behind `#if os(tvOS)` in the sources.
+    supportedDestinations: [iOS, tvOS]
     sources:
       - path: CakerMobile
+        excludes:
+          - Info-tvOS.plist
       # The compose template library of the Mac app, bundled as a folder (ComposeLibraryView reads it).
       - path: ../Sources/cakedlib/Resources/compose-library
         type: folder
@@ -127,7 +132,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.aldunelabs.caker
         CODE_SIGN_ENTITLEMENTS: CakerMobile/CakerMobile.entitlements
         PRODUCT_NAME: Caker
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1,2,3"
+        # Apple TV: its own Info.plist (no document types or iCloud Drive), no entitlements, layered icons.
+        "INFOPLIST_FILE[sdk=appletv*]": CakerMobile/Info-tvOS.plist
+        "CODE_SIGN_ENTITLEMENTS[sdk=appletv*]": ""
+        "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*]": App Icon & Top Shelf Image
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic

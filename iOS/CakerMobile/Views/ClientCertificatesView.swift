@@ -69,7 +69,8 @@ struct ClientCertificatesView: View {
 
 					ForEach(entries) { entry in
 						row(entry)
-							.swipeActions(edge: .trailing) {
+							.readableRow()
+							.rowSwipeActions(edge: .trailing) {
 								Button("Delete", systemImage: "trash", role: .destructive) {
 									pendingDelete = entry
 								}
@@ -108,7 +109,7 @@ struct ClientCertificatesView: View {
 				}
 			}
 			.navigationTitle("Client Certificates")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Done") {
@@ -116,23 +117,26 @@ struct ClientCertificatesView: View {
 					}
 				}
 
+				// A new certificate for another device has to be shared, which Apple TV can't do.
+				#if !os(tvOS)
 				ToolbarItem(placement: .primaryAction) {
 					Button("New Certificate", systemImage: "plus") {
 						creating = true
 					}
 					.disabled(working)
 				}
+				#endif
 			}
 			.task {
 				await reload()
 			}
-			.sheet(isPresented: $creating) {
+			.formSheet(isPresented: $creating) {
 				NewClientCertificateView(existing: Set(entries.map(\.name))) { name, days in
 					await create(name: name, days: days)
 				}
 				.presentationSizing(.page)
 			}
-			.sheet(item: $issued) { issued in
+			.formSheet(item: $issued) { issued in
 				IssuedCertificateView(issued: issued, canUse: true) {
 					model.useCertificate(issued, for: session.profile.id)
 					self.issued = nil
@@ -341,7 +345,9 @@ struct NewClientCertificateView: View {
 						.textInputAutocapitalization(.never)
 						.autocorrectionDisabled()
 
-					Stepper("Valid for \(days) days", value: $days, in: 1...ClientCertificateRules.maximumDays, step: 30)
+					ValueStepper(value: $days, range: 1...ClientCertificateRules.maximumDays, step: 30) {
+						Text("Valid for \(days) days")
+					}
 				} footer: {
 					if let problem {
 						Text(problem)
@@ -353,7 +359,7 @@ struct NewClientCertificateView: View {
 			}
 			.disabled(working)
 			.navigationTitle("New Certificate")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") {
@@ -394,6 +400,12 @@ struct IssuedCertificateView: View {
 	@State private var files: [URL] = []
 	@State private var failure: String?
 
+	#if os(tvOS)
+	private static let deviceImage = "appletv"
+	#else
+	private static let deviceImage = "iphone"
+	#endif
+
 	var body: some View {
 		NavigationStack {
 			List {
@@ -407,28 +419,45 @@ struct IssuedCertificateView: View {
 
 				Section {
 					LabeledContent("Name", value: issued.entry.name)
+						.readableRow()
 					LabeledContent("Valid until", value: issued.entry.expiresAt.formatted(date: .abbreviated, time: .omitted))
+						.readableRow()
 					LabeledContent("Fingerprint", value: issued.entry.shortFingerprint)
+						.readableRow()
 				}
 
 				Section {
+					#if !os(tvOS)
 					if files.isEmpty == false {
 						ShareLink(items: files) {
 							Label("Share the Files", systemImage: "square.and.arrow.up")
 						}
 					}
+					#endif
 
 					if canUse {
-						Button("Use on This Device", systemImage: "iphone") {
+						Button("Use on This Device", systemImage: Self.deviceImage) {
 							onUse()
 						}
 					}
 				} footer: {
+					#if os(tvOS)
+					// Apple TV can't share files.
+					Group {
+						if canUse {
+							Text("The service does not keep the private key: it can't be shown again. Use the certificate on this Apple TV now, or delete it.")
+						} else {
+							Text("Apple TV can't share files and the service does not keep the private key. Delete this certificate and create those of other devices with `cakectl auth create`.")
+						}
+					}
+					.fixedSize(horizontal: false, vertical: true)
+					#else
 					Text("The service does not keep the private key: it can't be shown again. Share \(issued.entry.name).pem, \(issued.entry.name).key and ca.pem now, or use the certificate on this device.")
+					#endif
 				}
 			}
 			.navigationTitle("Certificate Created")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .confirmationAction) {
 					Button("Done") {

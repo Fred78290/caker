@@ -36,7 +36,7 @@ struct NetworkDetailView: View {
 			}
 		}
 		.navigationTitle(name)
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.task {
 			try? await session.reloadNetworks()
 		}
@@ -69,6 +69,7 @@ struct NetworkDetailView: View {
 					Text(network.mode)
 						.foregroundStyle(.secondary)
 				}
+				.readableRow()
 
 				if network.managed {
 					if network.running {
@@ -86,12 +87,14 @@ struct NetworkDetailView: View {
 
 				if network.usedBy > 0 {
 					LabeledContent("Used by", value: network.activeUsers > 0 ? "\(network.usedBy) VM(s), \(network.activeUsers) running" : "\(network.usedBy) VM(s)")
+						.readableRow()
 				}
 
 				if network.description.isEmpty == false {
 					Text(network.description)
 						.font(.caption)
 						.foregroundStyle(.secondary)
+						.readableRow()
 				}
 			} footer: {
 				if network.managed && network.running && network.activeUsers > 0 {

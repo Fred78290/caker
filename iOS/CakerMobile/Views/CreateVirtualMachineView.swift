@@ -177,7 +177,7 @@ struct CreateVirtualMachineView: View {
 				}
 			}
 			.navigationTitle("New Virtual Machine")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") {
@@ -297,15 +297,15 @@ struct CreateVirtualMachineView: View {
 
 	private var resourcesSection: some View {
 		Section("Resources") {
-			Stepper(value: $draft.cpuCount, in: 1...32) {
+			ValueStepper(value: $draft.cpuCount, range: 1...32) {
 				LabeledContent("CPUs", value: "\(draft.cpuCount)")
 			}
 
-			Stepper(value: $draft.memoryMiB, in: 512...131_072, step: 512) {
+			ValueStepper(value: $draft.memoryMiB, range: 512...131_072, step: 512) {
 				LabeledContent("Memory", value: ByteCountFormatter.string(fromByteCount: Int64(draft.memoryMiB) * 1_048_576, countStyle: .memory))
 			}
 
-			Stepper(value: $draft.diskGiB, in: 5...4096, step: 5) {
+			ValueStepper(value: $draft.diskGiB, range: 5...4096, step: 5) {
 				LabeledContent("Disk", value: "\(draft.diskGiB) GB")
 			}
 
@@ -536,18 +536,23 @@ struct CreateVirtualMachineView: View {
 							: "Variables fill the ${var.name} of the macOS template.")
 				}
 			}
+			// No file picker on Apple TV: there the built-in template of the distribution is used.
+			#if !os(tvOS)
 			.fileImporter(isPresented: $importingTemplate, allowedContentTypes: [.yaml, .plainText, .text]) { result in
 				importTemplate(result)
 			}
+			#endif
 		}
 	}
 
 	@ViewBuilder
 	private var templateRows: some View {
 		if draft.provisionTemplate.isEmpty {
+			#if !os(tvOS)
 			Button("Import Template…", systemImage: "doc.badge.gearshape") {
 				importingTemplate = true
 			}
+			#endif
 		} else {
 			LabeledContent("Template", value: templateName ?? String(localized: "Custom"))
 

@@ -1,0 +1,54 @@
+diff --git a/Sources/SwiftTerm/Apple/CaretView.swift b/Sources/SwiftTerm/Apple/CaretView.swift
+index 578e66e..65c5807 100644
+--- a/Sources/SwiftTerm/Apple/CaretView.swift
++++ b/Sources/SwiftTerm/Apple/CaretView.swift
+@@ -5,6 +5,8 @@
+ //  Created by Miguel de Icaza on 4/16/23.
+ //
+ 
++// tvOS has no terminal view (no CaretView to extend).
++#if os(macOS) || os(iOS) || os(visionOS)
+ import Foundation
+ import CoreText
+ 
+@@ -66,3 +68,4 @@ extension CaretView {
+         context.restoreGState()
+     }
+ }
++#endif
+diff --git a/Sources/SwiftTerm/HeadlessTerminal.swift b/Sources/SwiftTerm/HeadlessTerminal.swift
+index 21b6d4c..8be57f3 100644
+--- a/Sources/SwiftTerm/HeadlessTerminal.swift
++++ b/Sources/SwiftTerm/HeadlessTerminal.swift
+@@ -4,7 +4,7 @@
+ //
+ //  Created by Miguel de Icaza on 4/5/20.
+ //
+-#if !os(iOS) && !os(Windows)
++#if !os(iOS) && !os(tvOS) && !os(Windows)
+ import Foundation
+ 
+ ///
+diff --git a/Sources/SwiftTerm/LocalProcess.swift b/Sources/SwiftTerm/LocalProcess.swift
+index db41c70..13fc5da 100644
+--- a/Sources/SwiftTerm/LocalProcess.swift
++++ b/Sources/SwiftTerm/LocalProcess.swift
+@@ -6,7 +6,7 @@
+ //
+ //  Created by Miguel de Icaza on 4/5/20.
+ //
+-#if !os(iOS) && !os(Windows)
++#if !os(iOS) && !os(tvOS) && !os(Windows)
+ import Foundation
+ import Dispatch
+ #if false //canImport(Subprocess)
+diff --git a/Sources/SwiftTerm/iOS/SwiftUITerminalView.swift b/Sources/SwiftTerm/iOS/SwiftUITerminalView.swift
+index 3b40c2d..e2c8ac5 100644
+--- a/Sources/SwiftTerm/iOS/SwiftUITerminalView.swift
++++ b/Sources/SwiftTerm/iOS/SwiftUITerminalView.swift
+@@ -1,4 +1,4 @@
+-#if canImport(UIKit) && DEBUG
++#if canImport(UIKit) && DEBUG && !os(tvOS)
+ import SwiftUI
+ 
+ // Internal, for testing - look at SwiftTermApp for a proper binding

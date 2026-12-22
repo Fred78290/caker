@@ -30,7 +30,13 @@ struct VirtualMachineDetailView: View {
 			Section {
 				ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isDetail: true, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
 					.aspectRatio(16 / 10, contentMode: .fit)
+					#if os(tvOS)
+					// The full width of a TV would push every action below the screen.
+					.frame(maxHeight: 420)
+					#endif
 					.frame(maxWidth: .infinity)
+					// Only a tap opens the console from the picture: Apple TV uses the button below.
+					#if !os(tvOS)
 					.overlay(alignment: .bottomTrailing) {
 						if vm.state.isRunning {
 							Label("Console", systemImage: "play.display")
@@ -40,7 +46,9 @@ struct VirtualMachineDetailView: View {
 								.background(.ultraThinMaterial, in: Capsule())
 								.padding(8)
 						}
-					}.onTapGesture {
+					}
+					#endif
+					.onTapGesture {
 						showConsole = vm.state.isRunning
 					}
 					.listRowInsets(EdgeInsets())
@@ -58,17 +66,21 @@ struct VirtualMachineDetailView: View {
 
 					Spacer()
 
+					#if !os(tvOS)
 					if vm.state.isRunning {
 						Text("Tap the screen for the live console")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
+					#endif
 				}
+				.readableRow()
 
 				if vm.state.isRunning, session.screenshots[vm.name] == nil, let failure = session.screenshotFailures[vm.name] {
 					Label("No picture of the screen: \(failure)", systemImage: "exclamationmark.triangle")
 						.font(.caption)
 						.foregroundStyle(.secondary)
+						.readableRow()
 				}
 			}
 
@@ -100,17 +112,11 @@ struct VirtualMachineDetailView: View {
 
 			if let usage = session.usage[vm.name] {
 				Section("Activity") {
-					Gauge(value: min(usage.cpuPercent, 100), in: 0...100) {
-						Text("CPU (\(usage.cpuCount) cores)")
-					} currentValueLabel: {
-						Text("\(usage.cpuPercent, format: .number.precision(.fractionLength(0)))%")
-					}
+					UsageGauge(title: "CPU (\(usage.cpuCount) cores)", fraction: usage.cpuPercent / 100, value: "\(usage.cpuPercent.formatted(.number.precision(.fractionLength(0))))%")
+						.readableRow()
 
-					Gauge(value: usage.memoryFraction) {
-						Text("Memory")
-					} currentValueLabel: {
-						Text("\(bytes(usage.memoryUsed)) / \(bytes(usage.memoryTotal))")
-					}
+					UsageGauge(title: "Memory", fraction: usage.memoryFraction, value: "\(bytes(usage.memoryUsed)) / \(bytes(usage.memoryTotal))")
+						.readableRow()
 				}
 			}
 
@@ -124,10 +130,12 @@ struct VirtualMachineDetailView: View {
 
 				if let created = vm.created {
 					LabeledContent("Created", value: created, format: .dateTime)
+						.readableRow()
 				}
 
 				if let lastUsed = vm.lastUsed {
 					LabeledContent("Last used", value: lastUsed, format: .relative(presentation: .named))
+						.readableRow()
 				}
 			}
 
@@ -136,7 +144,7 @@ struct VirtualMachineDetailView: View {
 			}
 		}
 		.navigationTitle(vm.name)
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.refreshable {
 			await session.refresh()
 			await loadDetails(vm)
@@ -246,6 +254,7 @@ struct VirtualMachineDetailView: View {
 					LabeledContent(disk.mount.isEmpty ? disk.device : disk.mount) {
 						Text("\(bytes(disk.used)) / \(bytes(disk.size))")
 					}
+					.readableRow()
 				}
 			}
 		} else if let detailsError {
@@ -253,6 +262,7 @@ struct VirtualMachineDetailView: View {
 				Text(detailsError)
 					.font(.callout)
 					.foregroundStyle(.secondary)
+					.readableRow()
 			}
 		}
 	}
@@ -283,7 +293,7 @@ struct VirtualMachineDetailView: View {
 					}
 					.frame(maxWidth: .infinity)
 				}
-				.buttonStyle(.borderless)
+				.rowButtonStyle()
 				.tint(action.isDestructive ? .red : .accentColor)
 				.disabled(busy || action.isAvailable(for: vm.state) == false)
 			}
@@ -313,8 +323,9 @@ struct VirtualMachineDetailView: View {
 			LabeledContent(title) {
 				Text(value)
 					.multilineTextAlignment(.trailing)
-					.textSelection(.enabled)
+					.selectableText()
 			}
+			.readableRow()
 		}
 	}
 
