@@ -56,7 +56,7 @@ delete). Sheets take the whole screen.
 | Swipe | moves the pointer (slow is precise, fast crosses the screen) |
 | Click | left click |
 | Arrows (click the edge) | arrow keys |
-| Play/Pause | menu: type text, right and double click, Return, Escape, Tab, Delete, Ctrl-C, scroll, Ctrl-Alt-Delete, fit the VM's display, reconnect, close |
+| Play/Pause | menu: close the console, type text, right and double click, Return, Escape, Tab, Delete, Ctrl-C, scroll, Ctrl-Alt-Delete, fit the VM's display, reconnect |
 | Back | leaves the console |
 
 A hardware keyboard paired with the Apple TV types into the VM, Escape included.

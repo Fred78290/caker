@@ -187,8 +187,7 @@ struct ClientCertificatesView: View {
 						.font(.caption2)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 1)
-						.background(.green.opacity(0.2), in: Capsule())
-						.foregroundStyle(.green)
+						.statusPill(.green)
 				}
 			}
 

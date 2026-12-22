@@ -342,8 +342,7 @@ struct StateBadge: View {
 			.font(.caption2.weight(.semibold))
 			.padding(.horizontal, 6)
 			.padding(.vertical, 2)
-			.background(color.opacity(0.18), in: Capsule())
-			.foregroundStyle(color)
+			.statusPill(color)
 	}
 
 	private var title: String {

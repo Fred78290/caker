@@ -121,6 +121,30 @@ extension View {
 	}
 }
 
+extension View {
+	/// A colored capsule behind a short status. The focused row of Apple TV is white, where a tint of the color can't be
+	/// read: there the capsule is solid.
+	func statusPill(_ color: Color) -> some View {
+		modifier(StatusPill(color: color))
+	}
+}
+
+private struct StatusPill: ViewModifier {
+	let color: Color
+
+	#if os(tvOS)
+	@Environment(\.isFocused) private var isFocused
+	#else
+	private let isFocused = false
+	#endif
+
+	func body(content: Content) -> some View {
+		content
+			.foregroundStyle(isFocused ? Color.black : color)
+			.background(color.opacity(isFocused ? 1 : 0.18), in: Capsule())
+	}
+}
+
 /// A `Stepper`, which tvOS doesn't have: there it is a pair of buttons.
 struct ValueStepper<Value: FixedWidthInteger & Strideable, Label: View>: View where Value.Stride: SignedInteger {
 	@Binding var value: Value

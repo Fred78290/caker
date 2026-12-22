@@ -64,6 +64,9 @@ struct ConsoleView: View {
 			}
 		}
 		.confirmationDialog(name, isPresented: $showActions, titleVisibility: .visible) {
+			// First, so that leaving doesn't need a scroll through the menu.
+			Button("Close Console") { dismiss() }
+
 			Button("Type Text…") {
 				text = ""
 				showText = true
@@ -92,8 +95,6 @@ struct ConsoleView: View {
 					await vnc.start(with: session)
 				}
 			}
-
-			Button("Close Console") { dismiss() }
 		}
 		.alert("Type Text", isPresented: $showText) {
 			TextField("Text", text: $text)
