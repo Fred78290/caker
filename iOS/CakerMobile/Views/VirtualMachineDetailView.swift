@@ -15,6 +15,7 @@ struct VirtualMachineDetailView: View {
 	@State private var showConsole = false
 	@State private var showShell = false
 	@State private var agentUpdated = false
+	@State private var actionsWidth: CGFloat = 0
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
 	var body: some View {
@@ -267,39 +268,58 @@ struct VirtualMachineDetailView: View {
 		}
 	}
 
+	/// One row when the six titles fit at full size, else two rows of three: shrinking each title to fit its own button
+	/// gave them different sizes.
 	private func actionButtons(_ vm: VirtualMachineSummary) -> some View {
-		let busy = session.busy.contains(vm.name)
+		let actions = VirtualMachineAction.allCases
+		let columns = actionsWidth < 600 ? 3 : actions.count
 
-		return HStack(alignment: .top, spacing: 10) {
-			ForEach(VirtualMachineAction.allCases) { action in
-				Button {
-					if action.isDestructive {
-						confirm = action
-					} else {
-						Task { await session.perform(action, on: vm.name) }
+		return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+			ForEach(Array(stride(from: 0, to: actions.count, by: columns)), id: \.self) { first in
+				GridRow {
+					ForEach(actions[first..<min(first + columns, actions.count)]) { action in
+						actionButton(action, on: vm)
 					}
-				} label: {
-					VStack(spacing: 4) {
-						Image(systemName: action.systemImage)
-							.font(.title3)
-							.frame(minHeight: 24) // same height for every symbol, so the labels line up
-						Text(action.title)
-							.font(.caption2)
-							// Two words wrap rather than being cut off on a narrow screen ("Forcer l'arrêt");
-							// a single word only shrinks, so it is never split.
-							.lineLimit(action.title.contains(" ") ? 2 : 1)
-							.multilineTextAlignment(.center)
-							.minimumScaleFactor(0.7)
-					}
-					.frame(maxWidth: .infinity)
 				}
-				.rowButtonStyle()
-				.tint(action.isDestructive ? .red : .accentColor)
-				.disabled(busy || action.isAvailable(for: vm.state) == false)
 			}
 		}
+		// Each row takes the height of its tallest button, which the others then fill.
+		.fixedSize(horizontal: false, vertical: true)
+		.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { actionsWidth = $0 }
 		.padding(.vertical, 4)
 	}
+
+	private func actionButton(_ action: VirtualMachineAction, on vm: VirtualMachineSummary) -> some View {
+		Button {
+			if action.isDestructive {
+				confirm = action
+			} else {
+				Task { await session.perform(action, on: vm.name) }
+			}
+		} label: {
+			VStack(spacing: 4) {
+				Image(systemName: action.systemImage)
+					.font(.title3)
+					.frame(minHeight: Self.symbolHeight) // same height for every symbol, so the labels line up
+				Text(action.title)
+					.font(.caption2)
+					// With a large text size, two words wrap ("Forcer l'arrêt").
+					.lineLimit(action.title.contains(" ") ? 2 : 1)
+					.multilineTextAlignment(.center)
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+		}
+		.rowButtonStyle()
+		.tint(action.isDestructive ? .red : .accentColor)
+		.disabled(session.busy.contains(vm.name) || action.isAvailable(for: vm.state) == false)
+	}
+
+	/// Taller than the tallest symbol of the actions, which Apple TV draws much larger.
+	#if os(tvOS)
+	private static let symbolHeight: CGFloat = 68
+	#else
+	private static let symbolHeight: CGFloat = 28
+	#endif
 
 	private func loadDetails(_ vm: VirtualMachineSummary) async {
 		guard vm.state == .running else {
