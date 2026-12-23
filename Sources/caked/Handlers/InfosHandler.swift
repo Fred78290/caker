@@ -39,7 +39,7 @@ struct InfosHandler: CakedCommand {
 					}
 
 					// The version this caked installs, so a client compares the guest's agent against it, not against its own.
-					$0.status.infos.installerAgentVersion = CAKEAGENT_VERSION
+					$0.status.infos.installerAgentVersion = CakeAgentRelease.latestVersion(runMode: runMode)
 				}
 			}
 		} catch {

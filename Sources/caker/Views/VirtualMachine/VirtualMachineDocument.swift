@@ -2123,7 +2123,8 @@ extension VirtualMachineDocument {
 			self.logger.debug("VM \(self.name) is ready with IP: \(firstIP)")
 		}
 
-		if infos.agentVersion != CAKEAGENT_VERSION {
+		// Only an older agent: what this app knows can lag behind what the service has just installed
+		if CakeAgentRelease.isOlder(infos.agentVersion ?? "", than: CakeAgentRelease.knownVersion(runMode: .app)) {
 			#if DEBUG
 				self.logger.debug("Agent monitoring: VM \(self.name) agent need to be updated")
 			#endif

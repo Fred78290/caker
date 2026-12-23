@@ -1253,11 +1253,14 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public func installAgent(updateAgent: Bool, config: CakeConfig, runningIP: String, timeout: UInt = 120, runMode: Utils.RunMode) async throws -> Bool {
-		Logger(self).info("Installing agent on \(self.name), version=\(CAKEAGENT_VERSION)")
+		// Read once: the script, the executable and the check that follows the install must all be the same release
+		let agentVersion = CakeAgentRelease.latestVersion(runMode: runMode)
+
+		Logger(self).info("Installing agent on \(self.name), version=\(agentVersion)")
 
 		// A Windows guest has no shell like the others: PowerShell over its OpenSSH server (installed with the guest)
 		if config.isWindowsGuest {
-			return try await installWindowsAgent(config: config, runningIP: runningIP, timeout: timeout, runMode: runMode)
+			return try await installWindowsAgent(version: agentVersion, config: config, runningIP: runningIP, timeout: timeout, runMode: runMode)
 		}
 
 		let home = try Home(runMode: runMode)
@@ -1279,7 +1282,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let install_agent = String(
 			format: try loadBundledShellScript(named: "ssh-install-cakeagent", runMode: runMode),
 			config.configuredUser,
-			CAKEAGENT_VERSION,
+			agentVersion,
 			"\(VMLocation.defaultAgentListenPort)",
 			serviceFlags,
 			sshPublicKeys,
@@ -1310,7 +1313,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		// guest, a failed install) falls back to SSH below.
 		if config.os == .linux && (updateAgent || config.agent) {
 			do {
-				try await installThroughAgent(script: install_agent, config: config, timeout: timeout, runMode: runMode)
+				try await installThroughAgent(script: install_agent, version: agentVersion, config: config, timeout: timeout, runMode: runMode)
 
 				Logger(self).info("Agent installed on \(self.name) through its own agent")
 
@@ -1328,7 +1331,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		let ssh = try await createSSH(host: runningIP, timeout: timeout)
-		let agentBinary = try await Utilities.cakeagentBinary(os: config.os, runMode: runMode)
+		let agentBinary = try await Utilities.cakeagentBinary(os: config.os, runMode: runMode, version: agentVersion)
 
 		let user = config.configuredUser
 		let password = config.configuredPassword ?? config.configuredUser
@@ -1466,11 +1469,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	/// script downloads the executable in the guest (it does nothing but check when the guest already has this version) and
 	/// restarts the service, which ends the connection: the work is detached and its outcome read back afterwards. Throws
 	/// when the agent can't be reached or the install did not succeed, which is the caller's cue to use SSH.
-	private func installThroughAgent(script: String, config: CakeConfig, timeout: UInt, runMode: Utils.RunMode) async throws {
+	private func installThroughAgent(script: String, version: String, config: CakeConfig, timeout: UInt, runMode: Utils.RunMode) async throws {
 		let paths = AgentInstallPaths()
 
 		do {
-			try await runInstallThroughAgent(script: script, paths: paths, timeout: timeout, runMode: runMode)
+			try await runInstallThroughAgent(script: script, version: version, paths: paths, timeout: timeout, runMode: runMode)
 		} catch {
 			// Cancelled or failed: nothing of this install stays on the guest. Not for a task that is already cancelled, which
 			// can't run another call: a detached one, best effort.
@@ -1488,7 +1491,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		_ = try? await agentRun(paths.cleanup, timeout: 5, runMode: runMode)
 	}
 
-	private func runInstallThroughAgent(script: String, paths: AgentInstallPaths, timeout: UInt, runMode: Utils.RunMode) async throws {
+	private func runInstallThroughAgent(script: String, version expectedVersion: String, paths: AgentInstallPaths, timeout: UInt, runMode: Utils.RunMode) async throws {
 		// The script holds the agent's private key: only root reads it, and it is gone when the install is over
 		let upload = try await agentRun("umask 077 && cat > \(paths.script)", input: Data(script.utf8), timeout: 15, runMode: runMode)
 
@@ -1526,7 +1529,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 
 			// What the guest runs now has to be the version asked for, answered by the service that was just started
-			if let version = try? await agentRun("/usr/local/bin/cakeagent version", timeout: 5, runMode: runMode), version.exitCode == 0, String(decoding: version.stdout, as: UTF8.self).contains("is: \(CAKEAGENT_VERSION),") {
+			if let version = try? await agentRun("/usr/local/bin/cakeagent version", timeout: 5, runMode: runMode), version.exitCode == 0, String(decoding: version.stdout, as: UTF8.self).contains("is: \(expectedVersion),") {
 				return
 			}
 		}
@@ -1713,17 +1716,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	/// does the first install, this is what updates it, or installs it in a guest where it is missing). The executable and a
 	/// PowerShell script go over SSH to `C:\ProgramData\caker` and the script runs elevated: an administrator's SSH session
 	/// is. `installAgent` is true only when the agent runs with the version this build asks for.
-	private func installWindowsAgent(config: CakeConfig, runningIP: String, timeout: UInt, runMode: Utils.RunMode) async throws -> Bool {
+	private func installWindowsAgent(version: String, config: CakeConfig, runningIP: String, timeout: UInt, runMode: Utils.RunMode) async throws -> Bool {
 		let certificates = try CertificatesLocation.createAgentCertificats(runMode: runMode)
 		let magicKey = config.magicKey ?? CakeConfig.generateMagicKey()
 		let agentCA = try String(contentsOf: certificates.caCertURL, encoding: .ascii)
 		let script = WindowsInstallResources.agentUpdatePowerShell(
-			version: CAKEAGENT_VERSION, port: UInt16(VMLocation.defaultAgentListenPort),
+			version: version, port: UInt16(VMLocation.defaultAgentListenPort),
 			magicKeyHash: CakeConfig.magicKeyHash(magicKey),
 			caCert: agentCA,
 			serverCert: try String(contentsOf: certificates.serverCertURL, encoding: .ascii),
 			serverKey: try String(contentsOf: certificates.serverKeyURL, encoding: .ascii))
-		let agentBinary = try await Utilities.cakeagentWindowsBinary(runMode: runMode)
+		let agentBinary = try await Utilities.cakeagentWindowsBinary(runMode: runMode, version: version)
 		let tempFileURL = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent(WindowsInstallResources.agentUpdateScript)
 		let ssh = try await createSSH(host: runningIP, timeout: timeout)
 

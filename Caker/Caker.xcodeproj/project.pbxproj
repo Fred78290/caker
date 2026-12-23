@@ -1031,6 +1031,7 @@
 		D4E522F081604C779F4ED78F /* CacheAndNetworkCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */; };
 		DA1729FD71D42D5FC0CFDACA /* GuestApplicationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D411EA904E78F67E46F197EC /* GuestApplicationsView.swift */; };
 		DB44BB8D90C71651CE3EC16B /* ReleaseUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B55224143FDF8B00263F009 /* ReleaseUpdateChecker.swift */; };
+		CA6EA6E17E1EA5E000000002 /* CakeAgentRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */; };
 		E5D1EC1864DD5052389352F9 /* SeamlessDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF1B9B0ED80677FA4B04C6 /* SeamlessDemo.swift */; };
 		E6F204213B696A4F18F1A68C /* ComposeLibraryTemplateEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */; };
 		E770198B18B9EDF41AF08375 /* ComposeDNSCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1319D6F15FC23BCA9ED3EEE7 /* ComposeDNSCoordinator.swift */; };
@@ -1474,6 +1475,7 @@
 		070CEA8AC4D83C5669773CE7 /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
 		0974B3C8FBA6953ED9914849 /* GuestApplicationLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestApplicationLauncher.swift; sourceTree = "<group>"; };
 		0B55224143FDF8B00263F009 /* ReleaseUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseUpdateChecker.swift; sourceTree = "<group>"; };
+		CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakeAgentRelease.swift; sourceTree = "<group>"; };
 		0F0FA43D0D41CEB953302854 /* CakerEnvTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakerEnvTests.swift; sourceTree = "<group>"; };
 		1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheAndNetworkCleanupTests.swift; sourceTree = "<group>"; };
 		110D63CD67F33A745D32FB65 /* ComposeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDetailView.swift; sourceTree = "<group>"; };
@@ -3798,6 +3800,7 @@
 				9BDED2FD321364180ED54517 /* PFRedirect.swift */,
 				9BEBC7612DF440720092B196 /* ProcessWithSharedFileHandle.swift */,
 				0B55224143FDF8B00263F009 /* ReleaseUpdateChecker.swift */,
+				CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */,
 				9BEBC7622DF440720092B196 /* ServiceError.swift */,
 				9BEBC7632DF440720092B196 /* Shell.swift */,
 				9BEBC7642DF440720092B196 /* StorageLocation.swift */,
@@ -5278,6 +5281,7 @@
 				0B8EE5CCB0B8FD5D4E7CA6CC /* ComposeDNS.swift in Sources */,
 				C6CC135F2881B3CEACA387B7 /* DNSForwarder.swift in Sources */,
 				DB44BB8D90C71651CE3EC16B /* ReleaseUpdateChecker.swift in Sources */,
+				CA6EA6E17E1EA5E000000002 /* CakeAgentRelease.swift in Sources */,
 				9BBF7BB72F3E0E8D00F37D2C /* VNCInfosHandler.swift in Sources */,
 				9BEBC77F2DF440720092B196 /* VMRunHandler.swift in Sources */,
 				9BEBC7802DF440720092B196 /* Config.swift in Sources */,
