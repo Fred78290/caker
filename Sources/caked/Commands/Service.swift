@@ -407,6 +407,17 @@ extension Service {
 				}
 			}
 
+			// The status replies advertise the agent release without waiting for GitHub: ask now, then before it gets old
+			let releaseRefresh = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+
+			releaseRefresh.schedule(deadline: .now(), repeating: .seconds(600))
+			releaseRefresh.setEventHandler { _ = CakeAgentRelease.knownVersion(runMode: runMode) }
+			releaseRefresh.activate()
+
+			defer {
+				releaseRefresh.cancel()
+			}
+
 			let provider = try CakedProvider(group: eventLoopGroup, password: self.password, runMode: runMode)
 			let servers = listenAddress.compactMap { address in
 				logger.info("Start listening on \(address)")

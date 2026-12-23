@@ -1319,6 +1319,16 @@
         }
       }
     },
+    "Downgrade Agent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétrograder l’agent"
+          }
+        }
+      }
+    },
     "Double Click" : {
       "localizations" : {
         "fr" : {

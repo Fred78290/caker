@@ -39,7 +39,8 @@ struct InfosHandler: CakedCommand {
 					}
 
 					// The version this caked installs, so a client compares the guest's agent against it, not against its own.
-					$0.status.infos.installerAgentVersion = CAKEAGENT_VERSION
+					// Without waiting for GitHub: the service keeps what it knows fresh (see `service listen`)
+					$0.status.infos.installerAgentVersion = CakeAgentRelease.knownVersion(runMode: runMode)
 				}
 			}
 		} catch {

@@ -183,14 +183,44 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 		self.processes = infos.hasNumOfProcesses ? infos.numOfProcesses : nil
 	}
 
-	/// The version an update would bring, nil when the guest already runs it or either version is unknown.
+	/// The version an update would bring, nil when the guest already runs it (or newer) or either version is unknown.
 	public var availableAgentVersion: String? {
-		agentVersion.isEmpty || installerAgentVersion.isEmpty || agentVersion == installerAgentVersion ? nil : installerAgentVersion
+		agentVersion.isEmpty || installerAgentVersion.isEmpty || agentIsCurrent ? nil : installerAgentVersion
 	}
 
-	/// True when the guest already runs the version the service installs: running the install again is a reinstall.
+	/// True when the guest already runs the version the service installs, or a newer one (a service whose knowledge of the
+	/// latest release lags behind must not offer a downgrade): running the install again is a reinstall.
 	public var agentIsCurrent: Bool {
-		!agentVersion.isEmpty && agentVersion == installerAgentVersion
+		guard !agentVersion.isEmpty, !installerAgentVersion.isEmpty else {
+			return false
+		}
+
+		if agentVersion == installerAgentVersion {
+			return true
+		}
+
+		guard let agent = Self.releaseNumbers(agentVersion), let installer = Self.releaseNumbers(installerAgentVersion) else {
+			return false
+		}
+
+		return !agent.lexicographicallyPrecedes(installer)
+	}
+
+	/// True when the guest runs a newer release than the service installs: running the install would downgrade it.
+	public var agentIsNewer: Bool {
+		agentIsCurrent && agentVersion != installerAgentVersion
+	}
+
+	/// The numbers of a `v1.2.3` cakeagent tag, nil for anything else (a development build).
+	private static func releaseNumbers(_ version: String) -> [Int]? {
+		guard version.hasPrefix("v") else {
+			return nil
+		}
+
+		let parts = version.dropFirst().split(separator: ".", omittingEmptySubsequences: false)
+		let numbers = parts.compactMap { Int($0) }
+
+		return parts.count == 3 && numbers.count == 3 ? numbers : nil
 	}
 }
 

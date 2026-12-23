@@ -217,7 +217,9 @@ struct VirtualMachineDetailView: View {
 			}
 		} label: {
 			HStack {
-				if details?.agentIsCurrent == true {
+				if details?.agentIsNewer == true {
+					Label("Downgrade Agent", systemImage: "arrow.uturn.backward.circle")
+				} else if details?.agentIsCurrent == true {
 					Label("Reinstall Agent", systemImage: "arrow.clockwise.circle")
 				} else {
 					Label("Update Agent", systemImage: "arrow.down.circle")
@@ -229,6 +231,10 @@ struct VirtualMachineDetailView: View {
 					ProgressView()
 				} else if let version = details?.availableAgentVersion {
 					Text("\(version) available")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else if let details, details.agentIsNewer {
+					Text(verbatim: details.installerAgentVersion)
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				} else if agentUpdated {
