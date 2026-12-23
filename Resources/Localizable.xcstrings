@@ -1537,17 +1537,6 @@
         }
       }
     },
-    "Agent %@ installed on %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent %@ installé sur %@"
-          }
-        }
-      }
-    },
     "Agent %@ is already up to date on %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1555,6 +1544,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'agent %@ est déjà à jour sur %@"
+          }
+        }
+      }
+    },
+    "Agent installed on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent installé sur %@"
           }
         }
       }

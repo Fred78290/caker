@@ -20,10 +20,10 @@ public struct AgentVersionReply: Codable, Sendable {
 	public let version: String?
 	/// The version the caked that installs the agent would install, `nil` when it did not say (a caked that predates the field).
 	public let expected: String?
-	/// The guest runs exactly the agent this build installs. Stored, not computed, so `--json` carries it.
+	/// The guest runs the agent this build installs, or a newer one. Stored, not computed, so `--json` carries it.
 	public let upToDate: Bool
 
-	public init(name: String, running: Bool, version: String?, expected: String? = CAKEAGENT_VERSION) {
+	public init(name: String, running: Bool, version: String?, expected: String?) {
 		let expected = expected?.isEmpty == true ? nil : expected
 		let version = version?.isEmpty == true ? nil : version
 
@@ -31,7 +31,7 @@ public struct AgentVersionReply: Codable, Sendable {
 		self.running = running
 		self.version = version
 		self.expected = expected
-		self.upToDate = version != nil && expected != nil && version == expected
+		self.upToDate = version.flatMap { version in expected.map { CakeAgentRelease.isCurrent(version, expected: $0) } } ?? false
 	}
 
 	/// One line for people; `--format json` renders the struct itself.
@@ -74,8 +74,15 @@ public struct AgentInstallReply: Codable, Sendable {
 		self.installed || self.skipped
 	}
 
+	/// No version: the process that installs doesn't say which one it did, and the release known here may be another.
 	public init(_ from: InstalledAgentReply) {
-		self.init(name: from.name, installed: from.installed, reason: from.reason.isEmpty && from.installed ? String(format: String(localized: "Agent %@ installed on %@"), CAKEAGENT_VERSION, from.name) : from.reason)
+		var reason = from.reason
+
+		if reason.isEmpty && from.installed {
+			reason = String(format: String(localized: "Agent installed on %@"), from.name)
+		}
+
+		self.init(name: from.name, installed: from.installed, reason: reason)
 	}
 }
 
@@ -83,7 +90,7 @@ public struct AgentHandler {
 	/// Seconds the host retries to reach the guest's SSH server while installing (Caker.app uses 2).
 	public static let defaultInstallTimeout: UInt = 30
 
-	/// What `agent update` has to do given what the guest runs: install unless it already has this build's version.
+	/// What `agent update` has to do given what the guest runs: install unless it already has this build's version or a newer one.
 	public static func updateIsNeeded(_ reply: AgentVersionReply, force: Bool) -> Bool {
 		force || reply.upToDate == false
 	}
@@ -94,7 +101,8 @@ public struct AgentHandler {
 	}
 
 	/// Asks the agent of a VM of this host (through its own vsock socket, no service needed) which version it runs.
-	public static func version(name: String, runMode: Utils.RunMode, timeout: Int64 = 3) -> AgentVersionReply {
+	public static func version(name: String, runMode: Utils.RunMode, timeout: Int64 = 3, expected: String? = nil) -> AgentVersionReply {
+		let expected = expected ?? CakeAgentRelease.latestVersion(runMode: runMode)
 		let location: VMLocation
 
 		do {
@@ -102,11 +110,11 @@ public struct AgentHandler {
 		} catch {
 			Logger("AgentHandler").debug("Unable to query the agent of \(name): \(error.reason)")
 
-			return AgentVersionReply(name: name, running: false, version: nil)
+			return AgentVersionReply(name: name, running: false, version: nil, expected: expected)
 		}
 
 		guard case .running = location.status else {
-			return AgentVersionReply(name: location.name, running: false, version: nil)
+			return AgentVersionReply(name: location.name, running: false, version: nil, expected: expected)
 		}
 
 		// The VM is running: whatever fails from here on means the agent can't be reached, not that the VM is stopped.
@@ -114,17 +122,19 @@ public struct AgentHandler {
 			let helper = try CakeAgentHelper.createCakeAgentHelper(location: location, connectionTimeout: timeout, retries: .upTo(1), runMode: runMode)
 			let version = try? helper.info(callOptions: CallOptions(timeLimit: .timeout(.seconds(timeout)))).agentVersion
 
-			return AgentVersionReply(name: location.name, running: true, version: version)
+			return AgentVersionReply(name: location.name, running: true, version: version, expected: expected)
 		} catch {
 			Logger("AgentHandler").debug("Unable to query the agent of \(name): \(error.reason)")
 
-			return AgentVersionReply(name: location.name, running: true, version: nil)
+			return AgentVersionReply(name: location.name, running: true, version: nil, expected: expected)
 		}
 	}
 
 	/// Installs the agent in a VM of this host, unconditionally.
 	public static func install(name: String, timeout: UInt = AgentHandler.defaultInstallTimeout, runMode: Utils.RunMode) -> AgentInstallReply {
-		AgentInstallReply(InstallAgentHandler.installAgent(name: name, timeout: timeout, runMode: runMode))
+		let reply = InstallAgentHandler.installAgent(name: name, timeout: timeout, runMode: runMode)
+
+		return AgentInstallReply(reply)
 	}
 
 	/// Installs the agent in a VM of this host unless it already runs this build's version.
