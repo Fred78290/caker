@@ -30,6 +30,12 @@ public enum CakeAgentRelease {
 		URL(string: "https://github.com/Fred78290/cakeagent/releases/download/\(version)/\(asset)")
 	}
 
+	/// True when a guest running `version` needs nothing from a host that installs `expected`: the same build, or a newer
+	/// release. A host whose answer is older than the guest's agent must not downgrade it.
+	public static func isCurrent(_ version: String, expected: String) -> Bool {
+		version == expected || (components(of: version) != nil && components(of: expected) != nil && isOlder(version, than: expected) == false)
+	}
+
 	/// True when `version` is older than `reference`, or isn't a release at all (a development build of the agent).
 	public static func isOlder(_ version: String, than reference: String) -> Bool {
 		guard let version = components(of: version) else {
@@ -118,9 +124,11 @@ public enum CakeAgentRelease {
 /// Remembers the latest release, in memory and in a file of the cake home that the other processes (each VM, each
 /// command) read, so GitHub is asked about once an hour: it limits anonymous callers to 60 requests an hour.
 final class CakeAgentReleaseResolver: Sendable {
+	/// What is in the cache file: the last answer, and the last failure to get one, which holds off every process.
 	struct Record: Codable, Equatable {
-		let version: String
-		let checkedAt: Date
+		var version: String?
+		var checkedAt: Date?
+		var failedAt: Date?
 	}
 
 	/// How long an answer of GitHub is trusted.
@@ -129,8 +137,7 @@ final class CakeAgentReleaseResolver: Sendable {
 	static let retryDelay: TimeInterval = 300
 
 	private struct State {
-		var record: Record?
-		var failedAt: Date?
+		var record = Record()
 		var refreshing = false
 	}
 
@@ -152,24 +159,23 @@ final class CakeAgentReleaseResolver: Sendable {
 			return self.usable(record)
 		}
 
-		guard let version = self.fetch(), CakeAgentRelease.components(of: version) != nil else {
-			self.state.withLock { $0.failedAt = self.now() }
+		let version = self.fetch().flatMap { CakeAgentRelease.components(of: $0) != nil ? $0 : nil }
+		let now = self.now()
+		let updated = self.state.withLock { state -> Record in
+			if let version {
+				state.record = Record(version: version, checkedAt: now)
+			} else {
+				state.record.failedAt = now
+			}
 
-			return self.usable(record)
+			return state.record
 		}
 
-		let fetched = Record(version: version, checkedAt: self.now())
-
-		self.state.withLock {
-			$0.record = fetched
-			$0.failedAt = nil
-		}
-
-		if let cacheURL, let data = try? JSONEncoder().encode(fetched) {
+		if let cacheURL, let data = try? JSONEncoder().encode(updated) {
 			try? data.write(to: cacheURL, options: .atomic)
 		}
 
-		return self.usable(fetched)
+		return self.usable(updated)
 	}
 
 	func knownVersion(cacheURL: URL?) -> String {
@@ -194,45 +200,47 @@ final class CakeAgentReleaseResolver: Sendable {
 	}
 
 	/// The most recent of what this process and the others know.
-	private func knownRecord(cacheURL: URL?) -> Record? {
+	private func knownRecord(cacheURL: URL?) -> Record {
 		let stored = cacheURL
 			.flatMap { try? Data(contentsOf: $0) }
 			.flatMap { try? JSONDecoder().decode(Record.self, from: $0) }
-			.flatMap { CakeAgentRelease.components(of: $0.version) != nil ? $0 : nil }
 
 		return self.state.withLock { state in
-			if let stored, state.record.map({ $0.checkedAt < stored.checkedAt }) ?? true {
-				state.record = stored
+			guard let stored else {
+				return state.record
+			}
+
+			if let version = stored.version, CakeAgentRelease.components(of: version) != nil, let checkedAt = stored.checkedAt,
+				state.record.checkedAt.map({ $0 < checkedAt }) ?? true
+			{
+				state.record.version = version
+				state.record.checkedAt = checkedAt
+			}
+
+			if let failedAt = stored.failedAt, state.record.failedAt.map({ $0 < failedAt }) ?? true {
+				state.record.failedAt = failedAt
 			}
 
 			return state.record
 		}
 	}
 
-	private func isDue(_ record: Record?) -> Bool {
+	private func isDue(_ record: Record) -> Bool {
 		let now = self.now()
 
-		if let record {
-			let age = now.timeIntervalSince(record.checkedAt)
-
-			// A date in the future (the clock moved back) must not freeze the answer
-			if age >= 0 && age < Self.timeToLive {
-				return false
-			}
+		// A date in the future (the clock moved back) must not freeze the answer
+		func isWithin(_ date: Date?, _ interval: TimeInterval) -> Bool {
+			date.map { (0..<interval).contains(now.timeIntervalSince($0)) } ?? false
 		}
 
-		guard let failedAt = self.state.withLock({ $0.failedAt }) else {
-			return true
-		}
-
-		return now.timeIntervalSince(failedAt) >= Self.retryDelay
+		return isWithin(record.checkedAt, Self.timeToLive) == false && isWithin(record.failedAt, Self.retryDelay) == false
 	}
 
-	private func usable(_ record: Record?) -> String {
-		guard let record, CakeAgentRelease.isOlder(record.version, than: self.minimumVersion) == false else {
+	private func usable(_ record: Record) -> String {
+		guard let version = record.version, CakeAgentRelease.isOlder(version, than: self.minimumVersion) == false else {
 			return self.minimumVersion
 		}
 
-		return record.version
+		return version
 	}
 }

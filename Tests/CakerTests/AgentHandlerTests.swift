@@ -26,6 +26,13 @@ final class AgentHandlerTests: XCTestCase {
 		XCTAssertTrue(AgentHandler.updateIsNeeded(reply, force: false))
 	}
 
+	func testNewerAgentIsNotDowngraded() {
+		let reply = AgentVersionReply(name: "vm", running: true, version: "v1.0.1000", expected: "v1.0.999")
+
+		XCTAssertTrue(reply.upToDate)
+		XCTAssertFalse(AgentHandler.updateIsNeeded(reply, force: false))
+	}
+
 	func testMissingOrEmptyVersionNeedsUpdate() {
 		XCTAssertNil(AgentVersionReply(name: "vm", running: true, version: "", expected: self.installed).version)
 		XCTAssertTrue(AgentHandler.updateIsNeeded(AgentVersionReply(name: "vm", running: true, version: nil, expected: self.installed), force: false))

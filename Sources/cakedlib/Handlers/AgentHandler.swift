@@ -20,7 +20,7 @@ public struct AgentVersionReply: Codable, Sendable {
 	public let version: String?
 	/// The version the caked that installs the agent would install, `nil` when it did not say (a caked that predates the field).
 	public let expected: String?
-	/// The guest runs exactly the agent this build installs. Stored, not computed, so `--json` carries it.
+	/// The guest runs the agent this build installs, or a newer one. Stored, not computed, so `--json` carries it.
 	public let upToDate: Bool
 
 	public init(name: String, running: Bool, version: String?, expected: String?) {
@@ -31,7 +31,7 @@ public struct AgentVersionReply: Codable, Sendable {
 		self.running = running
 		self.version = version
 		self.expected = expected
-		self.upToDate = version != nil && expected != nil && version == expected
+		self.upToDate = version.flatMap { version in expected.map { CakeAgentRelease.isCurrent(version, expected: $0) } } ?? false
 	}
 
 	/// One line for people; `--format json` renders the struct itself.
@@ -90,7 +90,7 @@ public struct AgentHandler {
 	/// Seconds the host retries to reach the guest's SSH server while installing (Caker.app uses 2).
 	public static let defaultInstallTimeout: UInt = 30
 
-	/// What `agent update` has to do given what the guest runs: install unless it already has this build's version.
+	/// What `agent update` has to do given what the guest runs: install unless it already has this build's version or a newer one.
 	public static func updateIsNeeded(_ reply: AgentVersionReply, force: Bool) -> Bool {
 		force || reply.upToDate == false
 	}

@@ -15,6 +15,9 @@ final class AgentUpdateTests: XCTestCase {
 		XCTAssertEqual(details(agent: "v1.0.340", installer: "v1.0.347").availableAgentVersion, "v1.0.347")
 		XCTAssertNil(details(agent: "v1.0.347", installer: "v1.0.347").availableAgentVersion)
 		XCTAssertNil(details(agent: "", installer: "v1.0.347").availableAgentVersion, "an agent that didn't answer")
+		XCTAssertNil(details(agent: "v1.0.356", installer: "v1.0.347").availableAgentVersion, "never a downgrade")
+		XCTAssertTrue(details(agent: "v1.0.1000", installer: "v1.0.999").agentIsCurrent, "compared by number")
+		XCTAssertEqual(details(agent: "v0.0.0-unset", installer: "v1.0.347").availableAgentVersion, "v1.0.347", "a development build")
 		XCTAssertNil(details(agent: "v1.0.347", installer: "").availableAgentVersion, "a caked that doesn't say")
 	}
 

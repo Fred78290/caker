@@ -87,6 +87,19 @@ final class CakeAgentReleaseTests: XCTestCase {
 		XCTAssertEqual(resolver.latestVersion(cacheURL: cacheURL), "v1.0.20")
 	}
 
+	func testAFailureHoldsOffTheOtherProcessesToo() {
+		let github = GitHub(answer: nil)
+
+		XCTAssertEqual(github.resolver().latestVersion(cacheURL: cacheURL), "v1.0.10")
+		XCTAssertEqual(github.resolver().latestVersion(cacheURL: cacheURL), "v1.0.10")
+		XCTAssertEqual(github.requests, 1)
+
+		github.answers("v1.0.20")
+		github.wait(CakeAgentReleaseResolver.retryDelay)
+		XCTAssertEqual(github.resolver().latestVersion(cacheURL: cacheURL), "v1.0.20")
+		XCTAssertEqual(github.requests, 2)
+	}
+
 	func testUnreachableGitHubKeepsTheLastAnswer() {
 		let github = GitHub(answer: "v1.0.20")
 		let resolver = github.resolver()
