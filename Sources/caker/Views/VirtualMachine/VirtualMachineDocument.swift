@@ -285,6 +285,8 @@ extension UTType {
 	/// Identifies the agent installation in flight for the current VM run. Cleared when the VM stops,
 	/// so an installation that outlives its run can't overwrite the agent state of the next one.
 	private var agentInstallToken: UUID?
+	/// Compares the answering agent with the latest release, which may still be on its way from GitHub.
+	@ObservationIgnored private var agentVersionCheck: Task<Void, Never>?
 	/// Identifies the start (or resume) in flight. `cancelPendingStart()` clears it, so a start that
 	/// completes afterwards sees it no longer matches and stops the VM instead of marking it running.
 	private var startToken: UUID?
@@ -2074,6 +2076,7 @@ extension VirtualMachineDocument {
 		}
 
 		self.agentInstallToken = token
+		self.agentVersionCheck?.cancel()
 		self.setAgentState(.installing)
 
 		Task {
@@ -2123,8 +2126,21 @@ extension VirtualMachineDocument {
 			self.logger.debug("VM \(self.name) is ready with IP: \(firstIP)")
 		}
 
-		// Only an older agent: what this app knows can lag behind what the service has just installed
-		if CakeAgentRelease.isOlder(infos.agentVersion ?? "", than: CakeAgentRelease.knownVersion(runMode: .app)) {
+		self.offerAgentUpdate(installed: infos.agentVersion ?? "")
+	}
+
+	@MainActor
+	private func offerAgentUpdate(installed: String) {
+		self.agentVersionCheck?.cancel()
+		self.agentVersionCheck = Task { @MainActor [weak self] in
+			// Off the main thread: on a first launch this waits for GitHub instead of comparing with the minimum version
+			let latest = await Task.detached { CakeAgentRelease.latestVersion(runMode: .app) }.value
+
+			// Only an older agent: what this app knows can lag behind what the service has just installed
+			guard let self, Task.isCancelled == false, self.status == .running, self.agentInstallToken == nil, CakeAgentRelease.isOlder(installed, than: latest) else {
+				return
+			}
+
 			#if DEBUG
 				self.logger.debug("Agent monitoring: VM \(self.name) agent need to be updated")
 			#endif
@@ -2226,6 +2242,7 @@ extension VirtualMachineDocument {
 	}
 
 	func stopAgentMonitoring() {
+		self.agentVersionCheck?.cancel()
 		self.agentMonitoring?.cancel()
 		self.agentMonitoring = nil
 	}

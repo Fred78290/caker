@@ -197,6 +197,11 @@ public struct VirtualMachineDetails: Hashable, Sendable {
 		return !agent.lexicographicallyPrecedes(installer)
 	}
 
+	/// True when the guest runs a newer release than the service installs: running the install would downgrade it.
+	public var agentIsNewer: Bool {
+		agentIsCurrent && agentVersion != installerAgentVersion
+	}
+
 	/// The numbers of a `v1.2.3` cakeagent tag, nil for anything else (a development build).
 	private static func releaseNumbers(_ version: String) -> [Int]? {
 		guard version.hasPrefix("v") else {

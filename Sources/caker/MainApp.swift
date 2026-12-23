@@ -176,7 +176,8 @@ struct MainApp: App {
 		Task(priority: .background) {
 			_ = try? await VMImageCatalog.refreshFromGitHub()
 			await VMImageCatalog.refreshLatestImages()
-			_ = CakeAgentRelease.latestVersion(runMode: .app)
+			// Not latestVersion: this task runs on the main actor
+			_ = CakeAgentRelease.knownVersion(runMode: .app)
 		}
 	}
 

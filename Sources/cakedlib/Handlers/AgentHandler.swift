@@ -74,12 +74,12 @@ public struct AgentInstallReply: Codable, Sendable {
 		self.installed || self.skipped
 	}
 
-	/// - Parameter version: what was installed, when the caller knows it (a remote client doesn't).
-	public init(_ from: InstalledAgentReply, version: String? = nil) {
+	/// No version: the process that installs doesn't say which one it did, and the release known here may be another.
+	public init(_ from: InstalledAgentReply) {
 		var reason = from.reason
 
 		if reason.isEmpty && from.installed {
-			reason = version.map { String(format: String(localized: "Agent %@ installed on %@"), $0, from.name) } ?? String(format: String(localized: "Agent installed on %@"), from.name)
+			reason = String(format: String(localized: "Agent installed on %@"), from.name)
 		}
 
 		self.init(name: from.name, installed: from.installed, reason: reason)
@@ -134,8 +134,7 @@ public struct AgentHandler {
 	public static func install(name: String, timeout: UInt = AgentHandler.defaultInstallTimeout, runMode: Utils.RunMode) -> AgentInstallReply {
 		let reply = InstallAgentHandler.installAgent(name: name, timeout: timeout, runMode: runMode)
 
-		// The VM's process installed it from the same cake home, so what it read is what is known here
-		return AgentInstallReply(reply, version: CakeAgentRelease.knownVersion(runMode: runMode))
+		return AgentInstallReply(reply)
 	}
 
 	/// Installs the agent in a VM of this host unless it already runs this build's version.

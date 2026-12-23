@@ -70,6 +70,7 @@ public enum CakeAgentRelease {
 		struct Release: Decodable {
 			struct Asset: Decodable {
 				let name: String
+				let state: String
 			}
 
 			let tag_name: String
@@ -80,7 +81,8 @@ public enum CakeAgentRelease {
 			return nil
 		}
 
-		let published = Set(release.assets.map { $0.name })
+		// An upload that failed leaves an empty asset behind, under the same name and in another state
+		let published = Set(release.assets.filter { $0.state == "uploaded" }.map { $0.name })
 		let needed = ["cakeagent-linux-\(arch)", "cakeagent-darwin-\(arch)", "cakeagent-windows-\(arch).exe"]
 
 		return needed.allSatisfy { published.contains($0) } ? release.tag_name : nil
@@ -161,18 +163,26 @@ final class CakeAgentReleaseResolver: Sendable {
 
 		let version = self.fetch().flatMap { CakeAgentRelease.components(of: $0) != nil ? $0 : nil }
 		let now = self.now()
-		let updated = self.state.withLock { state -> Record in
-			if let version {
-				state.record = Record(version: version, checkedAt: now)
-			} else {
-				state.record.failedAt = now
+
+		let updated = self.withCacheLock(cacheURL) {
+			// Another process may have written while this one was asking: a failure must not erase its answer
+			_ = self.knownRecord(cacheURL: cacheURL)
+
+			let updated = self.state.withLock { state -> Record in
+				if let version {
+					state.record = Record(version: version, checkedAt: now)
+				} else {
+					state.record.failedAt = now
+				}
+
+				return state.record
 			}
 
-			return state.record
-		}
+			if let cacheURL, let data = try? JSONEncoder().encode(updated) {
+				try? data.write(to: cacheURL, options: .atomic)
+			}
 
-		if let cacheURL, let data = try? JSONEncoder().encode(updated) {
-			try? data.write(to: cacheURL, options: .atomic)
+			return updated
 		}
 
 		return self.usable(updated)
@@ -197,6 +207,27 @@ final class CakeAgentReleaseResolver: Sendable {
 		}
 
 		return self.usable(record)
+	}
+
+	/// Runs `body` while no other process rewrites the cache file, without it when the lock file can't be opened.
+	private func withCacheLock<T>(_ cacheURL: URL?, _ body: () -> T) -> T {
+		guard let cacheURL else {
+			return body()
+		}
+
+		// Read-only is enough to lock, and works on a lock file a root process created
+		let descriptor = open(cacheURL.appendingPathExtension("lock").path(percentEncoded: false), O_RDONLY | O_CREAT | O_CLOEXEC, 0o644)
+
+		guard descriptor >= 0 else {
+			return body()
+		}
+
+		// Closing releases the lock
+		defer { close(descriptor) }
+
+		_ = flock(descriptor, LOCK_EX)
+
+		return body()
 	}
 
 	/// The most recent of what this process and the others know.

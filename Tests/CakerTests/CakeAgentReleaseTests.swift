@@ -47,6 +47,7 @@ final class CakeAgentReleaseTests: XCTestCase {
 
 	override func tearDown() {
 		try? FileManager.default.removeItem(at: cacheURL)
+		try? FileManager.default.removeItem(at: cacheURL.appendingPathExtension("lock"))
 		super.tearDown()
 	}
 
@@ -100,6 +101,21 @@ final class CakeAgentReleaseTests: XCTestCase {
 		XCTAssertEqual(github.requests, 2)
 	}
 
+	func testAFailureKeepsAnAnswerWrittenWhileItWaited() {
+		let github = GitHub(answer: "v1.0.20")
+		let cacheURL: URL = self.cacheURL
+		// Another process gets its answer while this one is still asking, then this one fails
+		let slow = CakeAgentReleaseResolver(minimumVersion: "v1.0.10", fetch: {
+			_ = github.resolver().latestVersion(cacheURL: cacheURL)
+
+			return nil
+		}, now: { github.now })
+
+		XCTAssertEqual(slow.latestVersion(cacheURL: cacheURL), "v1.0.20")
+		XCTAssertEqual(github.resolver().latestVersion(cacheURL: cacheURL), "v1.0.20")
+		XCTAssertEqual(github.requests, 1)
+	}
+
 	func testUnreachableGitHubKeepsTheLastAnswer() {
 		let github = GitHub(answer: "v1.0.20")
 		let resolver = github.resolver()
@@ -130,8 +146,8 @@ final class CakeAgentReleaseTests: XCTestCase {
 	}
 
 	func testReleaseIsUsedOnlyOnceItsAgentsArePublished() {
-		func answer(_ assets: [String]) -> Data {
-			let list = assets.map { #"{"name":"\#($0)"}"# }.joined(separator: ",")
+		func answer(_ assets: [String], failed: String? = nil) -> Data {
+			let list = assets.map { #"{"name":"\#($0)","state":"\#($0 == failed ? "starter" : "uploaded")"}"# }.joined(separator: ",")
 
 			return Data(#"{"tag_name":"v1.0.20","assets":[\#(list)]}"#.utf8)
 		}
@@ -140,6 +156,7 @@ final class CakeAgentReleaseTests: XCTestCase {
 
 		XCTAssertEqual(CakeAgentRelease.releaseVersion(from: answer(all), arch: "arm64"), "v1.0.20")
 		XCTAssertNil(CakeAgentRelease.releaseVersion(from: answer(Array(all.dropLast())), arch: "arm64"))
+		XCTAssertNil(CakeAgentRelease.releaseVersion(from: answer(all, failed: all.last), arch: "arm64"))
 		XCTAssertNil(CakeAgentRelease.releaseVersion(from: answer(all), arch: "amd64"))
 		XCTAssertNil(CakeAgentRelease.releaseVersion(from: Data(#"{"message":"rate limit"}"#.utf8), arch: "arm64"))
 	}

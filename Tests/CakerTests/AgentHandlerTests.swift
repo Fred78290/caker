@@ -61,10 +61,12 @@ final class AgentHandlerTests: XCTestCase {
 	}
 
 	func testInstalledReplyWithoutReasonStillExplainsItself() {
-		let outcome = AgentInstallReply(InstalledAgentReply(name: "vm", installed: true, reason: ""), version: self.installed)
+		let outcome = AgentInstallReply(InstalledAgentReply(name: "vm", installed: true, reason: ""))
 
 		XCTAssertTrue(outcome.success)
-		XCTAssertTrue(outcome.reason.contains(self.installed))
+		XCTAssertTrue(outcome.reason.contains("vm"))
+		// Which release the installing process took isn't reported back, so none is claimed
+		XCTAssertFalse(outcome.reason.contains(self.installed))
 	}
 
 	func testVersionOfAnUnknownVMReportsNotRunningInsteadOfThrowing() {
