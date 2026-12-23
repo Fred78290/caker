@@ -144,6 +144,7 @@ struct VirtualMachineDetailView: View {
 				agentSection
 			}
 		}
+		.spacedLabels()
 		.navigationTitle(vm.name)
 		.inlineNavigationTitle()
 		.refreshable {

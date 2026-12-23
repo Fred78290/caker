@@ -82,6 +82,7 @@ struct ComposeListView: View {
 					}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading && session.composeProjects.isEmpty {
 				ProgressView()
@@ -311,6 +312,7 @@ struct ComposeDetailView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.navigationTitle(name)
 			.inlineNavigationTitle()
 			.refreshable { try? await session.reloadComposeProjects() }
@@ -412,6 +414,7 @@ struct ComposeEditorView: View {
 				List {
 					DefinitionLines(text: text)
 				}
+				.spacedLabels()
 				#else
 				TextEditor(text: $text)
 					.font(.system(.footnote, design: .monospaced))
@@ -535,6 +538,7 @@ struct ComposeLibraryView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.overlay {
 				if Self.templates.isEmpty {
 					ContentUnavailableView("No Templates", systemImage: "books.vertical")
@@ -633,6 +637,7 @@ private struct ComposeTemplateView: View {
 					.selectableText()
 			}
 		}
+		.spacedLabels()
 		.navigationTitle(template.name)
 		.inlineNavigationTitle()
 		.interactiveDismissDisabled(running)

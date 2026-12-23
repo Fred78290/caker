@@ -141,6 +141,7 @@ private struct TerminalHistoryView: View {
 							.id(line.offset)
 					}
 				}
+				.spacedLabels()
 				.onAppear {
 					proxy.scrollTo(lines.count - 1, anchor: .bottom)
 				}

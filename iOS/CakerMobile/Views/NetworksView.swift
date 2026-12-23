@@ -69,6 +69,7 @@ struct NetworksView: View {
 					}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading && session.networkList.isEmpty {
 				ProgressView()
@@ -247,6 +248,7 @@ struct CreateNetworkView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.disabled(running)
 			.navigationTitle("New Network")
 			.inlineNavigationTitle()
@@ -325,6 +327,7 @@ struct TasksView: View {
 				}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading {
 				ProgressView()

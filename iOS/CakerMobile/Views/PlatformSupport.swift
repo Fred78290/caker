@@ -145,6 +145,31 @@ private struct StatusPill: ViewModifier {
 	}
 }
 
+extension View {
+	/// Room between the icon and the title of the labels, which Apple TV draws touching each other. Set on each list and
+	/// form rather than on the whole app, where it would also give titles to the icons of the navigation bar.
+	@ViewBuilder
+	func spacedLabels() -> some View {
+		#if os(tvOS)
+		labelStyle(SpacedLabelStyle())
+		#else
+		self
+		#endif
+	}
+}
+
+#if os(tvOS)
+private struct SpacedLabelStyle: LabelStyle {
+	func makeBody(configuration: Configuration) -> some View {
+		HStack(alignment: .firstTextBaseline, spacing: 20) {
+			configuration.icon
+				.frame(minWidth: 48) // so that the titles of consecutive rows line up
+			configuration.title
+		}
+	}
+}
+#endif
+
 /// A `Stepper`, which tvOS doesn't have: there it is a pair of buttons.
 struct ValueStepper<Value: FixedWidthInteger & Strideable, Label: View>: View where Value.Stride: SignedInteger {
 	@Binding var value: Value

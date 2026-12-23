@@ -112,6 +112,7 @@ struct ServerListView: View {
 				}
 			}
 		}
+		.spacedLabels()
 		.navigationTitle("Caker")
 		.toolbar {
 			ToolbarItem(placement: .primaryAction) {

@@ -191,6 +191,7 @@ struct ServerEditorView: View {
 					.disabled(canSave == false || testResult == .running)
 				}
 			}
+			.spacedLabels()
 			.navigationTitle(request.isNew ? "New Server" : "Edit Server")
 			.inlineNavigationTitle()
 			.toolbar {
@@ -256,6 +257,7 @@ struct ServerEditorView: View {
 		case .success(let count):
 			Label("\(count) VMs", systemImage: "checkmark.circle.fill")
 				.foregroundStyle(.green)
+				.spacedLabels()
 				.labelStyle(.titleAndIcon)
 		case .failure(let reason):
 			Label(reason, systemImage: "xmark.octagon.fill")

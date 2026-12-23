@@ -98,6 +98,7 @@ struct ClientCertificatesView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.refreshable {
 				await reload()
 			}
@@ -356,6 +357,7 @@ struct NewClientCertificateView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.disabled(working)
 			.navigationTitle("New Certificate")
 			.inlineNavigationTitle()
@@ -455,6 +457,7 @@ struct IssuedCertificateView: View {
 					#endif
 				}
 			}
+			.spacedLabels()
 			.navigationTitle("Certificate Created")
 			.inlineNavigationTitle()
 			.toolbar {

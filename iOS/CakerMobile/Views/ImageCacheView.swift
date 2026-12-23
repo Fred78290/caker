@@ -79,6 +79,7 @@ struct ImageCacheView: View {
 				}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading && session.cachedImages.isEmpty {
 				ProgressView()

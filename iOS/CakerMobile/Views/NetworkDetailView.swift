@@ -122,6 +122,7 @@ struct NetworkDetailView: View {
 				}
 			}
 		}
+		.spacedLabels()
 		.toolbar {
 			if network.canBeEdited && isDirty {
 				ToolbarItem(placement: .cancellationAction) {

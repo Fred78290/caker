@@ -85,6 +85,7 @@ struct VirtualMachineListView: View {
 					}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if session.hasLoaded && session.virtualMachines.isEmpty {
 				ContentUnavailableView("No Virtual Machines", systemImage: "desktopcomputer", description: Text("This caked service has no virtual machine yet."))

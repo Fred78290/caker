@@ -37,6 +37,7 @@ struct ReceiveCertificateView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.navigationTitle("Receive a Certificate")
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {

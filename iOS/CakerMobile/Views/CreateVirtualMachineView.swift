@@ -168,6 +168,7 @@ struct CreateVirtualMachineView: View {
 					}
 					.disabled(running)
 				}
+				.spacedLabels()
 				.onChange(of: running) {
 					if running {
 						withAnimation {
