@@ -151,8 +151,10 @@ struct VirtualMachineDetailView: View {
 			await session.refresh()
 			await loadDetails(vm)
 		}
-		.task(id: vm.state) {
-			await loadDetails(vm)
+		// Not `.task`: opening this page a second time on iPhone, SwiftUI sends it a disappear while it stays on screen, which
+		// cancelled the load for good and left the page without the guest's details, offering to update a current agent.
+		.onChange(of: vm.state, initial: true) {
+			Task { await loadDetails(vm) }
 		}
 		// The last screen of a running VM, refreshed every 10 seconds while this page shows (not while the console,
 		// which has the live one, is open).
