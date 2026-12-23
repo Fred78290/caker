@@ -116,6 +116,30 @@ final class CakeAgentReleaseTests: XCTestCase {
 		XCTAssertEqual(github.requests, 1)
 	}
 
+	func testAnAnswerArrivingAfterAFailureIsSeenAtTheNextLook() {
+		let github = GitHub(answer: nil)
+		let waiting = github.resolver()
+		let cacheURL: URL = self.cacheURL
+		// The other request fails while this one is still on its way
+		let slow = CakeAgentReleaseResolver(minimumVersion: "v1.0.10", fetch: {
+			XCTAssertEqual(waiting.latestVersion(cacheURL: cacheURL), "v1.0.10")
+
+			return "v1.0.20"
+		}, now: { github.now })
+
+		XCTAssertEqual(slow.latestVersion(cacheURL: cacheURL), "v1.0.20")
+		XCTAssertEqual(waiting.latestVersion(cacheURL: cacheURL), "v1.0.20")
+	}
+
+	func testNothingIsWrittenWithoutTheLock() throws {
+		let lockPath = cacheURL.appendingPathExtension("lock").path(percentEncoded: false)
+
+		XCTAssertTrue(FileManager.default.createFile(atPath: lockPath, contents: nil, attributes: [.posixPermissions: 0]))
+
+		XCTAssertEqual(GitHub(answer: "v1.0.20").resolver().latestVersion(cacheURL: cacheURL), "v1.0.20")
+		XCTAssertFalse(FileManager.default.fileExists(atPath: cacheURL.path(percentEncoded: false)))
+	}
+
 	func testUnreachableGitHubKeepsTheLastAnswer() {
 		let github = GitHub(answer: "v1.0.20")
 		let resolver = github.resolver()

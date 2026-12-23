@@ -164,7 +164,7 @@ final class CakeAgentReleaseResolver: Sendable {
 		let version = self.fetch().flatMap { CakeAgentRelease.components(of: $0) != nil ? $0 : nil }
 		let now = self.now()
 
-		let updated = self.withCacheLock(cacheURL) {
+		let updated = self.withCacheLock(cacheURL) { locked in
 			// Another process may have written while this one was asking: a failure must not erase its answer
 			_ = self.knownRecord(cacheURL: cacheURL)
 
@@ -178,7 +178,8 @@ final class CakeAgentReleaseResolver: Sendable {
 				return state.record
 			}
 
-			if let cacheURL, let data = try? JSONEncoder().encode(updated) {
+			// Without the lock, writing could erase what another process has just written
+			if locked, let cacheURL, let data = try? JSONEncoder().encode(updated) {
 				try? data.write(to: cacheURL, options: .atomic)
 			}
 
@@ -209,25 +210,29 @@ final class CakeAgentReleaseResolver: Sendable {
 		return self.usable(record)
 	}
 
-	/// Runs `body` while no other process rewrites the cache file, without it when the lock file can't be opened.
-	private func withCacheLock<T>(_ cacheURL: URL?, _ body: () -> T) -> T {
+	/// Runs `body`, telling it whether this process is now the only one that may rewrite the cache file.
+	private func withCacheLock<T>(_ cacheURL: URL?, _ body: (_ locked: Bool) -> T) -> T {
 		guard let cacheURL else {
-			return body()
+			return body(false)
 		}
 
 		// Read-only is enough to lock, and works on a lock file a root process created
 		let descriptor = open(cacheURL.appendingPathExtension("lock").path(percentEncoded: false), O_RDONLY | O_CREAT | O_CLOEXEC, 0o644)
 
 		guard descriptor >= 0 else {
-			return body()
+			return body(false)
 		}
 
 		// Closing releases the lock
 		defer { close(descriptor) }
 
-		_ = flock(descriptor, LOCK_EX)
+		var result: Int32
 
-		return body()
+		repeat {
+			result = flock(descriptor, LOCK_EX)
+		} while result != 0 && errno == EINTR
+
+		return body(result == 0)
 	}
 
 	/// The most recent of what this process and the others know.

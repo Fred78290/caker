@@ -2133,19 +2133,38 @@ extension VirtualMachineDocument {
 	private func offerAgentUpdate(installed: String) {
 		self.agentVersionCheck?.cancel()
 		self.agentVersionCheck = Task { @MainActor [weak self] in
-			// Off the main thread: on a first launch this waits for GitHub instead of comparing with the minimum version
-			let latest = await Task.detached { CakeAgentRelease.latestVersion(runMode: .app) }.value
+			// Looks again for as long as the VM runs: GitHub may not have answered yet, or publish a release meanwhile
+			while Task.isCancelled == false {
+				// Off the main thread: on a first launch this waits for GitHub instead of comparing with the minimum version
+				let latest = await Task.detached { CakeAgentRelease.latestVersion(runMode: .app) }.value
 
-			// Only an older agent: what this app knows can lag behind what the service has just installed
-			guard let self, Task.isCancelled == false, self.status == .running, self.agentInstallToken == nil, CakeAgentRelease.isOlder(installed, than: latest) else {
-				return
+				if self?.checkedAgentVersion(installed, latest: latest) != false {
+					return
+				}
+
+				try? await Task.sleep(for: .seconds(60))
 			}
-
-			#if DEBUG
-				self.logger.debug("Agent monitoring: VM \(self.name) agent need to be updated")
-			#endif
-			self.agentCondition = ("Update agent", true, false)
 		}
+	}
+
+	/// Offers the update when the agent is older than `latest`. False while there is nothing to offer yet.
+	@MainActor
+	private func checkedAgentVersion(_ installed: String, latest: String) -> Bool {
+		guard Task.isCancelled == false, self.status == .running, self.agentInstallToken == nil else {
+			return true
+		}
+
+		// Only an older agent: what this app knows can lag behind what the service has just installed
+		guard CakeAgentRelease.isOlder(installed, than: latest) else {
+			return false
+		}
+
+		#if DEBUG
+			self.logger.debug("Agent monitoring: VM \(self.name) agent need to be updated")
+		#endif
+		self.agentCondition = ("Update agent", true, false)
+
+		return true
 	}
 
 	private func agentMonitoringFailure(error: Error) -> Bool {
