@@ -8,7 +8,7 @@
 
 Caker is an open-source toolchain for running virtual machines on macOS, built on Apple's Virtualization framework. It includes a daemon (`caked`) and a command-line client (`cakectl`), but this article is about the third piece: **Caker.app**, the desktop application.
 
-The app does almost everything the command line does, through windows, sheets and menus. You can create a VM from a cloud image, an ISO (Linux or Windows 11) or a macOS restore image, watch it install itself, open its display or a terminal, run a Linux guest's applications as ordinary Mac windows, forward ports, share folders, and run several VMs together from a single YAML file. You never need to open Terminal, and if you do, the same VMs are available from `cakectl`. A companion **iPhone and iPad app** manages the VMs of a Mac from your pocket, as described [near the end](#caker-on-iphone-and-ipad).
+The app does almost everything the command line does, through windows, sheets and menus. You can create a VM from a cloud image, an ISO (Linux or Windows 11) or a macOS restore image, watch it install itself, open its display or a terminal, run a Linux guest's applications as ordinary Mac windows, forward ports, share folders, and run several VMs together from a single YAML file. You never need to open Terminal, and if you do, the same VMs are available from `cakectl`. A companion **iPhone, iPad and Apple TV app** manages the VMs of a Mac from your pocket or your couch, as described [near the end](#caker-on-iphone-ipad-and-apple-tv).
 
 Caker.app requires macOS 15 or later, and follows macOS 26's Liquid Glass design when it runs there. macOS guests require an Apple Silicon Mac, and a Windows 11 guest needs an ISO that matches your Mac (ARM on Apple Silicon, x64 on an Intel Mac). On an Intel Mac, Windows Server 2025 and Windows Server 2022 install the same way.
 
@@ -320,7 +320,7 @@ The Settings window has three tabs.
 
 ---
 
-## Caker on iPhone and iPad
+## Caker on iPhone, iPad and Apple TV
 
 The same VMs can be managed from an **iPhone or iPad**. The iOS app does not run VMs: it connects to a `caked` service on a Mac, over the same gRPC connection as `cakectl` and Caker.app. You find servers on your network through Bonjour or type an address, and the app supports the same three ways to sign in: no security on a trusted network, TLS with a password, or mutual TLS with a client certificate. Certificates arrive through the iCloud bundle described above (open it from the app, or import it from the server's settings), or from PEM files, and the app can renew and delete the certificates a server has issued.
 
@@ -348,6 +348,34 @@ Once connected, the app has the same sections as the Mac app's sidebar:
 
 The iPhone and iPad app is the same App Store product as the Mac edition: **[Caker on the App Store](https://apps.apple.com/us/app/caker/id6739181198)**.
 
+### On the Apple TV
+
+The same app also runs on **Apple TV** (tvOS 18 or later), with the same sections: virtual machines, Compose, networks and the image cache. It is driven with the remote. Rows are selected with a click, holding the click on a row offers what a swipe offers on iPhone (edit, remove, delete), and sheets take the whole screen.
+
+![The Apple TV app's virtual machine list](images/caker-app/33-tvos-vm-list.png)
+
+*The VM list on Apple TV, with the sections across the top and the focused VM highlighted.*
+
+![A virtual machine's page on Apple TV](images/caker-app/34-tvos-vm-page.png)
+
+*A VM's page: the last picture of its screen, the actions in one row, then the console, the shell and the agent.*
+
+- **Console**: swipe on the remote to move the VM's pointer (slowly to be precise, fast to cross the screen), click to click, and use the arrows as arrow keys. **Play/Pause** opens a menu with closing the console, typing text, right and double click, Return, Escape, Tab, Delete, Ctrl-C, scrolling, Ctrl-Alt-Delete, fitting the VM's display to the TV, and reconnecting. A Bluetooth keyboard paired with the Apple TV types straight into the VM.
+- **Shell**: a terminal in the guest, with a row of buttons under it for those without a keyboard: type a line with the on-screen keyboard, Return, Tab, Ctrl-C, Ctrl-D, Esc, the arrows and **History** to scroll back.
+- **Client certificate**: an Apple TV has no file picker, iCloud Drive or AirDrop, so it receives the certificate over your local network instead. **Receive from a Computer or Phone…** shows an address; open it in a browser on the device that holds the `.cakerauth` file and choose the file, then type the pairing code on the TV. Only the encrypted bundle travels over the network, never the code.
+
+![The console menu on Apple TV](images/caker-app/35-tvos-console.png)
+
+*The console of a Linux VM with the Play/Pause menu open.*
+
+![The shell on Apple TV](images/caker-app/36-tvos-shell.png)
+
+*The shell on a running VM, with the row of buttons for the remote under it.*
+
+A few things stay on iPhone and iPad: importing certificate files or a provisioning template, importing from iCloud, sharing the files of a new certificate, and the search fields.
+
+The Apple TV version is not on the App Store yet: for now you build it from the source with Xcode, using the same `CakerMobile` scheme as the iPhone and iPad app.
+
 ---
 
 ## Direct download or App Store
@@ -355,7 +383,7 @@ The iPhone and iPad app is the same App Store product as the Mac edition: **[Cak
 Caker.app comes in two editions:
 
 - **Direct download** from [GitHub Releases](https://github.com/Fred78290/caker/releases), with automatic updates.
-- **App Store edition** ([Caker on the App Store](APP_STORE_URL)), which runs in the macOS App Sandbox. A few features need privileges the sandbox does not allow: the Windows 11 installer, name resolution between VMs, the metadata service's `169.254.169.254` address, attaching physical disks, and resizing ASIF disks from the command line. The app lists them the first time it launches.
+- **App Store edition** ([Caker on the App Store](https://apps.apple.com/us/app/caker/id6739181198)), which runs in the macOS App Sandbox. A few features need privileges the sandbox does not allow: the Windows 11 installer, name resolution between VMs, the metadata service's `169.254.169.254` address, attaching physical disks, and resizing ASIF disks from the command line. The app lists them the first time it launches.
 
 ---
 
