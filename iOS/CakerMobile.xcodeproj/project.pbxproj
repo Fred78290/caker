@@ -88,6 +88,12 @@
 		DBDCEF55B7B18113E1CC64E8 /* ServerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A575885B20FCA3962CDEEDA /* ServerSession.swift */; };
 		DC7FEC079EF3087F42C56CB9 /* ServerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439A428ECFCE03484BE72947 /* ServerListView.swift */; };
 		F0B499809D6C3DC596A83DC6 /* NetworksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD04ECA281750BE921FE3D0 /* NetworksView.swift */; };
+		B56248EBDBD48D92FBBD14B2 /* HardwareKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14B20CAA70BA2455CCEC3C41 /* HardwareKeys.swift */; };
+		F2B087A1CCB77934A1D0B879 /* PlatformSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B093A7F3858290352D047BBC /* PlatformSupport.swift */; };
+		37CC855439CC319D2C948F3A /* TVRemoteInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09E0F98EC3F47A8A5F9ACE4 /* TVRemoteInputView.swift */; };
+		95612B147D46BDBB73836259 /* TVConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F85EA5E47C0900D002FF82 /* TVConsoleView.swift */; };
+		F00B8148A4F8D7A5B0A42D04 /* TVShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC909AB417D509B5EB51FEE4 /* TVShellView.swift */; };
+		8E581A059DE8DE94E558B909 /* TVReceiveCertificateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18D0CEA4B98DBF03A420B8FE /* TVReceiveCertificateView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -246,6 +252,12 @@
 		C528B4CF98A538D666868FC2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CF3381F6572B8BF1EA28D773 /* ServerHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerHomeView.swift; sourceTree = "<group>"; };
 		FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BonjourBrowser.swift; sourceTree = "<group>"; };
+		14B20CAA70BA2455CCEC3C41 /* HardwareKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareKeys.swift; sourceTree = "<group>"; };
+		B093A7F3858290352D047BBC /* PlatformSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSupport.swift; sourceTree = "<group>"; };
+		C09E0F98EC3F47A8A5F9ACE4 /* TVRemoteInputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVRemoteInputView.swift; sourceTree = "<group>"; };
+		41F85EA5E47C0900D002FF82 /* TVConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVConsoleView.swift; sourceTree = "<group>"; };
+		DC909AB417D509B5EB51FEE4 /* TVShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVShellView.swift; sourceTree = "<group>"; };
+		18D0CEA4B98DBF03A420B8FE /* TVReceiveCertificateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVReceiveCertificateView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -283,6 +295,7 @@
 		9680768D42BD78F9647AFD60 /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				14B20CAA70BA2455CCEC3C41 /* HardwareKeys.swift */,
 				8317040F76022FC4D6117F88 /* AppModel.swift */,
 				FD18A9C1DF89DFE29941E62C /* BonjourBrowser.swift */,
 				4A575885B20FCA3962CDEEDA /* ServerSession.swift */,
@@ -420,6 +433,11 @@
 		DA8E1FBE9F33DC4DDF6590F9 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				18D0CEA4B98DBF03A420B8FE /* TVReceiveCertificateView.swift */,
+				DC909AB417D509B5EB51FEE4 /* TVShellView.swift */,
+				41F85EA5E47C0900D002FF82 /* TVConsoleView.swift */,
+				C09E0F98EC3F47A8A5F9ACE4 /* TVRemoteInputView.swift */,
+				B093A7F3858290352D047BBC /* PlatformSupport.swift */,
 				141D15C3813C585EB528AEAF /* ComposeViews.swift */,
 				39538B544E485110F370A3BA /* ConsoleView.swift */,
 				49DABE531E7C4B61CB273CD9 /* CreateVirtualMachineView.swift */,
@@ -559,6 +577,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8E581A059DE8DE94E558B909 /* TVReceiveCertificateView.swift in Sources */,
+				F00B8148A4F8D7A5B0A42D04 /* TVShellView.swift in Sources */,
+				95612B147D46BDBB73836259 /* TVConsoleView.swift in Sources */,
+				37CC855439CC319D2C948F3A /* TVRemoteInputView.swift in Sources */,
+				F2B087A1CCB77934A1D0B879 /* PlatformSupport.swift in Sources */,
+				B56248EBDBD48D92FBBD14B2 /* HardwareKeys.swift in Sources */,
 				C0CFDA7C89E7D64A62E6E546 /* AppModel.swift in Sources */,
 				B7C594EA5EF6E651431935D7 /* BonjourBrowser.swift in Sources */,
 				D9436E178E92FA97FFF861FC /* CakerMobileApp.swift in Sources */,
@@ -591,21 +615,26 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*]" = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CakerMobile/CakerMobile.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletv*]" = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = CakerMobile/Info.plist;
+				"INFOPLIST_FILE[sdk=appletv*]" = "CakerMobile/Info-tvOS.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker;
 				PRODUCT_NAME = Caker;
-				SDKROOT = iphoneos;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
 		};
@@ -684,21 +713,26 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*]" = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CakerMobile/CakerMobile.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletv*]" = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = CakerMobile/Info.plist;
+				"INFOPLIST_FILE[sdk=appletv*]" = "CakerMobile/Info-tvOS.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker;
 				PRODUCT_NAME = Caker;
-				SDKROOT = iphoneos;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Release;
 		};
@@ -810,7 +844,7 @@
 			repositoryURL = "https://github.com/Fred78290/SwiftTerm.git";
 			requirement = {
 				kind = revision;
-				revision = f153512964bc92b278d1d422d6f317cdeee8a3e3;
+				revision = 8d0eecc809bd785191a84d57b8ffdd1ea082842c;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

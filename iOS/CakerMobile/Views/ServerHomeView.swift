@@ -63,7 +63,7 @@ struct ServerHomeView: View {
 			}
 		}
 		// A large title under the section picker's inset comes out blank or blurred on iOS 27.
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.safeAreaInset(edge: .top, spacing: 0) {
 			Picker("Section", selection: $section) {
 				ForEach(ServerSection.allCases) { section in
@@ -73,7 +73,7 @@ struct ServerHomeView: View {
 			.pickerStyle(.segmented)
 			.padding(.horizontal)
 			.padding(.vertical, 8)
-			.background(.bar)
+			.pinnedBarBackground()
 		}
 		// Every section reports a failed action through `session.lastError`, so the alert sits above them all.
 		.alert(

@@ -4,6 +4,7 @@
 //
 //  The VM's screen, live, over VNC, with touch, pointer and keyboard input.
 //
+#if !os(tvOS)
 import CakerMobileKit
 import RoyalVNCKit
 import SwiftUI
@@ -75,7 +76,7 @@ struct ConsoleView: View {
 			}
 			.ignoresSafeArea(.keyboard)
 			.navigationTitle(name)
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbarBackground(.visible, for: .navigationBar)
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
@@ -731,37 +732,6 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
 	// Hardware keyboard: modifiers, special keys and shortcuts go here; plain characters go through insertText.
 
-	private static let specialKeys: [UIKeyboardHIDUsage: VNCKeyCode] = [
-		.keyboardReturnOrEnter: .return,
-		.keyboardEscape: .escape,
-		.keyboardDeleteOrBackspace: .delete,
-		.keyboardDeleteForward: .forwardDelete,
-		.keyboardTab: .tab,
-		.keyboardLeftArrow: .leftArrow,
-		.keyboardRightArrow: .rightArrow,
-		.keyboardUpArrow: .upArrow,
-		.keyboardDownArrow: .downArrow,
-		.keyboardHome: .home,
-		.keyboardEnd: .end,
-		.keyboardPageUp: .pageUp,
-		.keyboardPageDown: .pageDown,
-		.keyboardInsert: .insert,
-		.keyboardF1: .f1, .keyboardF2: .f2, .keyboardF3: .f3, .keyboardF4: .f4,
-		.keyboardF5: .f5, .keyboardF6: .f6, .keyboardF7: .f7, .keyboardF8: .f8,
-		.keyboardF9: .f9, .keyboardF10: .f10, .keyboardF11: .f11, .keyboardF12: .f12,
-	]
-
-	private static let modifierKeys: [UIKeyboardHIDUsage: VNCKeyCode] = [
-		.keyboardLeftShift: .shift,
-		.keyboardRightShift: .rightShift,
-		.keyboardLeftControl: .control,
-		.keyboardRightControl: .rightControl,
-		.keyboardLeftAlt: .option,
-		.keyboardRightAlt: .rightOption,
-		.keyboardLeftGUI: .command,
-		.keyboardRightGUI: .rightCommand,
-	]
-
 	override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
 		var unhandled = Set<UIPress>()
 
@@ -771,16 +741,7 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 				continue
 			}
 
-			var codes: [VNCKeyCode]
-
-			if let modifier = Self.modifierKeys[key.keyCode] {
-				codes = [modifier]
-			} else if let special = Self.specialKeys[key.keyCode] {
-				codes = [special]
-			} else if key.modifierFlags.intersection([.control, .alternate, .command]).isEmpty == false, key.charactersIgnoringModifiers.isEmpty == false {
-				// A shortcut (Ctrl-C...): the modifiers are already down on the VM, send the bare key.
-				codes = VNCKeyCode.keyCodesFrom(characters: key.charactersIgnoringModifiers)
-			} else {
+			guard let codes = VNCKeyCode.hardwareCodes(for: key) else {
 				unhandled.insert(press)
 				continue
 			}
@@ -950,3 +911,4 @@ private final class KeyBar: UIInputView {
 		CGSize(width: UIView.noIntrinsicMetric, height: 44)
 	}
 }
+#endif

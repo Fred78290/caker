@@ -25,15 +25,15 @@ struct NetworksView: View {
 
 			ForEach(session.networkList) { network in
 				NetworkRow(network: network, isBusy: busy.contains(network.name))
-					.tag(network.name)
-					.swipeActions(edge: .trailing) {
+					.listRow(selecting: network.name, in: $selection)
+					.rowSwipeActions(edge: .trailing) {
 						if network.managed && network.name != "default" {
 							Button("Delete", systemImage: "trash", role: .destructive) {
 								pendingDelete = network
 							}
 						}
 					}
-					.swipeActions(edge: .leading) {
+					.rowSwipeActions(edge: .leading) {
 						if network.managed {
 							if network.running {
 								Button("Stop", systemImage: "stop.fill") {
@@ -69,6 +69,7 @@ struct NetworksView: View {
 					}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading && session.networkList.isEmpty {
 				ProgressView()
@@ -87,7 +88,7 @@ struct NetworksView: View {
 		.refreshable { await load() }
 		// Not `.task`: see ImageCacheView, a stray disappear while the page is pushed would cancel the load for good.
 		.onAppear { Task { await load() } }
-		.sheet(isPresented: $showCreate) {
+		.formSheet(isPresented: $showCreate) {
 			CreateNetworkView(session: session) {
 				Task { await load() }
 			}
@@ -247,9 +248,10 @@ struct CreateNetworkView: View {
 					}
 				}
 			}
+			.spacedLabels()
 			.disabled(running)
 			.navigationTitle("New Network")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") { dismiss() }
@@ -312,13 +314,20 @@ struct TasksView: View {
 						.font(.caption2.monospaced())
 						.foregroundStyle(.secondary)
 				}
-				.swipeActions {
+				.readableRow()
+				.rowSwipeActions {
+					Button("Cancel Task", systemImage: "xmark.circle", role: .destructive) {
+						pendingCancel = task
+					}
+				}
+				.contextMenu {
 					Button("Cancel Task", systemImage: "xmark.circle", role: .destructive) {
 						pendingCancel = task
 					}
 				}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if loading {
 				ProgressView()
@@ -327,7 +336,7 @@ struct TasksView: View {
 			}
 		}
 		.navigationTitle("Running Tasks")
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.toolbar {
 			ToolbarItem(placement: .confirmationAction) {
 				Button("Done") { dismiss() }

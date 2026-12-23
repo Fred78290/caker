@@ -1,4 +1,4 @@
-# Caker for iPhone and iPad
+# Caker for iPhone, iPad and Apple TV
 
 A SwiftUI client that connects to a remote `caked` service (`caked service listen`) over gRPC and lets you:
 
@@ -20,7 +20,8 @@ A SwiftUI client that connects to a remote `caked` service (`caked service liste
 A server's VMs, compose projects, networks and image cache are the four sections at the top of its column, like the
 categories of Caker.app's home window.
 
-It is a remote control: VMs keep running on the Mac, nothing runs on the iPhone/iPad.
+It is a remote control: VMs keep running on the Mac, nothing runs on the iPhone, iPad or Apple TV. The console, shell and
+certificate sections below describe the iPhone/iPad app; [Apple TV](#apple-tv) says what differs there.
 
 ## Console
 
@@ -42,13 +43,55 @@ service; a VM started in Caker.app's own process has no VNC server the service k
 The menu has Ctrl-Alt-Delete, **Fit VM Display to This Screen** (asks the guest for the screen's size; a guest that can't
 follow keeps its size) and Reset Zoom.
 
+## Apple TV
+
+The same app and target (same bundle id), tvOS 18+, with the same sections. It is driven with the remote: rows are
+selected with a click, Back goes up, and **holding the click** on a row offers what a swipe offers on iOS (edit, remove,
+delete). Sheets take the whole screen.
+
+### Console
+
+| Remote | Sends |
+|---|---|
+| Swipe | moves the pointer (slow is precise, fast crosses the screen) |
+| Click | left click |
+| Arrows (click the edge) | arrow keys |
+| Play/Pause | menu: close the console, type text, right and double click, Return, Escape, Tab, Delete, Ctrl-C, scroll, Ctrl-Alt-Delete, fit the VM's display, reconnect |
+| Back | leaves the console |
+
+A hardware keyboard paired with the Apple TV types into the VM, Escape included.
+
+### Shell
+
+SwiftTerm has no terminal view on tvOS, so the app draws its engine's screen. A hardware keyboard types into it. With the
+remote, move down to the buttons: type a line with the on-screen keyboard, Return, Tab, Ctrl-C, Ctrl-D, Esc, the arrows,
+**History** (scrolls back through what was printed) and Close.
+
+### Client certificate
+
+Apple TV has no file picker, iCloud Drive or AirDrop. In the server editor, **Receive from a Computer or Phone…** shows an
+address on the local network (port 5180 when free). Open it in a browser on the device that has the `.cakerauth` file and
+choose the file, or send it with `curl`:
+
+```bash
+curl --data-binary @<name>.cakerauth http://<address>:5180/upload
+```
+
+Then type the pairing code on the Apple TV. Only an encrypted bundle is accepted (it travels over plain HTTP, the code does
+not), and only while that screen is open.
+
+### Not on Apple TV
+
+Importing certificate files or a provisioning template, iCloud import, "Open in Caker", sharing the files of a new
+certificate, and the search fields.
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `CakerMobileKit/` | Swift package: connection, authentication, models. Builds for iOS and macOS, so `swift test` runs on the Mac. |
+| `CakerMobileKit/` | Swift package: connection, authentication, models. Builds for iOS, tvOS and macOS, so `swift test` runs on the Mac. |
 | `CakerMobileKit/Sources/CakedProtocol/` | Symbolic links to `Sources/Grpc/service.pb.swift` and `service.grpc.swift`: the one generated copy of the protocol. |
-| `CakerMobile/` | The app (SwiftUI, iOS 18+, iPhone and iPad). The console uses RoyalVNCKit (`Fred78290/royalvnc`). |
+| `CakerMobile/` | The app (SwiftUI, iOS/tvOS 18+). `TV*.swift` are the Apple TV views; `Views/PlatformSupport.swift` keeps the others shared. The console uses RoyalVNCKit (`Fred78290/royalvnc`). |
 | `project.yml` | XcodeGen spec of `CakerMobile.xcodeproj`. |
 
 ## Build
@@ -57,7 +100,7 @@ follow keeps its size) and Reset Zoom.
 open iOS/CakerMobile.xcodeproj
 ```
 
-Pick the `CakerMobile` scheme and a simulator or a device. Building for a device needs a signing team (`DEVELOPMENT_TEAM` in `project.yml`).
+Pick the `CakerMobile` scheme and an iPhone, iPad or Apple TV simulator or device. Building for a device needs a signing team (`DEVELOPMENT_TEAM` in `project.yml`).
 
 After adding or removing files under `CakerMobile/`, or changing `project.yml`, regenerate the project:
 
@@ -76,7 +119,7 @@ local `CakerMobileKit` package twice, as a package and as a folder in a "Package
 ./Scripts/build-signed-ios-appstore.sh
 ```
 
-The iOS counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
+iPhone and iPad only: there is no Apple TV App Store build yet. The iOS counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
 App Store build) and exports `build/appstore-ios/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
 the first run registers the iOS profile of the App ID `com.aldunelabs.caker` (the same bundle id as the Mac app, so the two are one App Store record) and creates its App Store profile. With
 `APP_STORE_CONNECT_API_KEY_ID`/`_ISSUER_ID` set and the key in `~/.appstoreconnect/private_keys/`, it signs with that key

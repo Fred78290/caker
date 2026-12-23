@@ -5,6 +5,47 @@
 //  A terminal (SwiftTerm) on the VM's shell, through caked's Execute stream.
 //
 import CakerMobileKit
+import Foundation
+
+extension ShellState {
+	var needsReconnect: Bool {
+		switch self {
+		case .connecting, .connected:
+			false
+		case .reconnecting, .failed, .exited:
+			true
+		}
+	}
+
+	var statusText: String? {
+		switch self {
+		case .connecting:
+			String(localized: "Connecting…")
+		case .connected:
+			nil
+		case .reconnecting(.notRunning):
+			String(localized: "Waiting for the VM to run…")
+		case .reconnecting:
+			String(localized: "Reconnecting…")
+		case .failed(let reason):
+			reason ?? String(localized: "Disconnected")
+		case .exited(let code):
+			String(localized: "Exited (\(code))")
+		}
+	}
+
+	/// What to print before a new shell. The lost one may have left a full screen program's modes behind: back to the normal
+	/// screen, a soft reset, no mouse or focus reporting, no bracketed paste, and the enhanced keyboard off. What was printed stays.
+	static var terminalReset: String {
+		// The keyboard flags belong to a screen, and a soft reset keeps them: popped on the other screen, then on this one.
+		let keyboard = "\u{1b}[?1047h\u{1b}[<99u\u{1b}[?1047l\u{1b}[<99u"
+		let mouse = "\u{1b}[?1000l\u{1b}[?1002l\u{1b}[?1003l\u{1b}[?1006l"
+
+		return keyboard + "\u{1b}[!p" + mouse + "\u{1b}[?1004l\u{1b}[?2004l"
+	}
+}
+
+#if !os(tvOS)
 import SwiftTerm
 import SwiftUI
 import UIKit
@@ -22,7 +63,7 @@ struct ShellView: View {
 			TerminalContainer(session: session, name: name, state: $state, reconnectToken: reconnectToken)
 				.ignoresSafeArea(.container, edges: .bottom)
 				.navigationTitle(name)
-				.navigationBarTitleDisplayMode(.inline)
+				.inlineNavigationTitle()
 				.toolbar {
 					ToolbarItem(placement: .confirmationAction) {
 						Button("Close") {
@@ -30,7 +71,7 @@ struct ShellView: View {
 						}
 					}
 
-					if needsReconnect {
+					if state.needsReconnect {
 						ToolbarItem(placement: .topBarLeading) {
 							Button("Reconnect", systemImage: "arrow.triangle.2.circlepath") {
 								reconnectToken += 1
@@ -38,7 +79,7 @@ struct ShellView: View {
 						}
 					}
 
-					if let status {
+					if let status = state.statusText {
 						ToolbarItem(placement: .status) {
 							Text(status)
 								.font(.caption)
@@ -48,32 +89,6 @@ struct ShellView: View {
 				}
 		}
 		.interactiveDismissDisabled()
-	}
-
-	private var needsReconnect: Bool {
-		switch state {
-		case .connecting, .connected:
-			false
-		case .reconnecting, .failed, .exited:
-			true
-		}
-	}
-
-	private var status: String? {
-		switch state {
-		case .connecting:
-			String(localized: "Connecting…")
-		case .connected:
-			nil
-		case .reconnecting(.notRunning):
-			String(localized: "Waiting for the VM to run…")
-		case .reconnecting:
-			String(localized: "Reconnecting…")
-		case .failed(let reason):
-			reason ?? String(localized: "Disconnected")
-		case .exited(let code):
-			String(localized: "Exited (\(code))")
-		}
 	}
 }
 
@@ -159,7 +174,7 @@ private struct TerminalContainer: UIViewRepresentable {
 			case .reconnecting:
 				if wasConnected {
 					wasConnected = false
-					resetTerminalModes()
+					terminal?.feed(text: ShellState.terminalReset)
 					say(String(localized: "Connection lost. A new shell opens when the VM can be reached again."))
 				}
 			case .failed(let reason):
@@ -174,16 +189,6 @@ private struct TerminalContainer: UIViewRepresentable {
 
 		private func say(_ message: String) {
 			terminal?.feed(text: "\r\n[\(message)]\r\n")
-		}
-
-		/// The lost shell may have left a full screen program's modes behind: back to the normal screen, a soft reset, no
-		/// mouse or focus reporting, no bracketed paste, and the enhanced keyboard off. What was printed stays.
-		private func resetTerminalModes() {
-			// The keyboard flags belong to a screen, and a soft reset keeps them: popped on the other screen, then on this one.
-			let keyboard = "\u{1b}[?1047h\u{1b}[<99u\u{1b}[?1047l\u{1b}[<99u"
-			let mouse = "\u{1b}[?1000l\u{1b}[?1002l\u{1b}[?1003l\u{1b}[?1006l"
-
-			terminal?.feed(text: keyboard + "\u{1b}[!p" + mouse + "\u{1b}[?1004l\u{1b}[?2004l")
 		}
 
 		func reconnect(token: Int) {
@@ -249,3 +254,4 @@ private struct TerminalContainer: UIViewRepresentable {
 		nonisolated func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
 	}
 }
+#endif

@@ -25,7 +25,7 @@ struct ServerListView: View {
 		@Bindable var model = model
 
 		List(selection: $model.selectedServerID) {
-			Section("Servers") {
+			Section {
 				if model.servers.isEmpty {
 					Text("No server yet. Add the address of a Mac running `caked service listen`, or pick one found nearby.")
 						.font(.callout)
@@ -36,7 +36,7 @@ struct ServerListView: View {
 					ServerRow(server: server, isConnected: model.session?.profile.id == server.id ? model.session?.state : nil, certificate: model.certificates[server.id]) {
 						edit(server)
 					}
-						.tag(server.id)
+						.listRow(selecting: server.id, in: $model.selectedServerID)
 						.contextMenu {
 							Button("Edit", systemImage: "pencil") {
 								edit(server)
@@ -46,7 +46,7 @@ struct ServerListView: View {
 								pendingRemoval = server
 							}
 						}
-						.swipeActions {
+						.rowSwipeActions {
 							Button("Remove", systemImage: "trash", role: .destructive) {
 								pendingRemoval = server
 							}
@@ -62,6 +62,14 @@ struct ServerListView: View {
 				.onDelete { offsets in
 					pendingRemoval = offsets.first.map { model.servers[$0] }
 				}
+			} header: {
+				Text("Servers")
+			} footer: {
+				#if os(tvOS)
+				if model.servers.isEmpty == false {
+					Text("Hold the click on a server to edit or remove it.")
+				}
+				#endif
 			}
 
 			let nearby = browser.servers.filter { found in
@@ -104,6 +112,7 @@ struct ServerListView: View {
 				}
 			}
 		}
+		.spacedLabels()
 		.navigationTitle("Caker")
 		.toolbar {
 			ToolbarItem(placement: .primaryAction) {
@@ -112,11 +121,13 @@ struct ServerListView: View {
 				}
 			}
 
+			#if !os(tvOS)
 			ToolbarItem(placement: .topBarLeading) {
 				EditButton()
 			}
+			#endif
 		}
-		.sheet(item: $editor) { request in
+		.formSheet(item: $editor) { request in
 			ServerEditorView(request: request) { profile, secrets in
 				model.save(profile, secrets: secrets)
 
@@ -127,7 +138,7 @@ struct ServerListView: View {
 			// The default form size on iPad needs scrolling to reach the certificates.
 			.presentationSizing(.page)
 		}
-		.sheet(
+		.formSheet(
 			item: Binding(get: { model.incomingBundle }, set: { model.incomingBundle = $0 }),
 			onDismiss: {
 				if let request = editorAfterBundle {
@@ -188,6 +199,7 @@ private struct ServerRow: View {
 
 			Spacer(minLength: 8)
 
+			#if !os(tvOS)
 			// Always visible, in Edit mode too (where swipe actions and the row's own tap don't apply). Borderless, so a
 			// tap on it edits instead of selecting the row.
 			Button {
@@ -198,6 +210,7 @@ private struct ServerRow: View {
 			}
 			.buttonStyle(.borderless)
 			.accessibilityLabel("Edit \(server.name.isEmpty ? server.host : server.name)")
+			#endif
 		}
 	}
 

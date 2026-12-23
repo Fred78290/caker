@@ -2,7 +2,7 @@
 
 import PackageDescription
 
-// Client side of the caked gRPC service for the iPhone/iPad app (CakerMobile).
+// Client side of the caked gRPC service for the iPhone/iPad/Apple TV app (CakerMobile).
 //
 // `CakedProtocol` holds the generated protobuf/gRPC code. Its two files are symbolic links to
 // `Sources/Grpc/service.pb.swift` and `Sources/Grpc/service.grpc.swift` at the root of the repository,
@@ -14,6 +14,7 @@ let package = Package(
 	name: "CakerMobileKit",
 	platforms: [
 		.iOS(.v18),
+		.tvOS(.v18),
 		.macOS(.v15),
 	],
 	products: [

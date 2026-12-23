@@ -15,6 +15,7 @@ struct VirtualMachineDetailView: View {
 	@State private var showConsole = false
 	@State private var showShell = false
 	@State private var agentUpdated = false
+	@State private var actionsWidth: CGFloat = 0
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
 	var body: some View {
@@ -30,7 +31,13 @@ struct VirtualMachineDetailView: View {
 			Section {
 				ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isDetail: true, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
 					.aspectRatio(16 / 10, contentMode: .fit)
+					#if os(tvOS)
+					// The full width of a TV would push every action below the screen.
+					.frame(maxHeight: 420)
+					#endif
 					.frame(maxWidth: .infinity)
+					// Only a tap opens the console from the picture: Apple TV uses the button below.
+					#if !os(tvOS)
 					.overlay(alignment: .bottomTrailing) {
 						if vm.state.isRunning {
 							Label("Console", systemImage: "play.display")
@@ -40,7 +47,9 @@ struct VirtualMachineDetailView: View {
 								.background(.ultraThinMaterial, in: Capsule())
 								.padding(8)
 						}
-					}.onTapGesture {
+					}
+					#endif
+					.onTapGesture {
 						showConsole = vm.state.isRunning
 					}
 					.listRowInsets(EdgeInsets())
@@ -58,17 +67,21 @@ struct VirtualMachineDetailView: View {
 
 					Spacer()
 
+					#if !os(tvOS)
 					if vm.state.isRunning {
 						Text("Tap the screen for the live console")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
+					#endif
 				}
+				.readableRow()
 
 				if vm.state.isRunning, session.screenshots[vm.name] == nil, let failure = session.screenshotFailures[vm.name] {
 					Label("No picture of the screen: \(failure)", systemImage: "exclamationmark.triangle")
 						.font(.caption)
 						.foregroundStyle(.secondary)
+						.readableRow()
 				}
 			}
 
@@ -100,17 +113,11 @@ struct VirtualMachineDetailView: View {
 
 			if let usage = session.usage[vm.name] {
 				Section("Activity") {
-					Gauge(value: min(usage.cpuPercent, 100), in: 0...100) {
-						Text("CPU (\(usage.cpuCount) cores)")
-					} currentValueLabel: {
-						Text("\(usage.cpuPercent, format: .number.precision(.fractionLength(0)))%")
-					}
+					UsageGauge(title: "CPU (\(usage.cpuCount) cores)", fraction: usage.cpuPercent / 100, value: "\(usage.cpuPercent.formatted(.number.precision(.fractionLength(0))))%")
+						.readableRow()
 
-					Gauge(value: usage.memoryFraction) {
-						Text("Memory")
-					} currentValueLabel: {
-						Text("\(bytes(usage.memoryUsed)) / \(bytes(usage.memoryTotal))")
-					}
+					UsageGauge(title: "Memory", fraction: usage.memoryFraction, value: "\(bytes(usage.memoryUsed)) / \(bytes(usage.memoryTotal))")
+						.readableRow()
 				}
 			}
 
@@ -124,10 +131,12 @@ struct VirtualMachineDetailView: View {
 
 				if let created = vm.created {
 					LabeledContent("Created", value: created, format: .dateTime)
+						.readableRow()
 				}
 
 				if let lastUsed = vm.lastUsed {
 					LabeledContent("Last used", value: lastUsed, format: .relative(presentation: .named))
+						.readableRow()
 				}
 			}
 
@@ -135,14 +144,17 @@ struct VirtualMachineDetailView: View {
 				agentSection
 			}
 		}
+		.spacedLabels()
 		.navigationTitle(vm.name)
-		.navigationBarTitleDisplayMode(.inline)
+		.inlineNavigationTitle()
 		.refreshable {
 			await session.refresh()
 			await loadDetails(vm)
 		}
-		.task(id: vm.state) {
-			await loadDetails(vm)
+		// Not `.task`: opening this page a second time on iPhone, SwiftUI sends it a disappear while it stays on screen, which
+		// cancelled the load for good and left the page without the guest's details, offering to update a current agent.
+		.onChange(of: vm.state, initial: true) {
+			Task { await loadDetails(vm) }
 		}
 		// The last screen of a running VM, refreshed every 10 seconds while this page shows (not while the console,
 		// which has the live one, is open).
@@ -252,6 +264,7 @@ struct VirtualMachineDetailView: View {
 					LabeledContent(disk.mount.isEmpty ? disk.device : disk.mount) {
 						Text("\(bytes(disk.used)) / \(bytes(disk.size))")
 					}
+					.readableRow()
 				}
 			}
 		} else if let detailsError {
@@ -259,43 +272,63 @@ struct VirtualMachineDetailView: View {
 				Text(detailsError)
 					.font(.callout)
 					.foregroundStyle(.secondary)
+					.readableRow()
 			}
 		}
 	}
 
+	/// One row when the six titles fit at full size, else two rows of three: shrinking each title to fit its own button
+	/// gave them different sizes.
 	private func actionButtons(_ vm: VirtualMachineSummary) -> some View {
-		let busy = session.busy.contains(vm.name)
+		let actions = VirtualMachineAction.allCases
+		let columns = actionsWidth < 600 ? 3 : actions.count
 
-		return HStack(alignment: .top, spacing: 10) {
-			ForEach(VirtualMachineAction.allCases) { action in
-				Button {
-					if action.isDestructive {
-						confirm = action
-					} else {
-						Task { await session.perform(action, on: vm.name) }
+		return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+			ForEach(Array(stride(from: 0, to: actions.count, by: columns)), id: \.self) { first in
+				GridRow {
+					ForEach(actions[first..<min(first + columns, actions.count)]) { action in
+						actionButton(action, on: vm)
 					}
-				} label: {
-					VStack(spacing: 4) {
-						Image(systemName: action.systemImage)
-							.font(.title3)
-							.frame(minHeight: 24) // same height for every symbol, so the labels line up
-						Text(action.title)
-							.font(.caption2)
-							// Two words wrap rather than being cut off on a narrow screen ("Forcer l'arrêt");
-							// a single word only shrinks, so it is never split.
-							.lineLimit(action.title.contains(" ") ? 2 : 1)
-							.multilineTextAlignment(.center)
-							.minimumScaleFactor(0.7)
-					}
-					.frame(maxWidth: .infinity)
 				}
-				.buttonStyle(.borderless)
-				.tint(action.isDestructive ? .red : .accentColor)
-				.disabled(busy || action.isAvailable(for: vm.state) == false)
 			}
 		}
+		// Each row takes the height of its tallest button, which the others then fill.
+		.fixedSize(horizontal: false, vertical: true)
+		.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { actionsWidth = $0 }
 		.padding(.vertical, 4)
 	}
+
+	private func actionButton(_ action: VirtualMachineAction, on vm: VirtualMachineSummary) -> some View {
+		Button {
+			if action.isDestructive {
+				confirm = action
+			} else {
+				Task { await session.perform(action, on: vm.name) }
+			}
+		} label: {
+			VStack(spacing: 4) {
+				Image(systemName: action.systemImage)
+					.font(.title3)
+					.frame(minHeight: Self.symbolHeight) // same height for every symbol, so the labels line up
+				Text(action.title)
+					.font(.caption2)
+					// With a large text size, two words wrap ("Forcer l'arrêt").
+					.lineLimit(action.title.contains(" ") ? 2 : 1)
+					.multilineTextAlignment(.center)
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+		}
+		.rowButtonStyle()
+		.tint(action.isDestructive ? .red : .accentColor)
+		.disabled(session.busy.contains(vm.name) || action.isAvailable(for: vm.state) == false)
+	}
+
+	/// Taller than the tallest symbol of the actions, which Apple TV draws much larger.
+	#if os(tvOS)
+	private static let symbolHeight: CGFloat = 68
+	#else
+	private static let symbolHeight: CGFloat = 28
+	#endif
 
 	private func loadDetails(_ vm: VirtualMachineSummary) async {
 		guard vm.state == .running else {
@@ -319,8 +352,9 @@ struct VirtualMachineDetailView: View {
 			LabeledContent(title) {
 				Text(value)
 					.multilineTextAlignment(.trailing)
-					.textSelection(.enabled)
+					.selectableText()
 			}
+			.readableRow()
 		}
 	}
 
@@ -328,13 +362,13 @@ struct VirtualMachineDetailView: View {
 		ByteCountFormatter.string(fromByteCount: Int64(clamping: value), countStyle: .memory)
 	}
 
-	private func duration(_ seconds: UInt64) -> String {
+	private func duration(_ seconds: TimeInterval) -> String {
 		let formatter = DateComponentsFormatter()
 
 		formatter.allowedUnits = [.day, .hour, .minute]
 		formatter.unitsStyle = .abbreviated
 
-		return formatter.string(from: TimeInterval(seconds)) ?? "\(seconds)s"
+		return formatter.string(from: seconds) ?? "\(Int(seconds))s"
 	}
 }
 

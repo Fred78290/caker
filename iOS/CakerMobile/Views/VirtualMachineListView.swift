@@ -66,11 +66,11 @@ struct VirtualMachineListView: View {
 
 			ForEach(filtered) { vm in
 				VirtualMachineRow(vm: vm, screenshot: session.screenshots[vm.name], usage: session.usage[vm.name], isBusy: session.busy.contains(vm.name), isCapturing: session.capturing.contains(vm.name))
-					.tag(vm.name)
+					.listRow(selecting: vm.name, in: $selection)
 					.contextMenu {
 						actionsMenu(vm)
 					}
-					.swipeActions(edge: .leading) {
+					.rowSwipeActions(edge: .leading) {
 						if vm.state.canStart {
 							Button("Start", systemImage: "play.fill") {
 								Task { await session.perform(.start, on: vm.name) }
@@ -85,6 +85,7 @@ struct VirtualMachineListView: View {
 					}
 			}
 		}
+		.spacedLabels()
 		.overlay {
 			if session.hasLoaded && session.virtualMachines.isEmpty {
 				ContentUnavailableView("No Virtual Machines", systemImage: "desktopcomputer", description: Text("This caked service has no virtual machine yet."))
@@ -92,7 +93,7 @@ struct VirtualMachineListView: View {
 				ProgressView("Connecting to \(session.profile.name)…")
 			}
 		}
-		.searchable(text: $search, prompt: "Name or IP address")
+		.listSearch(text: $search, prompt: "Name or IP address")
 		.refreshable {
 			await session.refresh()
 		}
@@ -131,7 +132,7 @@ struct VirtualMachineListView: View {
 				}
 			}
 		}
-		.sheet(item: $sheet) { sheet in
+		.formSheet(item: $sheet) { sheet in
 			Group {
 				switch sheet {
 				case .create:
@@ -148,7 +149,7 @@ struct VirtualMachineListView: View {
 			}
 			.presentationSizing(.page)
 		}
-		.sheet(item: $editor) { request in
+		.formSheet(item: $editor) { request in
 			// Saving reconnects the session with the new settings.
 			ServerEditorView(request: request) { profile, secrets in
 				model.save(profile, secrets: secrets)
@@ -342,8 +343,7 @@ struct StateBadge: View {
 			.font(.caption2.weight(.semibold))
 			.padding(.horizontal, 6)
 			.padding(.vertical, 2)
-			.background(color.opacity(0.18), in: Capsule())
-			.foregroundStyle(color)
+			.statusPill(color)
 	}
 
 	private var title: String {

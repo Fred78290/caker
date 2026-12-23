@@ -75,7 +75,7 @@ struct IncomingBundleView: View {
 			}
 			.disabled(working)
 			.navigationTitle("Client Certificate")
-			.navigationBarTitleDisplayMode(.inline)
+			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
 					Button("Cancel") {
