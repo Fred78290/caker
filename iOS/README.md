@@ -119,24 +119,28 @@ local `CakerMobileKit` package twice, as a package and as a folder in a "Package
 ./Scripts/build-signed-ios-appstore.sh
 ```
 
-iPhone and iPad only: there is no Apple TV App Store build yet. The iOS counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
-App Store build) and exports `build/appstore-ios/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
-the first run registers the iOS profile of the App ID `com.aldunelabs.caker` (the same bundle id as the Mac app, so the two are one App Store record) and creates its App Store profile. With
+```bash
+APPSTORE_PLATFORM=tvos ./Scripts/build-signed-ios-appstore.sh
+```
+
+iPhone/iPad and Apple TV are two builds of the same target, each archived, uploaded and reviewed on its own. The counterpart of `build-signed-appstore.sh`: archives the Release build (version `1.0.<commit count>`, like the Mac
+App Store build) and exports `build/appstore-ios/Caker.ipa` or `build/appstore-tvos/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
+the first run registers the profile of the App ID `com.aldunelabs.caker` (the same bundle id as the Mac app, so the two are one App Store record) and creates its App Store profile. With
 `APP_STORE_CONNECT_API_KEY_ID`/`_ISSUER_ID` set and the key in `~/.appstoreconnect/private_keys/`, it signs with that key
-(no Xcode account needed, as on CI). `IOS_PROVISIONING_PROFILE=<name>` signs manually with an installed profile;
+(no Xcode account needed, as on CI). `IOS_PROVISIONING_PROFILE=<name>` (`TVOS_PROVISIONING_PROFILE` for Apple TV) signs manually with an installed profile;
 `NO_SIGN=1` only checks the archive. An optional argument is the keychain to sign from.
 
-Upload and submit it with the macOS scripts, choosing iOS:
+Upload and submit it with the macOS scripts, choosing `ios` or `tvos`:
 
 ```bash
-PKG_PATH=build/appstore-ios/Caker.ipa APPSTORE_PLATFORM=ios .ci/upload-appstore.sh
+APPSTORE_PLATFORM=ios .ci/upload-appstore.sh
 ```
 
 ```bash
 APPSTORE_PLATFORM=ios VERSION=<the version> python3 .ci/submit-appstore-review.py
 ```
 
-The app `com.aldunelabs.caker` needs an iOS platform in App Store Connect first (it shares the record of the Mac app).
+The app `com.aldunelabs.caker` needs an iOS platform (and a tvOS one for Apple TV) in App Store Connect first (it shares the record of the Mac app).
 
 ## Tests
 
