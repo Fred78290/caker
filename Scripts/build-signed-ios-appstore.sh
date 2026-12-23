@@ -27,9 +27,14 @@ export SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 export KEYCHAIN_PATH=${1:-}
 
+# The platform asked for on the command line wins over one set in .env.
+REQUESTED_PLATFORM="${APPSTORE_PLATFORM:-}"
+
 if [ -f "${PROJECT_ROOT}/.env" ]; then
 	source "${PROJECT_ROOT}/.env"
 fi
+
+APPSTORE_PLATFORM="${REQUESTED_PLATFORM:-${APPSTORE_PLATFORM:-}}"
 
 export BASE_VERSION=${BASE_VERSION:-1.0}
 export VERSION="${VERSION:-${BASE_VERSION}.$(git -C "${PROJECT_ROOT}" rev-list --count HEAD)}"
@@ -118,6 +123,10 @@ if [ "${NO_SIGN}" = "1" ]; then
 	exit 0
 fi
 
+xml_escape() {
+	printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
 # Export for App Store Connect: re-signs with the Apple Distribution identity and the App Store profile.
 cat > "${EXPORT_OPTIONS}" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -145,7 +154,7 @@ if [ "${SIGNING}" = "manual" ]; then
 	<key>provisioningProfiles</key>
 	<dict>
 		<key>${BUNDLE_ID}</key>
-		<string>${PROVISIONING_PROFILE}</string>
+		<string>$(xml_escape "${PROVISIONING_PROFILE}")</string>
 	</dict>
 EOF
 fi
