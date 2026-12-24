@@ -6,7 +6,7 @@
 
 Référence rapide des commandes pour les opérations quotidiennes courantes.
 
-> ⚠️ Si le service `caked` est actif, n'utilisez pas `caked` directement. Utilisez les commandes `cakectl` contre le service en cours d'exécution.
+> ⚠️ Si le service `caked` est actif, n'utilisez pas `caked` directement. Utilisez les commandes `cakectl` contre le service en cours d'exécution. Exception : `cakectl` refuse les fichiers de ce Mac (ISO, IPSW, images disque), qui se construisent avec `caked build`.
 
 ## Cycle de vie des VM (`cakectl`)
 
@@ -17,7 +17,7 @@ Référence rapide des commandes pour les opérations quotidiennes courantes.
 - Démarrer / arrêter / redémarrer :
   - `cakectl start <vm-name>`
   - `cakectl stop <vm-name>`
-  - `cakectl restart <vm-name>`
+  - `cakectl restart <vm-name>` *(après la version 1.0.3849 ; avant : `stop` puis `start`)*
 - Lancer une nouvelle VM :
   - `cakectl launch ...`
 
@@ -234,14 +234,16 @@ cakectl networks stop shared-dev
 
 Apple Silicon uniquement. Nécessite `--autoinstall` pour déclencher PackerLite. La version macOS est détectée depuis le nom du fichier IPSW ; sinon précisez `--macos-version` — voir [PackerLite](command-summary#packerlite-fr).
 
+Un fichier présent sur ce Mac (ISO, IPSW) se construit avec `caked build` : `cakectl` refuse les fichiers locaux. L'installation automatique se connecte en SSH avec le mot de passe, d'où `--password` et `--clear-password`.
+
 ```bash
-cakectl build my-macos-vm --user admin --password admin --autoinstall \
+cakectl build my-macos-vm --user admin --password admin --clear-password --autoinstall \
   https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw
 ```
 
 ```bash
 # nom de fichier non standard : version macOS explicite requise
-cakectl build my-macos-vm --user admin --password admin --autoinstall --macos-version macos26 ./restore.ipsw
+caked build my-macos-vm --user admin --password admin --clear-password --autoinstall --macos-version macos26 "ipsw://$PWD/restore.ipsw"
 ```
 
 ### 9) Créer une VM Linux depuis une ISO non-Ubuntu (provisioning automatisé)
@@ -249,15 +251,15 @@ cakectl build my-macos-vm --user admin --password admin --autoinstall --macos-ve
 Nécessite `--autoinstall`. Pour Fedora, CentOS Stream, RHEL, openSUSE ou Debian, le template est sélectionné automatiquement depuis le nom du fichier ISO — voir [PackerLite](command-summary#packerlite-fr).
 
 ```bash
-cakectl build my-fedora-vm --user admin --password admin --autoinstall \
-  ./Fedora-Workstation-Live-x86_64-42.iso
+caked build my-fedora-vm --user admin --password admin --clear-password --autoinstall \
+  "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso"
 ```
 
 Pour toute autre distribution, `--template` est requis :
 
 ```bash
-cakectl build my-linux-vm --user admin --password admin --autoinstall \
-  --template ./ma-distro.packerlite.yaml ./ma-distro.iso
+caked build my-linux-vm --user admin --password admin --clear-password --autoinstall \
+  --template ./ma-distro.packerlite.yaml "iso://$PWD/ma-distro.iso"
 ```
 
 </div>
@@ -268,7 +270,7 @@ cakectl build my-linux-vm --user admin --password admin --autoinstall \
 
 Quick command reference for common daily operations.
 
-> ⚠️ If the `caked` service is active, do not use `caked` directly. Use `cakectl` commands against the running service.
+> ⚠️ If the `caked` service is active, do not use `caked` directly. Use `cakectl` commands against the running service. Exception: `cakectl` refuses files on this Mac (ISO, IPSW, disk images), which are built with `caked build`.
 
 ## VM lifecycle (`cakectl`)
 
@@ -279,7 +281,7 @@ Quick command reference for common daily operations.
 - Start / stop / restart:
   - `cakectl start <vm-name>`
   - `cakectl stop <vm-name>`
-  - `cakectl restart <vm-name>`
+  - `cakectl restart <vm-name>` *(after release 1.0.3849; before that: `stop` then `start`)*
 - Launch a new VM:
   - `cakectl launch ...`
 
@@ -496,14 +498,16 @@ cakectl networks stop shared-dev
 
 Apple Silicon only. Requires `--autoinstall` to trigger PackerLite. The macOS version is detected from the IPSW filename; otherwise pass `--macos-version` — see [PackerLite](command-summary#packerlite).
 
+A file on this Mac (ISO, IPSW) is built with `caked build`: `cakectl` refuses local files. The unattended install logs in over SSH with the password, hence `--password` and `--clear-password`.
+
 ```bash
-cakectl build my-macos-vm --user admin --password admin --autoinstall \
+cakectl build my-macos-vm --user admin --password admin --clear-password --autoinstall \
   https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw
 ```
 
 ```bash
 # non-standard filename: an explicit macOS version is required
-cakectl build my-macos-vm --user admin --password admin --autoinstall --macos-version macos26 ./restore.ipsw
+caked build my-macos-vm --user admin --password admin --clear-password --autoinstall --macos-version macos26 "ipsw://$PWD/restore.ipsw"
 ```
 
 ### 9) Create a Linux VM from a non-Ubuntu ISO (unattended provisioning)
@@ -511,15 +515,15 @@ cakectl build my-macos-vm --user admin --password admin --autoinstall --macos-ve
 Requires `--autoinstall`. For Fedora, CentOS Stream, RHEL, openSUSE, or Debian, the template is auto-selected from the ISO filename — see [PackerLite](command-summary#packerlite).
 
 ```bash
-cakectl build my-fedora-vm --user admin --password admin --autoinstall \
-  ./Fedora-Workstation-Live-x86_64-42.iso
+caked build my-fedora-vm --user admin --password admin --clear-password --autoinstall \
+  "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso"
 ```
 
 For any other distro, `--template` is required:
 
 ```bash
-cakectl build my-linux-vm --user admin --password admin --autoinstall \
-  --template ./my-distro.packerlite.yaml ./my-distro.iso
+caked build my-linux-vm --user admin --password admin --clear-password --autoinstall \
+  --template ./my-distro.packerlite.yaml "iso://$PWD/my-distro.iso"
 ```
 
 </div>

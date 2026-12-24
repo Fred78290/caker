@@ -35,24 +35,26 @@ La version macOS détectée (identifiant + numéro, ex. `macos15` / `15.6`) est 
 
 Dans l'assistant graphique de Caker.app, le sélecteur de fichier « Provisioning yaml » n'apparaît que pour les sources ISO non-Ubuntu ; il reste facultatif quand un template intégré existe pour la plateforme détectée, et devient obligatoire sinon si l'auto-configuration est activée.
 
+Un fichier présent sur ce Mac (ISO, IPSW) se construit avec `caked build` : `cakectl` refuse les fichiers locaux. L'installation automatique se connecte en SSH avec le mot de passe, d'où `--password` et `--clear-password`.
+
 ```bash
 # macOS : version détectée automatiquement depuis le nom du fichier IPSW
-cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall
+cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall --user admin --password admin --clear-password
 
 # macOS : nom de fichier non standard, version précisée explicitement
-cakectl build my-vm ./restore.ipsw --autoinstall --macos-version macos26
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --macos-version macos26
 
 # macOS : template personnalisé, ignore toute détection
-cakectl build my-vm ./restore.ipsw --autoinstall --template ./mon-template.packerlite.yaml
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --template ./mon-template.packerlite.yaml
 
 # Linux : distribution détectée automatiquement depuis le nom du fichier ISO (Fedora ici)
-cakectl build my-vm ./Fedora-Workstation-Live-x86_64-42.iso --autoinstall
+caked build my-vm "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso" --autoinstall --user admin --password admin --clear-password
 
 # Linux : template personnalisé, pour une distribution sans template intégré
-cakectl build my-vm ./my-distro.iso --autoinstall --template ./ma-distro.packerlite.yaml
+caked build my-vm "iso://$PWD/my-distro.iso" --autoinstall --user admin --password admin --clear-password --template ./ma-distro.packerlite.yaml
 
 # Variables de template supplémentaires (répétable)
-cakectl build my-vm ./restore.ipsw --autoinstall --var greeting=hello
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --var greeting=hello
 ```
 
 | Option | Description |
@@ -83,8 +85,8 @@ L'installation dure environ 8 minutes. Windows démarre ensuite normalement (`ca
 > **Le nom du fichier ISO doit contenir `windows`** (sans tenir compte de la casse, ex. `Windows11_Client_arm64_en-us_26300_9457.iso`). C'est ce qui indique à Caker qu'il s'agit de Windows : sans cela, l'ISO est pris pour une distribution inconnue et `--autoinstall` ne fait **rien**, sans erreur. Les noms que Microsoft donne à ses images sans le mot `windows` (`Win11_25H2_English_Arm64_v2.iso`) sont aussi reconnus s'ils contiennent `win11` ou `win10` ; tout autre nom doit être renommé avant le `build`. C'est le chemin ou l'URL complet qui est examiné : `ubuntu`, `centos` ou `macos` y figurant sont testés avant `windows` et l'emportent, évitez-les.
 
 ```bash
-cakectl build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso \
-  --cpus 4 --memory 8192 --disk-size 64 --user admin --password admin --autoinstall
+caked build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso \
+  --cpus 4 --memory 8192 --disk-size 64 --user admin --password admin --clear-password --autoinstall
 ```
 
 Particularités :
@@ -315,24 +317,26 @@ The detected macOS version (identifier + dotted version, e.g. `macos15` / `15.6`
 
 In Caker.app's VM creation wizard, the "Provisioning yaml" file picker only appears for non-Ubuntu ISO sources; it stays optional when a built-in template exists for the detected platform, and only becomes required otherwise if autoinstall is enabled.
 
+A file on this Mac (ISO, IPSW) is built with `caked build`: `cakectl` refuses local files. The unattended install logs in over SSH with the password, hence `--password` and `--clear-password`.
+
 ```bash
 # macOS: version auto-detected from the IPSW filename
-cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall
+cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall --user admin --password admin --clear-password
 
 # macOS: non-standard filename, version given explicitly
-cakectl build my-vm ./restore.ipsw --autoinstall --macos-version macos26
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --macos-version macos26
 
 # macOS: custom template, bypasses auto-detection entirely
-cakectl build my-vm ./restore.ipsw --autoinstall --template ./my-template.packerlite.yaml
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --template ./my-template.packerlite.yaml
 
 # Linux: distro auto-detected from the ISO filename (Fedora here)
-cakectl build my-vm ./Fedora-Workstation-Live-x86_64-42.iso --autoinstall
+caked build my-vm "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso" --autoinstall --user admin --password admin --clear-password
 
 # Linux: custom template, for a distro with no built-in template
-cakectl build my-vm ./my-distro.iso --autoinstall --template ./my-distro.packerlite.yaml
+caked build my-vm "iso://$PWD/my-distro.iso" --autoinstall --user admin --password admin --clear-password --template ./my-distro.packerlite.yaml
 
 # Extra template variables (repeatable)
-cakectl build my-vm ./restore.ipsw --autoinstall --var greeting=hello
+caked build my-vm "ipsw://$PWD/restore.ipsw" --autoinstall --user admin --password admin --clear-password --var greeting=hello
 ```
 
 | Option | Description |
@@ -363,8 +367,8 @@ Installing takes about 8 minutes. Windows then starts normally (`cakectl start`)
 > **The ISO file name must contain `windows`** (case-insensitive, e.g. `Windows11_Client_arm64_en-us_26300_9457.iso`). That is how Caker knows the image is Windows: without it the ISO is taken for an unknown distro and `--autoinstall` does **nothing**, with no error. The names Microsoft gives its images without the word `windows` (`Win11_25H2_English_Arm64_v2.iso`) are also recognized when they contain `win11` or `win10`; any other name must be renamed before `build`. The whole path or URL is examined: `ubuntu`, `centos` or `macos` appearing in it are tested before `windows` and win, so avoid them.
 
 ```bash
-cakectl build my-win11 iso:///path/to/Windows11_Client_arm64_en-us_26300_9457.iso \
-  --cpus 4 --memory 8192 --disk-size 64 --user admin --password admin --autoinstall
+caked build my-win11 iso:///path/to/Windows11_Client_arm64_en-us_26300_9457.iso \
+  --cpus 4 --memory 8192 --disk-size 64 --user admin --password admin --clear-password --autoinstall
 ```
 
 Specifics:

@@ -253,6 +253,7 @@ struct Client: ParsableCommand {
 				Purge.self,
 				Remote.self,
 				Rename.self,
+				Restart.self,
 				Sh.self,
 				Start.self,
 				Stop.self,

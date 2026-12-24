@@ -9717,6 +9717,17 @@
         }
       }
     },
+    "Installer ISO not found: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISO d'installation introuvable : %@"
+          }
+        }
+      }
+    },
     "Installing agent..." : {
       "localizations" : {
         "fr" : {

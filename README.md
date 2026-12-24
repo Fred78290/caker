@@ -95,7 +95,7 @@ cakectl launch --alias ubuntu2604 myvm
 cakectl sh myvm
 
 # Unattended macOS install from the catalog
-cakectl build --alias macos15 --autoinstall mac-vm
+cakectl build --alias macos15 --autoinstall --user admin --password admin --clear-password mac-vm
 
 # A multi-VM environment, from scratch or from the template library
 cakectl compose init

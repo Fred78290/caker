@@ -123,7 +123,7 @@ cakectl launch demo3 --alias ubuntu2604 --cloud-init ./user-data.yaml
 | Arrêter proprement | `cakectl stop demo` |
 | Forcer l'arrêt | `cakectl stop demo --force` |
 | Tout arrêter | `cakectl stop --all` |
-| Redémarrer | `cakectl stop demo` puis `cakectl start demo` |
+| 🆕 Redémarrer (avant : `stop` puis `start`) | `cakectl restart demo` |
 | Suspendre (VM créée avec `--suspendable`) | `cakectl suspend demo` |
 | Attendre l'adresse IP | `cakectl waitip demo --wait 60` |
 | Copier une VM | `cakectl duplicate demo demo-copie` |
@@ -612,7 +612,7 @@ cakectl launch demo3 --alias ubuntu2604 --cloud-init ./user-data.yaml
 | Stop cleanly | `cakectl stop demo` |
 | Force stop | `cakectl stop demo --force` |
 | Stop everything | `cakectl stop --all` |
-| Restart | `cakectl stop demo` then `cakectl start demo` |
+| 🆕 Restart (before that: `stop` then `start`) | `cakectl restart demo` |
 | Suspend (VM created with `--suspendable`) | `cakectl suspend demo` |
 | Wait for the IP address | `cakectl waitip demo --wait 60` |
 | Copy a VM | `cakectl duplicate demo demo-copy` |
