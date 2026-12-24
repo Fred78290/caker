@@ -67,6 +67,7 @@ Caker is a macOS toolchain for building, running and managing virtual machines w
 
 | Topic | Page |
 |---|---|
+| Useful commands, task by task | [User guide](wiki/user-guide.md) |
 | Install and first VM | [Getting started](wiki/getting-started.md) |
 | All commands | [Command summary](wiki/command-summary.md), [Cheat sheet](wiki/cheat-sheet.md) |
 | Unattended installs and recording | [Provisioning](wiki/provisioning.md) |

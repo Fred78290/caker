@@ -1,6 +1,7 @@
 # Caker Wiki
 
 - [Home](home)
+- [User Guide](user-guide)
 - [Getting Started](getting-started)
 - [Architecture](architecture)
 - [Development](development)

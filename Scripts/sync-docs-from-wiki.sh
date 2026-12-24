@@ -56,6 +56,11 @@ convert_wiki_to_docs() {
 # Convert individual pages
 echo "📝 Converting wiki pages to docs format..."
 
+# User Guide (nav_order: 1)
+if [[ -f "${WIKI_DIR}/user-guide.md" ]]; then
+  convert_wiki_to_docs "${WIKI_DIR}/user-guide.md" "${DOCS_DIR}/user-guide.md" "User Guide" "1"
+fi
+
 # Getting Started (nav_order: 2)
 if [[ -f "${WIKI_DIR}/getting-started.md" ]]; then
   convert_wiki_to_docs "${WIKI_DIR}/getting-started.md" "${DOCS_DIR}/getting-started.md" "Getting Started" "2"

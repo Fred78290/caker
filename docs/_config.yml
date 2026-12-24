@@ -42,6 +42,8 @@ collections:
 navigation:
   - name: Home
     url: /
+  - name: User Guide
+    url: /user-guide
   - name: Getting Started
     url: /getting-started
   - name: Architecture

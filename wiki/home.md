@@ -23,6 +23,7 @@ Guide du contributeur : [CONTRIBUTING.md](https://github.com/Fred78290/caker/blo
 
 ## Liens rapides
 
+- [**Guide utilisateur** : les commandes utiles](user-guide)
 - [Démarrage](getting-started)
 - [Architecture](architecture)
 - [Développement](development)
@@ -72,6 +73,7 @@ Contributor guide: [CONTRIBUTING.md](https://github.com/Fred78290/caker/blob/mai
 
 ## Quick links
 
+- [**User Guide**: useful commands](user-guide)
 - [Getting Started](getting-started)
 - [Architecture](architecture)
 - [Development](development)
