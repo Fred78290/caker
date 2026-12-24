@@ -17,7 +17,8 @@
 #   com.aldunelabs.caker if needed and creates its App Store profile for the platform on the developer account. With
 #   APP_STORE_CONNECT_API_KEY_ID and APP_STORE_CONNECT_API_KEY_ISSUER_ID set (key in
 #   ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, as for the macOS upload), xcodebuild uses that key instead
-#   of an account signed in to Xcode, which is what a CI runner needs.
+#   of an account signed in to Xcode, which is what a CI runner needs. For tvos the archive is left unsigned and only
+#   the export signs it, so that no Apple TV has to be registered on the account.
 # - IOS_PROVISIONING_PROFILE (TVOS_PROVISIONING_PROFILE for tvos)=<profile name>: manual signing with that installed
 #   App Store profile and the "Apple Distribution" identity.
 # - NO_SIGN=1: archive without signing, to check the release build; nothing is exported.
@@ -111,7 +112,15 @@ elif [ -n "${PROVISIONING_PROFILE}" ]; then
 	ARCHIVE_ARGS+=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="${PROVISIONING_PROFILE}")
 else
 	SIGNING="automatic"
-	ARCHIVE_ARGS+=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+
+	if [ "${APPSTORE_PLATFORM}" = "tvos" ]; then
+		# Signing the archive needs a development profile, which Apple only creates for a team with a registered Apple
+		# TV. So the archive is unsigned and the export below signs it for the App Store, which needs no device. The tvOS
+		# app has no entitlements file, so none are lost.
+		ARCHIVE_ARGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+	else
+		ARCHIVE_ARGS+=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
+	fi
 fi
 
 echo "Archiving ${BUNDLE_ID} for ${APPSTORE_PLATFORM}, version ${VERSION} (team ${TEAM_ID}, signing: ${SIGNING})"

@@ -127,7 +127,8 @@ iPhone/iPad and Apple TV are two builds of the same target, each archived, uploa
 App Store build) and exports `build/appstore-ios/Caker.ipa` or `build/appstore-tvos/Caker.ipa`. Signing is automatic for the team in `.env` (`TEAM_ID`):
 the first run registers the profile of the App ID `com.aldunelabs.caker` (the same bundle id as the Mac app, so the two are one App Store record) and creates its App Store profile. With
 `APP_STORE_CONNECT_API_KEY_ID`/`_ISSUER_ID` set and the key in `~/.appstoreconnect/private_keys/`, it signs with that key
-(no Xcode account needed, as on CI). `IOS_PROVISIONING_PROFILE=<name>` (`TVOS_PROVISIONING_PROFILE` for Apple TV) signs manually with an installed profile;
+(no Xcode account needed, as on CI). The Apple TV build is archived unsigned and signed only at export, so the team needs
+no registered Apple TV. `IOS_PROVISIONING_PROFILE=<name>` (`TVOS_PROVISIONING_PROFILE` for Apple TV) signs manually with an installed profile;
 `NO_SIGN=1` only checks the archive. An optional argument is the keychain to sign from.
 
 Upload and submit it with the macOS scripts, choosing `ios` or `tvos`:
