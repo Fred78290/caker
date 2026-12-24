@@ -25,7 +25,11 @@ if [ -n "${PREVIOUS_TAG}" ]; then
 	ARGS+=(-f "previous_tag_name=${PREVIOUS_TAG}")
 fi
 
-NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${ARGS[@]}" --jq .body)
+# The text must not hold the release back: without GitHub's notes, the default one is printed.
+if ! NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${ARGS[@]}" --jq .body); then
+	echo "Warning: could not get the notes from GitHub, using the default text." >&2
+	NOTES=""
+fi
 
 # "* <title> by @<author> in <url>" becomes "• <title>".
 TITLES=$(sed -n -E 's/^\* (.*) by @[^ ]+ in https:.*$/• \1/p' <<<"${NOTES}")

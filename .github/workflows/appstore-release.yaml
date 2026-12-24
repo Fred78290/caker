@@ -6,6 +6,11 @@ on:
       - "appstore"
       - "appstore-prerelease"
 
+# One run at a time: runs share the version tags, the App Store Connect key file and the keychain search list.
+concurrency:
+  group: appstore-release
+  cancel-in-progress: false
+
 env:
   APPLE_DEVELOPMENT_CERT: ${{ secrets.APPLE_DEVELOPMENT_CERT }}
   APPLE_DISTRIBUTION_CERT: ${{ secrets.APPLE_DISTRIBUTION_CERT }}
@@ -345,13 +350,16 @@ jobs:
   # The iPhone/iPad and Apple TV apps: two builds of the same target, each uploaded and reviewed on its own.
   mobile-appstore:
     name: ${{ matrix.platform }} App Store
-    if: needs.build.outputs.build_package == 'true'
-    needs: [build]
+    # After the macOS upload, even a failed one, and one platform at a time: these jobs share the runner account's
+    # App Store Connect key file and keychain search list, which each job removes or resets when it ends.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.build_package == 'true' }}
+    needs: [build, upload-appstore]
     runs-on: self-hosted
     # Archiving, then waiting for App Store Connect to process the upload (BUILD_PROCESSING_TIMEOUT).
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         platform: [ios, tvos]
     env:
