@@ -73,9 +73,10 @@ final class NetworkConfigTests: XCTestCase {
 	}
 
 	func testOverlappedNetwork() throws {
-		guard let firstInf = interfaces.first?.value else {
-			XCTFail("No network interfaces found")
-			return
+		// x.y.z.1 and x.y.z.254 must both belong to the interface's block, so it needs a prefix of 24 bits or fewer:
+		// a VPN interface has a /32, and which interface comes first changes from one run to the next.
+		guard let firstInf = interfaces.values.first(where: { (8...24).contains($0.bits) }) else {
+			throw XCTSkip("No network interface with a prefix between 8 and 24 bits")
 		}
 
 		let gateway: String = withUnsafeBytes(of: firstInf.base.storage) {
