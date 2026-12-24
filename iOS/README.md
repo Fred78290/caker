@@ -142,6 +142,8 @@ APPSTORE_PLATFORM=ios VERSION=<the version> python3 .ci/submit-appstore-review.p
 
 The app `com.aldunelabs.caker` needs an iOS platform (and a tvOS one for Apple TV) in App Store Connect first (it shares the record of the Mac app).
 
+On CI, pushing the `appstore-prerelease` tag builds and uploads both (with the Mac app), and the `appstore` tag also submits them for review.
+
 ## Tests
 
 ```bash

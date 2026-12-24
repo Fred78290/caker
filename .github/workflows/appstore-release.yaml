@@ -6,6 +6,11 @@ on:
       - "appstore"
       - "appstore-prerelease"
 
+# One run at a time: runs share the version tags, the App Store Connect key file and the keychain search list.
+concurrency:
+  group: appstore-release
+  cancel-in-progress: false
+
 env:
   APPLE_DEVELOPMENT_CERT: ${{ secrets.APPLE_DEVELOPMENT_CERT }}
   APPLE_DISTRIBUTION_CERT: ${{ secrets.APPLE_DISTRIBUTION_CERT }}
@@ -140,7 +145,7 @@ jobs:
             PACKAGE=false
           fi
 
-          mkdir -p "${GITHUB_WORKSPACE}/appstore"
+          mkdir -p "${GITHUB_WORKSPACE}/build/appstore"
           PKG_PATH="${GITHUB_WORKSPACE}/build/appstore/Caker.pkg"
 
           echo "CAKE_HOME=${HOME}/Library/Containers/com.aldunelabs.caker/Data/.cake" >> ${GITHUB_ENV}
@@ -272,7 +277,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: appstore-outputs
-          path: appstore/
+          path: build/appstore/
 
       - name: 🔑 Setup App Store Connect API Key
         run: |
@@ -294,18 +299,120 @@ jobs:
         env:
           VERSION: "${{ needs.build.outputs.version }}"
           BUILD_PROCESSING_TIMEOUT: "3600"
-          # Export compliance answer for the build ("true"/"false"); Info.plist has no
-          # ITSAppUsesNonExemptEncryption key, so without it the build cannot be submitted.
-          USES_NON_EXEMPT_ENCRYPTION: ${{ vars.USES_NON_EXEMPT_ENCRYPTION }}
-          # "What's New in This Version" for localizations that have none (required for updates).
-          WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW || 'Bug fixes and improvements.' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # "What's New in This Version" is the merged pull request titles; set this repository variable to write it.
+          APPSTORE_WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW }}
         run: |
+          WHATS_NEW="$(./.ci/appstore-whats-new.sh)"
+          export WHATS_NEW
+          printf '%s\n' "${WHATS_NEW}"
           VENV_DIR="${RUNNER_TEMP}/appstore-submit-venv"
           python3 -m venv "${VENV_DIR}"
           "${VENV_DIR}/bin/pip" install --quiet "PyJWT[crypto]>=2.0"
           "${VENV_DIR}/bin/python" .ci/submit-appstore-review.py
 
+      # This platform's next "What's New" starts from this tag.
+      - name: 🏷️ Tag the submitted version
+        if: github.ref_name == 'appstore'
+        env:
+          VERSION: "${{ needs.build.outputs.version }}"
+        run: |
+          TAG="v${VERSION}-appstore-submitted-macos"
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+            echo "Tag ${TAG} already exists, skipping."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Submitted to App Store review: v${VERSION} (macos)"
+            git push origin "${TAG}"
+          fi
+
       - name: 🧹 Clean up API key
         if: always()
         run: |
           rm -f ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+
+  # The iPhone/iPad and Apple TV apps: two builds of the same target, each uploaded and reviewed on its own.
+  mobile-appstore:
+    name: ${{ matrix.platform }} App Store
+    # After the macOS upload, even a failed one, and one platform at a time: these jobs share the runner account's
+    # App Store Connect key file and keychain search list, which each job removes or resets when it ends.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.build_package == 'true' }}
+    needs: [build, upload-appstore]
+    runs-on: self-hosted
+    # Archiving, then waiting for App Store Connect to process the upload (BUILD_PROCESSING_TIMEOUT).
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        platform: [ios, tvos]
+    env:
+      APPSTORE_PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: 🛠️ checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: 🛠️ Install the signing certificates
+        run: |
+          echo "KEYCHAIN_PATH=${RUNNER_TEMP}/app-signing.keychain-db" >> ${GITHUB_ENV}
+          ./.ci/setup-keychain.sh
+
+      # Used to sign (provisioning profiles), upload and submit.
+      - name: 🔑 Setup App Store Connect API Key
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "${APP_STORE_CONNECT_API_KEY_P8_BASE64}" | base64 --decode \
+            > ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+
+      - name: 👷 Build for App Store
+        run: |
+          ./Scripts/build-signed-ios-appstore.sh "${KEYCHAIN_PATH}"
+
+      - name: 🚀 Upload to TestFlight / App Store Connect
+        run: |
+          ./.ci/upload-appstore.sh
+
+      - name: 🍎 Submit for App Store review
+        if: github.ref_name == 'appstore'
+        env:
+          BUILD_PROCESSING_TIMEOUT: "3600"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPSTORE_WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW }}
+        run: |
+          WHATS_NEW="$(./.ci/appstore-whats-new.sh)"
+          export WHATS_NEW
+          printf '%s\n' "${WHATS_NEW}"
+          VENV_DIR="${RUNNER_TEMP}/appstore-submit-venv"
+          python3 -m venv "${VENV_DIR}"
+          "${VENV_DIR}/bin/pip" install --quiet "PyJWT[crypto]>=2.0"
+          "${VENV_DIR}/bin/python" .ci/submit-appstore-review.py
+
+      # This platform's next "What's New" starts from this tag.
+      - name: 🏷️ Tag the submitted version
+        if: github.ref_name == 'appstore'
+        run: |
+          TAG="v${VERSION}-appstore-submitted-${APPSTORE_PLATFORM}"
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+            echo "Tag ${TAG} already exists, skipping."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Submitted to App Store review: v${VERSION} (${APPSTORE_PLATFORM})"
+            git push origin "${TAG}"
+          fi
+
+      - name: 🧹 Clean up API key and keychain
+        if: always()
+        run: |
+          rm -f ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+          # Restore the search list to the login keychain before removing the temporary one.
+          security list-keychains -d user -s "${HOME}/Library/Keychains/login.keychain-db"
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "${KEYCHAIN_PATH}" ]; then
+            security delete-keychain "${KEYCHAIN_PATH}"
+          fi
