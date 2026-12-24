@@ -146,11 +146,13 @@ Les journaux de restauration sont écrits dans `~/Library/Application Support/Ca
 
 Quand `build`/`create` est lancé avec `--autoinstall`, une fois l'installation terminée, `caked` pilote automatiquement le premier démarrage de la VM via **PackerLite** — un mini-moteur intégré inspiré de Packer (`boot_command`), sans dépendre d'aucun binaire ou plugin externe. Sans `--autoinstall`, aucun provisioning automatique n'a lieu.
 
+Un fichier présent sur ce Mac (ISO, IPSW) se construit avec `caked build` : `cakectl` refuse les fichiers locaux. L'installation automatique se connecte en SSH avec le mot de passe, d'où `--password` et `--clear-password`.
+
 ```bash
-cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall
-cakectl build my-vm ./Fedora-Workstation-Live-x86_64-42.iso --autoinstall
+cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall --user admin --password admin --clear-password
+caked build my-vm "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso" --autoinstall --user admin --password admin --clear-password
 # Windows 11 : installation sans surveillance (hors PackerLite) ; le nom du fichier ISO doit contenir « windows »
-cakectl build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso --cpus 4 --memory 8192 --disk-size 64 --autoinstall
+caked build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso --cpus 4 --memory 8192 --disk-size 64 --autoinstall --user admin --password admin --clear-password
 ```
 
 > Windows 11 est installé par un installateur dédié, pas par PackerLite. **Le nom du fichier ISO doit contenir `windows`** (ou `win11`/`win10`), sinon `--autoinstall` ne fait rien. Détails dans [Provisioning & Recording](provisioning#autoinstall-fr). Variables `--var` propres à Windows : `WINDOWS_KEY` (clé de produit), `WINDOWS_FRAME_SEGMENT_MIB` (tampon d'affichage, 16 à 256 Mo) `WINDOWS_AUDIO=0` (ne pas installer le pilote son) `WINDOWS_AUTOLOGON=1` (ouvrir la session automatiquement à chaque démarrage) et `WINDOWS_WHQL_ONLY=1` (n'installer que des pilotes signés par Microsoft : ni son, ni redimensionnement de l'affichage).
@@ -170,9 +172,9 @@ cakectl build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso
 Plutôt que de coller une URL d'image brute, `build`/`create`/`launch` acceptent un identifiant court du catalogue via `--alias` :
 
 ```bash
-caked build --alias macos12 nouvelle-vm --autoinstall
+caked build --alias macos12 nouvelle-vm --autoinstall --user admin --password admin --clear-password
 cakectl build --alias ubuntu2604 nouvelle-vm
-cakectl launch --alias fedora44Server ma-vm --autoinstall
+cakectl launch --alias fedora44Server ma-vm --autoinstall --user admin --password admin --clear-password
 ```
 
 `--alias` résout l'identifiant fourni contre le catalogue `VMImages.json` embarqué (le même catalogue que le sélecteur d'images de l'assistant Caker.app) et remplace l'URL/le format de disque par ce que le catalogue indique pour cet identifiant. Pour une entrée `ipsw` dont l'identifiant correspond aussi à une version macOS connue (ex. `macos12`), `--macos-version` est automatiquement renseigné si vous ne l'avez pas précisé vous-même. Chaque identifiant du catalogue est unique : CentOS, openSUSE et Alpine proposent à la fois une ISO d'installation et une image cloud préconstruite, donc leurs entrées `iso` utilisent un identifiant suffixé par `-iso` (ex. `centos10-iso`, `alpine324-iso`) pour rester accessibles à côté de l'identifiant `cloud` correspondant (`centos10`, `alpine324`).
@@ -629,11 +631,13 @@ Restore logs are written to `~/Library/Application Support/Caker/VirtualInstall/
 
 When `build`/`create` runs with `--autoinstall`, once installation finishes, `caked` automatically drives the VM's first boot via **PackerLite** — a small built-in engine inspired by Packer's `boot_command`, with no external binary or plugin required. Without `--autoinstall`, no automatic provisioning happens.
 
+A file on this Mac (ISO, IPSW) is built with `caked build`: `cakectl` refuses local files. The unattended install logs in over SSH with the password, hence `--password` and `--clear-password`.
+
 ```bash
-cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall
-cakectl build my-vm ./Fedora-Workstation-Live-x86_64-42.iso --autoinstall
+cakectl build my-vm https://updates.cdn-apple.com/.../UniversalMac_26.6_25G72_Restore.ipsw --autoinstall --user admin --password admin --clear-password
+caked build my-vm "iso://$PWD/Fedora-Workstation-Live-x86_64-42.iso" --autoinstall --user admin --password admin --clear-password
 # Windows 11: unattended install (outside PackerLite); the ISO file name must contain "windows"
-cakectl build my-win11 iso:///path/Windows11_Client_arm64_en-us_26300_9457.iso --cpus 4 --memory 8192 --disk-size 64 --autoinstall
+caked build my-win11 iso:///path/Windows11_Client_arm64_en-us_26300_9457.iso --cpus 4 --memory 8192 --disk-size 64 --autoinstall --user admin --password admin --clear-password
 ```
 
 > Windows 11 is installed by a dedicated installer, not by PackerLite. **The ISO file name must contain `windows`** (or `win11`/`win10`), otherwise `--autoinstall` does nothing. Details in [Provisioning & Recording](provisioning#autoinstall). Windows-specific `--var`s: `WINDOWS_KEY` (product key), `WINDOWS_FRAME_SEGMENT_MIB` (display buffer, 16 to 256 MB) `WINDOWS_AUDIO=0` (leave the sound driver out) `WINDOWS_AUTOLOGON=1` (log on automatically at every start) and `WINDOWS_WHQL_ONLY=1` (install only drivers signed by Microsoft: no sound, no display resizing).
@@ -653,9 +657,9 @@ cakectl build my-win11 iso:///path/Windows11_Client_arm64_en-us_26300_9457.iso -
 Instead of pasting a raw image URL, `build`/`create`/`launch` accept a short catalog id via `--alias`:
 
 ```bash
-caked build --alias macos12 new-vm --autoinstall
+caked build --alias macos12 new-vm --autoinstall --user admin --password admin --clear-password
 cakectl build --alias ubuntu2604 new-vm
-cakectl launch --alias fedora44Server my-vm --autoinstall
+cakectl launch --alias fedora44Server my-vm --autoinstall --user admin --password admin --clear-password
 ```
 
 `--alias` resolves the given id against the bundled `VMImages.json` catalog (the same catalog behind Caker.app's image picker) and substitutes the URL/disk format the catalog specifies for that id. For an `ipsw` entry whose id also matches a known macOS version (e.g. `macos12`), `--macos-version` is auto-populated if you didn't pass it yourself. Every id in the catalog is unique: CentOS, openSUSE, and Alpine ship both an installer ISO and a prebuilt cloud image, so their `iso` entries use an `-iso`-suffixed id (e.g. `centos10-iso`, `alpine324-iso`) to stay reachable alongside the bare `cloud` id (`centos10`, `alpine324`).
