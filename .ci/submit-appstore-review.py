@@ -2,15 +2,13 @@
 """Submit an uploaded build to App Store review via the App Store Connect API.
 
 Runs right after .ci/upload-appstore.sh, so it:
-  1. waits until App Store Connect has processed the build whose CFBundleVersion is VERSION;
-  2. answers export compliance on the build if USES_NON_EXEMPT_ENCRYPTION is set
-     (Info.plist has no ITSAppUsesNonExemptEncryption key, so the build otherwise stays
-     "Missing Compliance" and cannot be submitted);
-  3. finds the macOS App Store version VERSION, or renames the version currently being
+  1. waits until App Store Connect has processed the build whose CFBundleVersion is VERSION
+     (export compliance comes from ITSAppUsesNonExemptEncryption in the app's Info.plist);
+  2. finds the macOS App Store version VERSION, or renames the version currently being
      prepared, or creates it (VERSION is computed at build time, it cannot be created by hand
      beforehand);
-  4. fills in "What's New in This Version" from WHATS_NEW where it is empty (required for updates);
-  5. attaches the build to the version and submits it with the reviewSubmissions API
+  3. fills in "What's New in This Version" from WHATS_NEW where it is empty (required for updates);
+  4. attaches the build to the version and submits it with the reviewSubmissions API
      (POST /v1/appStoreVersionSubmissions is deprecated).
 
 Required environment variables:
@@ -21,7 +19,6 @@ Required environment variables:
 
 Optional environment variables:
   APPSTORE_PLATFORM          - "macos" (default), "ios" (iPhone/iPad) or "tvos" (Apple TV), all with the same bundle id
-  USES_NON_EXEMPT_ENCRYPTION - "true"/"false": export compliance answer to set on the build
   WHATS_NEW                  - release notes for localizations that have none
   BUILD_PROCESSING_TIMEOUT   - seconds to wait for the build to be processed (default 3600)
   BUILD_POLL_INTERVAL        - seconds between two checks (default 30)
@@ -203,28 +200,6 @@ def wait_for_build(api: AppStoreConnect, app_id: str, version: str, timeout: int
         time.sleep(interval)
 
 
-def ensure_export_compliance(api: AppStoreConnect, build: dict) -> None:
-    current = build["attributes"].get("usesNonExemptEncryption")
-    answer = os.environ.get("USES_NON_EXEMPT_ENCRYPTION", "").strip().lower()
-
-    if current is not None:
-        print(f"Export compliance already set on the build (usesNonExemptEncryption={current}).")
-        return
-
-    if answer not in ("true", "false"):
-        raise SystemExit(
-            "Error: the build has no export compliance answer, so it cannot be submitted.\n"
-            "Set USES_NON_EXEMPT_ENCRYPTION to 'true' or 'false' (repository variable), or add\n"
-            "ITSAppUsesNonExemptEncryption to Resources/Info.plist, or answer it in App Store Connect."
-        )
-
-    print(f"Setting export compliance on the build (usesNonExemptEncryption={answer})...")
-    api.patch(
-        f"/builds/{build['id']}",
-        {"data": {"type": "builds", "id": build["id"], "attributes": {"usesNonExemptEncryption": answer == "true"}}},
-    )
-
-
 def find_or_create_version(api: AppStoreConnect, app_id: str, version: str) -> dict:
     print(f"Looking for App Store version {version} ({PLATFORM})...")
     versions = api.get(
@@ -382,7 +357,6 @@ def main() -> None:
     try:
         app_id = find_app(api)
         build = wait_for_build(api, app_id, version, timeout, interval)
-        ensure_export_compliance(api, build)
 
         app_version = find_or_create_version(api, app_id, version)
         state = version_state(app_version)

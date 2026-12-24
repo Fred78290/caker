@@ -289,21 +289,50 @@ jobs:
           chmod +x ./.ci/upload-appstore.sh
           ./.ci/upload-appstore.sh
 
+      - name: 📝 What's New from merged pull requests
+        if: github.ref_name == 'appstore'
+        env:
+          VERSION: "${{ needs.build.outputs.version }}"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Set this repository variable to write the text yourself.
+          APPSTORE_WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW }}
+        run: |
+          WHATS_NEW="$(./.ci/appstore-whats-new.sh)"
+          printf '%s\n' "${WHATS_NEW}"
+          {
+            echo "APPSTORE_WHATS_NEW<<END_OF_WHATS_NEW"
+            printf '%s\n' "${WHATS_NEW}"
+            echo "END_OF_WHATS_NEW"
+          } >> "${GITHUB_ENV}"
+
       - name: 🍎 Submit for App Store review
         if: github.ref_name == 'appstore'
         env:
           VERSION: "${{ needs.build.outputs.version }}"
           BUILD_PROCESSING_TIMEOUT: "3600"
-          # Export compliance answer for the build ("true"/"false"); Info.plist has no
-          # ITSAppUsesNonExemptEncryption key, so without it the build cannot be submitted.
-          USES_NON_EXEMPT_ENCRYPTION: ${{ vars.USES_NON_EXEMPT_ENCRYPTION }}
           # "What's New in This Version" for localizations that have none (required for updates).
-          WHATS_NEW: ${{ vars.APPSTORE_WHATS_NEW || 'Bug fixes and improvements.' }}
+          WHATS_NEW: ${{ env.APPSTORE_WHATS_NEW }}
         run: |
           VENV_DIR="${RUNNER_TEMP}/appstore-submit-venv"
           python3 -m venv "${VENV_DIR}"
           "${VENV_DIR}/bin/pip" install --quiet "PyJWT[crypto]>=2.0"
           "${VENV_DIR}/bin/python" .ci/submit-appstore-review.py
+
+      # The next "What's New" starts from this tag.
+      - name: 🏷️ Tag the submitted version
+        if: github.ref_name == 'appstore'
+        env:
+          VERSION: "${{ needs.build.outputs.version }}"
+        run: |
+          TAG="v${VERSION}-appstore-submitted"
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+            echo "Tag ${TAG} already exists, skipping."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Submitted to App Store review: v${VERSION}"
+            git push origin "${TAG}"
+          fi
 
       - name: 🧹 Clean up API key
         if: always()

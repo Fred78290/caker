@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# Prints "What's New in This Version" for the App Store: the titles of the pull requests merged since
+# the previous version submitted for review, as in the "What's Changed" list of a GitHub release.
+#
+# Required: VERSION, GITHUB_REPOSITORY and GH_TOKEN, and the v${VERSION}-appstore tag on the remote.
+# Optional: APPSTORE_WHATS_NEW, printed as is when set.
+set -euo pipefail
+
+# App Store Connect's limit for "What's New".
+MAX_LENGTH=4000
+DEFAULT="Bug fixes and improvements."
+
+if [ -n "${APPSTORE_WHATS_NEW:-}" ]; then
+	printf '%s\n' "${APPSTORE_WHATS_NEW}"
+	exit 0
+fi
+
+# The workflow tags a version once it is submitted. Without such a tag, GitHub compares with the latest release.
+PREVIOUS_TAG=$(git tag --merged HEAD --list 'v*-appstore-submitted' --sort=-version:refname | awk -v current="v${VERSION}-appstore-submitted" '$0 != current && !found { print; found = 1 }')
+
+ARGS=(-f "tag_name=v${VERSION}-appstore")
+
+if [ -n "${PREVIOUS_TAG}" ]; then
+	ARGS+=(-f "previous_tag_name=${PREVIOUS_TAG}")
+fi
+
+NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${ARGS[@]}" --jq .body)
+
+# "* <title> by @<author> in <url>" becomes "• <title>".
+TITLES=$(sed -n -E 's/^\* (.*) by @[^ ]+ in https:.*$/• \1/p' <<<"${NOTES}")
+# GitHub lists the oldest first: when too long, drop whole lines from the top to keep the newest changes.
+TITLES=$(awk -v max="${MAX_LENGTH}" '{ line[NR] = $0 } END { for (first = NR; first > 0; first--) { total += length(line[first]) + 1; if (total > max) break } for (i = first + 1; i <= NR; i++) print line[i] }' <<<"${TITLES}")
+
+printf '%s\n' "${TITLES:-${DEFAULT}}"
