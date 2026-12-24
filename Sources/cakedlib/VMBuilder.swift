@@ -396,6 +396,17 @@ public struct VMBuilder {
 
 		let imageIsFile = imageURL.isFileURL || imageURL.host == nil
 
+		// A local installer ISO is only attached to the VM, never read while building: without this
+		// check a missing file gives a VM with a blank disk and nothing to boot from.
+		if sourceImage == .iso && imageIsFile {
+			let isoPath = imageURL.path(percentEncoded: false)
+			var isDirectory: ObjCBool = false
+
+			if FileManager.default.fileExists(atPath: isoPath, isDirectory: &isDirectory) == false || isDirectory.boolValue {
+				throw ServiceError(String(format: String(localized: "Installer ISO not found: %@"), isoPath))
+			}
+		}
+
 		if let root = options.root {
 			let root = root.expandingTildeInPath
 
