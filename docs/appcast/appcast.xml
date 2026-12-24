@@ -6,93 +6,514 @@
     <language>en</language>
     <link>https://github.com/Fred78290/caker</link>
     <item>
-      <title>Caker 1.0.3849</title>
-      <description><![CDATA[<h2>Caker 1.0.3849</h2>
+      <title>Caker 1.0.4617</title>
+      <description><![CDATA[<h2>Caker 1.0.4617</h2>
 <p>New version of Caker with improvements and bug fixes.</p>
 
-<h3>2026-10-24 (Git log summary - release)</h3>
+<h3>2026-12-24 (Git log summary - release)</h3>
 <ul>
-    <li>feat: handle asif disk format and OS metadata for applevz Multipass imports</li>
-<li>fix: use correct multipass setting key "local.driver"</li>
-<li>Trim whitespace and newlines from stdout output</li>
-<li>feat: support importing Multipass VMs using the applevz driver</li>
-<li>feat: add `compose edit` to caked and cakectl</li>
-<li>fix: rebuild the compose editor seed from the stored definition</li>
-<li>fix: disable display refit for fixed-display Windows guests</li>
-<li>docs: the French Windows ISO was checked</li>
-<li>docs: any Windows language can be installed (the image's language is used)</li>
-<li>feat: fixed-display Windows guests hide the display size picker and always use 1024x768</li>
-<li>feat: caked vnc, cakectl vnc and Caker's VNC view keep a stock-driver Windows window fixed</li>
-<li>feat: the VM window of a Windows guest with the stock display driver is not resizable</li>
-<li>feat: WINDOWS_WHQL_ONLY provisioning variable and wizard toggle (no sound, no display resizing)</li>
-<li>feat: list Windows guests as unavailable in the sandboxed (App Store) build</li>
-<li>feat: install or update the agent in a Windows guest (VMLocation.installAgent)</li>
-<li>chore: bump CAKEAGENT_SNAPSHOT to e0dbef5c (one display for a Windows guest)</li>
-<li>feat: WINDOWS_AUTOLOGON provisioning variable and wizard toggle for Windows guests</li>
-<li>fix: keep a Windows guest's display width a multiple of 4 in the VM view</li>
-<li>fix: run the Windows agent without async preemption on every x64 guest</li>
-<li>fix: set testIgnoreEntitlementChecks right before validate()</li>
-<li>fix: call the explicit setter for _testIgnoreEntitlementChecks</li>
-<li>docs: list the Windows provisioning variables in the command summary</li>
-<li>feat: install a sound driver in Windows guests</li>
-<li>fix: send guest audio to the host's output device</li>
-<li>feat: choose the Windows display buffer size (16-256 MB) in the wizard</li>
-<li>feat: carry windowsFrameSegmentMiB through the VirtualMachineConfiguration protocol and gRPC</li>
-<li>chore: bump CAKEAGENT_SNAPSHOT to 4dbfdb00 (retry and fallback for a refused display size)</li>
-<li>feat: ship the 32 MiB frame segment build of the Windows GPU driver</li>
-<li>fix: keep a Windows guest's display inside what its driver can hold</li>
-<li>feat: bypass VM entitlement checks in unsigned debug builds</li>
-<li>chore: make WindowsInstaller.doInstall internal</li>
-<li>feat: let the VM wizard collect and validate the Windows product key</li>
-<li>feat: use the WINDOWS_KEY provisioning variable as the Windows product key</li>
-<li>fix: Windows Server agent start: retry for 5 minutes, no asyncpreemption on 2022, agent wait with deadlines</li>
-<li>chore: bump CAKEAGENT_SNAPSHOT to c82445b8 (display following in the agent)</li>
-<li>feat: let cakeagent follow the display size instead of a PowerShell script</li>
-<li>fix: post WinPETerminatedNotification when the Windows installer stops</li>
-<li>fix: widen the VM wizard window to fit the Windows options</li>
-<li>fix: shut a Windows guest down through its agent instead of requestStop</li>
-<li>fix: start cakeagent 15 s after boot on Windows Server, retrying until it runs</li>
-<li>feat: add a keyboard shortcut to toggle the host cursor in the VM view</li>
-<li>docs: document Windows support and that the ISO name must contain windows</li>
-<li>docs: record the x64 GPU driver result and update the Windows docs</li>
-<li>feat: ship caker's patched virtio GPU driver for x64 guests too</li>
-<li>chore: ship the opt-in build of the Windows GPU driver</li>
-<li>chore: rebuild the Windows GPU driver from the reviewed upstream change</li>
-<li>feat: make Windows ARM64 guests follow the host's display size again</li>
-<li>revert: stop special-casing Windows guests for window and display sizing</li>
-<li>feat: install a patched virtio GPU driver in Windows ARM64 guests</li>
-<li>feat: give the window of a Windows guest a fixed size</li>
-<li>fix: don't resize the screen or window of a Windows guest</li>
-<li>fix: stop following host resizes in Windows guests, and fix the agent marker check</li>
-<li>feat: split Windows install completion from the first-boot setup step</li>
-<li>fix: make Windows guests follow VZVirtualMachineView resizes</li>
-<li>fix: patch graphics outputs in place instead of replacing the GOP in the Windows framebuffer driver</li>
-<li>feat: install and start the OpenSSH server in Windows guests</li>
-<li>feat: report Windows install progress via substep/provisioned handlers</li>
-<li>feat: widen ISO field and bump disk size for Windows images</li>
-<li>chore: use cakeagent snapshot 2fb8030a (Windows vsock listener, service support, Execute)</li>
-<li>fix: use NVMe for Windows block-device attachments</li>
-<li>feat: build the Windows EFI helpers for x64 and pick them by guest architecture</li>
-<li>feat: make the Windows installer architecture-neutral (arm64/amd64 guests)</li>
-<li>feat: install cakeagent in Windows guests, listening on vsock with the agent certificates</li>
-<li>feat: install the virtio-vsock (viosock) driver in Windows guests</li>
-<li>feat: include viostor and viorng drivers from the virtio-win ISO</li>
-<li>feat: disable Windows 11 ISO installation in the App Store build</li>
-<li>feat: load the GPU driver in WinPE and install WinFsp + virtio-fs for shared folders</li>
-<li>test: follow the Windows installer refactor (static computerName, os == .windows root disk)</li>
-<li>fix: register the WIM sources in the Xcode projects; log install progress in WinPE</li>
-<li>feat: edit WinPE's boot.wim in Swift instead of with wimlib</li>
-<li>feat: show live Windows install progress and support cancellation</li>
-<li>feat: add Windows as a first-class VirtualizedOS across the gRPC API</li>
-<li>feat: add human-readable description for VZVirtualMachine.State</li>
-<li>feat: install Windows 11 for ARM unattended on Virtualization.framework</li>
-<li>wip: Windows boot helpers (UEFI framebuffer driver, loader) and CPU features</li>
-<li>revert: restore the English-only Windows 11 PackerLite template</li>
-<li>feat: French Windows 11 ISO support in the PackerLite template</li>
-<li>feat: Windows 11 ISO install via PackerLite with LabConfig TPM/Secure Boot bypass</li>
+    <li>ci(appstore): give the App Store tests their own cake home</li>
+<li>ci(appstore): address the rest of CodeRabbit's review</li>
+<li>ci(appstore): serialize App Store jobs and keep going without GitHub's notes</li>
+<li>ci(appstore): build, upload and submit the iOS and tvOS apps</li>
+<li>ci(appstore): declare no non-exempt encryption and build What's New from PR titles</li>
+<li>Fix the local ISO and IPSW examples in the documentation</li>
+<li>Register the cakectl restart command</li>
+<li>Fail the build when a local installer ISO is missing</li>
+<li>Add a bilingual user guide of the useful commands</li>
+<li>Don't write the release cache unlocked, and look for updates again</li>
+<li>Keep release lookups off waiting paths and stop guessing versions</li>
+<li>Never downgrade a newer agent, and share a failed release lookup</li>
+<li>Install the latest cakeagent release instead of a pinned version</li>
+<li>fix(vnc): address review of the tunnel and handshake changes</li>
+<li>fix(caker): always open VNC through the service's tunnel</li>
+<li>fix(caker): keep the shell's terminal view across reconnections</li>
+<li>feat(caker): tell the user when the shell is waiting for reconnection</li>
+<li>fix(vnc): end the tunnel when the VM's VNC server goes away, and survive short handshakes</li>
+<li>fix: address review of the shell and console reconnection</li>
+<li>fix: print the cake home the same whether or not its directory exists</li>
+<li>fix: per-install paths and cancellation for the install through the agent</li>
+<li>feat: install and update the agent through the agent, SSH as the fallback</li>
+<li>fix: restore backward-compatible CakeAgent client overloads</li>
+<li>chore(cakeagent): pin v1.0.353, the first release with the magic key</li>
+<li>fix(agent): load every certificate found in a PEM file, not just the first</li>
+<li>fix(agent): stop a start's wait for an agent that refuses the host</li>
+<li>fix(agent): fail at once when a shell's credentials are refused</li>
+<li>fix(agent): connect to a VM, not to a socket address</li>
+<li>fix(agent): address the review of the per-VM password</li>
+<li>feat(agent): reach the guest agent with a per-VM password</li>
+<li>chore(cakeagent): pin v1.0.347</li>
+<li>fix: lock the cake home cache against parallel lookups</li>
+<li>Fix cache extension and TLS server verification</li>
+<li>fix(vmnet): address the CodeRabbit review of the control server reload</li>
+<li>fix(vmnet): a running network follows regenerated agent certificates</li>
+<li>fix(images): mark a remote image as cached only by its exact fingerprint and disk</li>
+<li>fix(webui): address the CodeRabbit review of the responsive layout and console keyboard</li>
+<li>docs: web UI features (wiki), iOS version build phase (CLAUDE.md)</li>
+<li>fix(webui): keep unsaved settings edits, disable Stop for a network in use</li>
+<li>fix(webui): reliably show the VM while provisioning</li>
+<li>feat(webui): follow PackerLite provisioning in the New Instance dialog</li>
+<li>feat(webui): edit networks</li>
+<li>feat(webui): delete networks</li>
+<li>feat(webui): start and stop networks</li>
+<li>feat(webui): network creation</li>
+<li>feat(webui): PackerLite options and host capabilities</li>
+<li>feat: REST API and web UI use the same client certificates</li>
+<li>feat: single <name>.cakercert file for client certificates</li>
+<li>feat: list only the iCloud certificates that fit the server</li>
+<li>feat(caker): Certificates category, and client certificates only where eligible</li>
+<li>fix: address CodeRabbit review (bundle deletion timing, removed cache image)</li>
+<li>feat(caker): delete-after-use option and both iCloud folders in the certificate import</li>
+<li>fix(auth): name the iCloud bundle after the certificate's fingerprint</li>
+<li>fix(auth): keep two services' same-named client certificates apart in iCloud</li>
+<li>fix(caker): enable Connect in the password prompt when a password or certificate is given</li>
+<li>feat(caker): client certificate per remote service</li>
+<li>feat: Capabilities RPC for service limits and unix socket path checks</li>
+<li>fix(service): close open connections when their client certificate is deleted</li>
+<li>feat(service): accept a client certificate or the password when both are set</li>
+<li>fix(auth): write iCloud bundles through NSFileCoordinator so upload starts</li>
+<li>feat(auth): create client certificates in iCloud by default, --no-icloud to opt out</li>
+<li>feat(ios): import client certificates from iCloud</li>
+<li>feat(auth): auth create --icloud delivers the certificate as an encrypted bundle</li>
+<li>feat: add the .cakerauth bundle codec for client certificates in iCloud</li>
+<li>fix: add timeout and cleanup to agent monitoring task</li>
+<li>fix: serve the whole TLS certificate chain and refuse an empty PEM file</li>
+<li>fix: reject auth delete requests without a certificate name</li>
+<li>fix(agent): a failed download is never installed as the agent</li>
+<li>fix(agent): download before stopping the agent, and only when the version changes</li>
+<li>fix(agent): check icacls, hold the delayed-start task during a Windows update</li>
+<li>fix(agent): keep one ACL restriction and the %% fix after merging review edits</li>
+<li>fix(agent): harden the Windows certificate update after review</li>
+<li>Set permissions for certificate directory</li>
+<li>Fix string manipulation in certificate comparison</li>
+<li>fix(agent): reinstall the guest agent when its certificates differ from the host's</li>
+<li>fix: harden client certificate locking and clarify CA documentation</li>
+<li>fix: address review of the gRPC client certificate commands</li>
+<li>fix(ios): await setScreenSize call inside withAsyncResult closure</li>
+<li>feat: issue gRPC client certificates with caked/cakectl auth</li>
+<li>feat(ios): gate gRPC call completion behind USE_ASYNC_RESULT flag</li>
+<li>fix(caked): switch Grand Central updates to async promise completion</li>
+<li>fix(caked): bound vmrun calls, free deleted images and networks</li>
+<li>fix: apply CodeRabbit review fixes to GCD updater start/stop</li>
+<li>fix: keep VM update streams alive and replay screenshots to new GCD clients</li>
+<li>fix: apply CodeRabbit review fixes</li>
+<li>fix: require a password for every ISO/IPSW install, local paths included</li>
+<li>feat: bound and cancel SSH work with Shout's session timeout and perform</li>
+<li>fix: only require the password for autoinstall, bound every SSH login</li>
+<li>fix: require a password for ISO installs and bound SSH auth with a timeout</li>
+<li>fix: a forked network no longer holds its starter's output open</li>
+<li>fix(ci): unblock the swift tests on the self-hosted runner</li>
+<li>ci: run the tests against the binaries the workflow built</li>
+<li>fix(caked): create Network.framework's implicit context at start</li>
+<li>ci: build and test every push to main</li>
+<li>test(ci): run the swift tests on their own default network</li>
+<li>fix(compose): address review of custom compose libraries</li>
+<li>feat(compose): custom compose libraries with add/edit/delete of templates</li>
+<li>fix(tests): repair the three tests that failed in the release run</li>
+<li>fix: wait for the temporary vmrun process, not only its PID file</li>
+<li>fix(caker): fit the network list under the default interface section</li>
+<li>fix(caker): show an edit header when editing a list item</li>
+<li>fix(caker): network attachment MAC field and edit validation</li>
+<li>feat(caker): edit the default MAC address in VM settings</li>
+<li>fix: apply CodeRabbit auto-fixes</li>
+<li>fix: always try the home SSH key before the password when installing the agent</li>
+<li>docs: the sandboxed service runs the child process too</li>
+<li>feat(caked): run provision, template create and duplicate in a child process</li>
+<li>fix: cancel provision through caked, and stop downloads on cancel</li>
+<li>fix(cakectl): mark Provisionner @unchecked Sendable</li>
+<li>fix(cakectl): give push's CancelTask attempts 30 s too</li>
+<li>fix: give CancelTask attempts 30 s for long tasks</li>
+<li>fix(cakectl): exit with status 130 when a task is cancelled with Ctrl-C</li>
+<li>fix: address second review of the cancellable temporary VM operations</li>
+<li>fix(caked): say that a Ctrl-C cancel is under way</li>
+<li>fix(cakectl): say that a Ctrl-C cancel is under way</li>
+<li>fix(caker): center Cancel button in wait window</li>
+<li>fix(cakectl): retry Ctrl-C cancel of build, launch and provision until registered</li>
+<li>fix: address review of the cancellable temporary VM operations</li>
+<li>feat: cancel duplicate, template create and push, with a wait window in Caker</li>
+<li>fix(caker): keep the VNC viewer connected while a VM restarts</li>
+<li>fix: address CodeRabbit review of the restart state</li>
+<li>fix: lock the usage watcher's state in the status stream</li>
+<li>fix: report and follow the restarting state of a VM</li>
+<li>fix: apply CodeRabbit auto-fixes</li>
+<li>fix(cakectl): let Ctrl-C stop agent version|install|update</li>
+<li>fix(seamless): answer a gone process with exit status 0</li>
+<li>Clarify error handling in processIdentity documentation</li>
+<li>fix(seamless): end cakectl app run when its process is gone and no window is left</li>
+<li>fix(seamless): don't end app run when a splash window closes</li>
+<li>fix(seamless): end cakectl app run when its last guest window closes</li>
+<li>chore(cakeagent): pin v1.0.344</li>
+<li>fix(seamless): bring guest windows forward in cakectl app run and seamless</li>
+<li>chore(cakeagent): pin v1.0.342</li>
+<li>fix(seamless): rank a TIFF converted to PNG as an image, ahead of audio and video</li>
+<li>docs(seamless): the clipboard now shares audio, video and any MIME type</li>
+<li>feat(seamless): share any clipboard MIME type with the guest, audio and video included</li>
+<li>feat(auth): add command aliases for authorization subcommands</li>
+<li>fix(packerlite): improve GRUB detection and debian installer automation</li>
+<li>fix(cakeagent): use POSIX-compliant base64 flag in install script</li>
+<li>fix(vm): don't clobber in-flight agent install state</li>
+<li>fix(dhcp): match leases by MAC suffix, always read system lease file</li>
+<li>fix(dhcp): collect keys before removing leases in commit</li>
+<li>fix(dhcp): keep a machine's address across client identifiers, allocate round-robin</li>
+<li>fix(caked): downgrade closed socket not found warning to debug trace</li>
+<li>fix(caked): downgrade vsock connection failure log to trace</li>
+<li>fix(grpc): include agent version in VM info reply</li>
+<li>fix(cakectl): treat provisioning VMs as running in agent version</li>
+<li>fix: treat an unreported agent version as unknown, not our own build's version</li>
+<li>fix: stop relying on the agent to diagnose a broken agent</li>
+<li>feat: report the installer's agent version so `agent version` compares against the right build</li>
+<li>feat: add `agent version|install|update` to caked and cakectl</li>
+<li>fix(caked): use pid file to detect an already running network on run</li>
+<li>fix(caked): use isCakedRunning for networks restart validation</li>
+<li>fix(caked): use pid file to detect a running network on delete</li>
+<li>fix(caked): check network pid file to detect running state</li>
+<li>Update discussion text for exec user option</li>
+<li>Fix frame syntax in MainApp.swift</li>
+<li>chore(cakeagent): bump CAKEAGENT_VERSION to v1.0.340 for protocol 5</li>
+<li>feat(seamless): send the viewer's keyboard layout to the guest (protocol 5)</li>
+<li>fix(cakeagent): remove macOS daemon before reinstalling to avoid "already installed"</li>
+<li>fix(seamless): don't tear down VM still running after a failed stop</li>
+<li>fix(seamless): serialize start() and stop() to avoid leaked listener</li>
+<li>fix(seamless): guard clipboard sync against a pasteboard owner change mid-read</li>
+<li>fix(seamless): don't follow guest frames answering a resize we sent</li>
+<li>fix(seamless): reconcile agent monitoring on document init too</li>
+<li>fix(seamless): reject custom sockets conflicting with the seamless port</li>
+<li>fix(seamless): avoid logging error for expected cancellation after agent exit</li>
+<li>fix(seamless): propagate agent exit status instead of plain cancellation</li>
+<li>fix(seamless): bound agent install and probe commands with deadlines</li>
+<li>chore(seamless): bump cakeagent to v1.0.336</li>
+<li>fix(seamless): document launcher availability and Xwayland auto-install for existing VMs</li>
+<li>fix(seamless): document clipboard as limited to text, HTML, images and PDF</li>
+<li>fix(seamless): sync clipboard only from the manager owning the key window</li>
+<li>fix(seamless): forward clipboard write when host has extra stale types</li>
+<li>fix(seamless): use clearContents' generation instead of re-reading changeCount</li>
+<li>fix(seamless): avoid logging clipboard contents in trace logs</li>
+<li>fix(seamless): clear session before stopping server to avoid reopened windows</li>
+<li>fix(seamless): track combined state of physical and synthesized left Control</li>
+<li>fix(vm): stop VNC server properly after a failed start</li>
+<li>fix(vm): recreate the virtual machine when socket devices change before start</li>
+<li>fix(vm): update agent service flags without requiring guest's IP</li>
+<li>fix(vm): avoid crash when uppercasing a multi-character initial letter</li>
+<li>fix(vm): localize the "No application" empty-state label</li>
+<li>fix(vm): retry seamless tunnel on alreadyExists instead of giving up</li>
+<li>fix(vm): invalidate agent install token before restarting a VM</li>
+<li>fix(shell): clear activeOperation before cancelled run's cleanup can race a restart</li>
+<li>fix(vm): scope resize-request timeouts to the request that armed them</li>
+<li>fix(vm): localize the exit-code fallback in agent update errors</li>
+<li>fix(vm): install Xwayland before reflagging an existing VM for seamless</li>
+<li>fix(vm): roll back agent service reinstall on failure instead of leaving it stopped</li>
+<li>fix(vm): use a unique, private install script per agent install</li>
+<li>fix(vm): fall back to password when opportunistic SSH key is rejected</li>
+<li>fix(vm): exclude Windows guests from seamless mode regardless of config path</li>
+<li>fix(vnc): don't let server-announced size override a pending local resize</li>
+<li>fix(vnc): suppress desktop size requests while server holds a clamped answer</li>
+<li>fix(seamless): bound the host write queue and drop starts of replaced sessions</li>
+<li>fix(seamless): reject empty rectangles in SeamlessSurface.apply</li>
+<li>fix(seamless): avoid descriptor reuse and stale frames in demo guest</li>
+<li>fix(seamless): enforce aggregate pixel limit in encoder and track clipboard budget per item</li>
+<li>fix(cloudinit): snapshot agent service flags once before generating seed data</li>
+<li>fix(seamless): reject invalid or overflowing side/scale in guest path parsing</li>
+<li>fix(seamless): bound queued buffer count, not just bytes, in guest relay</li>
+<li>feat(seamless): localize error and status strings</li>
+<li>fix(cakectl): restore terminal and shell output on seamless setup failure</li>
+<li>fix(cakectl): restore terminal on remaining early exit path</li>
+<li>fix(cakectl): stop retrying sh reconnect after VM stops</li>
+<li>fix(cakectl): restore terminal before early termination paths</li>
+<li>fix(app): avoid retrying launch for as-command applications</li>
+<li>fix(cakectl): pass custom certificate paths to the launcher</li>
+<li>build(agent): pin cakeagent v1.0.334</li>
+<li>chore(vnc): gate window resize log behind TRACE instead of DEBUG</li>
+<li>chore(vnc): gate noisy resize/frame debug logs behind TRACE instead of DEBUG</li>
+<li>fix(vnc): clamp client-resizable window to the VNC desktop size limits</li>
+<li>fix(catalog): update the Debian 13 DVD and Gentoo cloud image URLs</li>
+<li>docs: warn that Alpine is not cloud-init friendly</li>
+<li>fix(vnc): address the CodeRabbit review of #177</li>
+<li>fix(vnc): caked vnc window follows a resize made by the guest display</li>
+<li>fix(vnc): send the size in its own FramebufferUpdate again</li>
+<li>fix(vnc): stop the resize loop between the client and vmrun --vnc</li>
+<li>fix(vnc): suppress frame updates during display reconfiguration</li>
+<li>fix(vnc): discard stale frames and skip redundant resizes</li>
+<li>chore(seamless): pin cakeagent v1.0.332, the first with clipboard items</li>
+<li>feat(seamless): clipboard items of any MIME type (protocol 4)</li>
+<li>feat(seamless): PNG images in the clipboard (protocol 4)</li>
+<li>feat(seamless): X11 applications through XWayland, pin cakeagent v1.0.329</li>
+<li>chore(seamless): pin cakeagent v1.0.326, the first with the clipboard</li>
+<li>feat(seamless): share the clipboard between the Mac and the guest (protocol 3)</li>
+<li>docs(wiki): add the seamless windows page and update the app command</li>
+<li>feat(seamless): start guest applications from the host, with launchers</li>
+<li>fix(seamless): downgrade long socket path log to debug level</li>
+<li>refactor(seamless): compute the socket path once from VMLocation</li>
+<li>fix(seamless): hide dock icon entirely in seamless mode</li>
+<li>fix(exec): exit immediately with the command's exit code</li>
+<li>fix(seamless): fix build error forwarding inout body to lock storage</li>
+<li>fix(seamless): address review findings, move the compositor to cakeagent, pin v1.0.321</li>
+<li>fix(cakectl): seamless waits for the windows when another process shows them</li>
+<li>fix(cakectl): a second sh/exec waits for the windows instead of failing</li>
+<li>chore(agent): bump CAKEAGENT_VERSION to v1.0.317</li>
+<li>fix(caker): keep the embedded VM loaded when restarting it from the UI</li>
+<li>fix(shell): reconnect InteractiveShell after the cakeagent is updated</li>
+<li>refactor(vm): centralize agent monitoring start/stop in status observer</li>
+<li>docs: document --user for exec/sh and that they no longer run as root by default</li>
+<li>chore(agent): bump CAKEAGENT_VERSION to v1.0.311</li>
+<li>refactor(agent): rename CAKEAGENT_SNAPSHOT to CAKEAGENT_VERSION</li>
+<li>chore(agent): use cakeagent release tag v1.0.310, compare versions exactly</li>
+<li>feat(seamless): add --user option to run shell/exec as any guest user</li>
+<li>refactor(grpc): centralize CAKEAGENT_VMNAME metadata key as a constant</li>
+<li>feat(seamless): make --seamless an explicit on/off option and pass shell user</li>
+<li>fix(seamless): stop forcing cakectl to activate on launch</li>
+<li>chore(seamless): bump cakeagent snapshot to 400a33df</li>
+<li>fix(seamless): avoid resetting state when the VM is already running</li>
+<li>feat(seamless): accept a protocol 1 guest and disable scrolling for it</li>
+<li>feat(seamless): mouse wheel and trackpad scrolling with axis source</li>
+<li>fix(seamless): fall back to generated SSH keypair when no password or key is configured</li>
+<li>chore: bump CAKEAGENT_SNAPSHOT to f218ca06 (compositor advertises xdg-activation, text-input, toplevel-icon)</li>
+<li>chore(seamless): localize agent service update error, one keyboard layout per line</li>
+<li>refactor(config): rename seamlessUser to configuredUser</li>
+<li>fix(seamless): run exec/sh seamless mode synchronously on the main thread and allow opting out</li>
+<li>refactor(cli): let GrpcCommand pick its own log handler</li>
+<li>feat(seamless): open the seamless window app for `cakectl exec` and `sh`</li>
+<li>fix(agent): re-register the agent service at start when its flags changed</li>
+<li>fix(agent): re-register the agent service when its flags change</li>
+<li>feat(seamless): finish the no-UI vmrun support (accessory app prepared by the manager, new windows come forward)</li>
+<li>chore(seamless): restrict SeamlessDemo command to DEBUG builds</li>
+<li>feat(seamless): support seamless windows without a full UI session</li>
+<li>feat(seamless): Caker.app shows the windows of a service-run VM through the SeamlessTunnel</li>
+<li>feat(seamless): relay the seamless windows over gRPC to cakectl (SeamlessTunnel)</li>
+<li>chore: bump CAKEAGENT_SNAPSHOT to 93f70116 (shell and commands run as a given user)</li>
+<li>feat(seamless): run shells and commands in the guest as the seamless user</li>
+<li>fix(seamless): start a seamless VM with its UI when caked shell/exec auto-starts it</li>
+<li>chore: bump CAKEAGENT_SNAPSHOT to ee64e17b (systemctl stop cakeagent no longer hangs)</li>
+<li>chore: bump CAKEAGENT_SNAPSHOT to 8fe344e3 (seamless windows for GTK/snap apps, shell profile)</li>
+<li>feat(seamless): trace guest messages on the host, document the GTK/snap fixes</li>
+<li>feat(seamless): seamless windows toggle in the VM creation wizard</li>
+<li>feat(seamless): --seamless build option</li>
+<li>chore: bump CAKEAGENT_SNAPSHOT to 83e622bd (seamless windows in the agent)</li>
+<li>feat(seamless): wire seamless windows into the VM lifecycle</li>
+<li>feat: caker-seamlessd, the guest compositor for seamless windows</li>
+<li>feat: seamless Linux windows on the macOS desktop (host-side prototype)</li>
+<li>fix: network pid watching, VM rename events, and stopping a VM that is still starting</li>
+<li>fix: resolve and validate image aliases before any VM build decisions</li>
+<li>fix: escape MYSQL_DATABASE as a quoted identifier in lemp-alpine init SQL</li>
+<li>feat: HUP init after commenting out the Alpine serial getty</li>
+<li>feat: also comment out the ttyS0 serial getty in Alpine x86_64 images</li>
+<li>feat: comment out the ttyAMA0 getty in Alpine cloud images' inittab</li>
+<li>docs: Alpine compose templates use alias:alpine324 (images:alpine has no cloud-init)</li>
+<li>refactor: use alpine324 alias in compose library templates</li>
+<li>feat: compose image can name a VMImages.json alias with the alias: prefix</li>
+<li>fix: escape credentials and share them properly in Alpine compose templates</li>
+<li>feat: compose library on Ubuntu 26.04, with Alpine 3.24 counterparts</li>
+<li>fix: address review of the lab templates</li>
+<li>feat: add lab templates to the compose library</li>
+<li>fix: read credentials raw in the library templates that sourced /etc/environment</li>
+<li>fix: fail fast in the garage bootstrap and read nextcloud credentials raw</li>
+<li>fix: verify downloaded binaries and pin the Vaultwarden image in the new templates</li>
+<li>feat: add self-hosted app templates to the compose library</li>
+<li>Move Developer Tools section below Authorization helper registration</li>
+<li>fix: report privileged helper registration failures in settings</li>
+<li>Refactor uninstall logic to check success before setting key</li>
+<li>feat: settings toggles for the privileged helper and opening Caker at login</li>
+<li>fix: update ubuntu-dev library-summary to match its 26.04 image bump</li>
+<li>style: drop unnecessary quotes in compose library YAML templates</li>
+<li>fix: the internal DHCP server follows its network's bridge</li>
+<li>fix: drop IPv6 wildcard from the redis template's bind directive</li>
+<li>fix: simplify the k3s installer download in the compose library template</li>
+<li>Wrap onUse call in DispatchQueue.main.async</li>
+<li>feat: compose library as one editable .yml file per template</li>
+<li>docs: document the compose library host forwards and the Docker socket</li>
+<li>feat: forward the Docker socket of the docker-host template to ~/.docker/run</li>
+<li>feat: forward ports to the host in docker-host, k3s and ubuntu-dev templates</li>
+<li>feat: compose template library (CLI + Caker GUI)</li>
+<li>chore: localize cake home connectivity check message</li>
+<li>fix: correct typo in isIMDSNetwork property check</li>
+<li>Refactor network check to include mode comparison</li>
+<li>fix: remove duplicate imdsMacAddress assignment in CakeConfig init</li>
+<li>fix: avoid duplicate IMDS NIC and missing MAC on config duplication</li>
+<li>refactor: attach the IMDS NIC through qualifiedNetworks</li>
+<li>chore: lower agent failure log level to trace during VM IP polling</li>
+<li>fix: use qualified networks when starting network services</li>
+<li>refactor: pass a validated network config to the helper's runNetwork</li>
+<li>fix: log helper-started networks to their own net.log</li>
+<li>chore: propagate log level to forked caked and helper processes</li>
+<li>docs: reflect BECOME_PARANOID gating of PID directory pinning</li>
+<li>chore: whitespace cleanup</li>
+<li>chore: only set TART_HOME env var in DEBUG builds</li>
+<li>chore: gate symlink-safe PID handling behind BECOME_PARANOID</li>
+<li>feat: add `authorization check-connectivity` command to verify the privileged helper is reachable</li>
+<li>fix: honor the internal DHCP setting in the root network process and guard the caker authorization command</li>
+<li>fix: fall back to launching the app when Root parsing fails or exits cleanly</li>
+<li>feat: honor CAKED_VMNET_NATIVE=0 to force the socket-based vmnet backend</li>
+<li>feat: run privileged helper (un)registration from the Caker app, not caked</li>
+<li>docs: document the opt-in helper and DHCP server flags and the pinned PID directory</li>
+<li>refactor: declare sharedFileDescriptors before the vmrun arguments array</li>
+<li>fix: pass "networks run" subcommand to the spawned caked process</li>
+<li>fix: give foreground start mode its own stdio handling instead of attach's pipes</li>
+<li>fix: stop double-incrementing the vmnet DHCP start address</li>
+<li>fix: honor CAKED_VMNET_NATIVE override outside of DEBUG builds too</li>
+<li>feat: gate authorization helper source behind USE_AUTHORIZATION_HELPER</li>
+<li>fix: don't block forked network start on the existence check</li>
+<li>feat: add CLI command to enable/disable the authorization helper</li>
+<li>fix: invert CAKED_VMNET_NATIVE debug override to opt-in testing flag</li>
+<li>feat: make the privileged DHCP-server helper optional for per-network vmnet</li>
+<li>fix: ignore trailing slashes when pinning the PID directory</li>
+<li>fix: pin the network PID directory across privileged writes and cleanup</li>
+<li>fix: open the network PID directory without following symlinks</li>
+<li>docs: document helper relocation, networks run gating, and lima removal</li>
+<li>fix: remove the socket_vmnet lima backend for VM networking</li>
+<li>feat: add subnet CIDR property to VZSharedNetwork</li>
+<li>fix: exclude the networks run command from App Store builds</li>
+<li>fix: count the imds network interface as a usage reference</li>
+<li>docs: list all six privileged helper operations</li>
+<li>docs: privileged helper, per-user sudoers rule and BECOME_PARANOID (wiki, docs, CLAUDE.md)</li>
+<li>chore: apply swiftformat to MainApp.swift</li>
+<li>fix: let users retry helper approval instead of forcing a quit</li>
+<li>feat: gate strict caked ownership checks behind BECOME_PARANOID</li>
+<li>fix: verify caller ownership on every trustedCaked lookup</li>
+<li>chore: apply swiftformat to helper.swift</li>
+<li>chore: log authorization helper replies in debug builds</li>
+<li>fix: shut down the helper tool cleanly on termination signals</li>
+<li>chore: add debug logging to the authorization helper tool</li>
+<li>fix: stop requiring admin auth to install priviliged files</li>
+<li>fix: drop the unused cakeHome parameter from the IMDS redirect helper call</li>
+<li>fix: skip the authorization helper for IMDS redirect when already running as root</li>
+<li>fix: one pinned sudoers rule file per user, so several logged-in users each keep theirs</li>
+<li>fix: refresh the pinned sudo rule digest when Caker is updated</li>
+<li>fix: only let the helper run a Multipass import by name, with an allowlist of arguments</li>
+<li>fix: switch to root before the root check in 'networks run'</li>
+<li>Update Sources/cakedlib/DNSForwarder.swift</li>
+<li>fix: answer NXDOMAIN locally for unowned names inside the compose DNS domain</li>
+<li>fix: write the pinned sudo rule to its own file and remove the legacy %everyone one</li>
+<li>fix: pin the passwordless caked sudo rule to one user and to the binary's digest</li>
+<li>Update Sources/caker/MainApp.swift</li>
+<li>Improve pidFile path resolution and validation</li>
+<li>fix: publish VM lifecycle events from VirtualMachine so provisioning and recording reach the imds network</li>
+<li>fix: report VM start and stop to the imds network from VirtualMachine itself</li>
+<li>feat: run the IMDS coordinator in the imds network process</li>
+<li>Allow the sudo fallback for PID paths outside Cake home</li>
+<li>Update Sources/helper/helper.swift</li>
+<li>Update Sources/helper/helper.swift</li>
+<li>refactor: accept a caller-owned caked only for a development helper, drop the sh wrapper</li>
+<li>feat: let a DEBUG helper run a caller-owned caked through sh for network start and import</li>
+<li>feat: quit the app with a prompt when the privileged helper isn't approved yet</li>
+<li>fix: prompt to install the caked agent only after bootstrap files are ensured</li>
+<li>feat: install the privileged files through the helper once it is approved</li>
+<li>proto: run a standalone network as root through the helper on a handed-over descriptor</li>
+<li>feat: use the privileged helper for network start, DHCP lease, IMDS redirect and import</li>
+<li>feat: implement the privileged helper tool and ship it in the app bundle</li>
+<li>feat: add privileged helper tool using Authorization Services instead of setuid</li>
+<li>fix: gate setuid privilege escalation behind USE_SETUID flag in Networks.swift</li>
+<li>refactor: extract detail-view visibility condition into haveDetailView</li>
+<li>fix: gate setuid privilege escalation behind USE_SETUID flag and disable in build scripts</li>
+<li>fix: bypass administrator check in setuid privilege handling</li>
+<li>fix: only pass --system flag when elevating the caked binary itself</li>
+<li>fix: correctly bind sharedNetworks lookup instead of comparing to nil</li>
+<li>fix: compute canManageNetworkWithoutRoot per-network instead of globally</li>
+<li>fix: scope lease lookup to VM networks, restrict setuid caked to admins, wire guest DNS when vmnet serves DHCP</li>
+<li>fix: apply network restart RPC, mode-aware root check, stale status guard</li>
+<li>fix: address CodeRabbit review on per-network DHCP</li>
+<li>feat: scope root escalation per-command, gate dhcp lease for per-network dhcp</li>
+<li>fix: rework toolbar layout and extend sidebar under the titlebar</li>
+<li>feat: add network status query and refresh it in the detail view</li>
+<li>fix: remove redundant "Explore" navigation title from sidebar</li>
+<li>refactor: run setuid-root caked directly instead of through sudo</li>
+<li>fix: make ComposeDNSInboundHandler Sendable</li>
+<li>chore: log DHCP server start/stop/cancellation and failure to start</li>
+<li>refactor: always restart/stop networks via the vmnet control client</li>
+<li>fix: set socket owner via geteuid and restrict permissions to 0660</li>
+<li>fix: start, restart and stop networks as root when the DHCP server is compiled in</li>
+<li>refactor: gate the DHCP server behind USE_DHCP_SERVER instead of APPSTORE</li>
+<li>chore: group DHCP source files under Sources/cakedlib/DHCP and Xcode groups</li>
+<li>docs: update everything about the per-network DHCP server</li>
+<li>fix: address CodeRabbit review on the per-network DHCP server</li>
+<li>feat: DHCP server is full-build only; App Store build keeps vmnet DHCP and guest DNS wiring</li>
+<li>refactor: remove the unused domain/dnsIP/dnsPort template variables</li>
+<li>fix: serve DHCP through BPF, drop in-guest DNS wiring, fix DNS forwarding</li>
+<li>feat: per-network DHCP server replacing vmnet's, DNS as main resolver</li>
+<li>fix: configure help text on the right option, robust self-exclusion test</li>
+<li>fix: address review on network editing</li>
+<li>feat: default the DHCP end when networks configure only gets --gateway</li>
+<li>feat: edit networks in HomeView and keep the detail pane in sync</li>
+<li>fix: configure compose DNS for wicked on openSUSE/SLES in both installers</li>
+<li>fix: knoppix typo, Kickstart agent certs encoding, retry Gentoo manifest on failure</li>
+<li>docs: notify that SELinux is disabled on every distro, cloud image or ISO</li>
+<li>fix: use the standard distfiles host for the Gentoo arm64 manifest</li>
+<li>chore: drop per-distro SELinux/zypper cakeagent setup from PackerLite templates</li>
+<li>feat: resolve the latest Gentoo cloud image from its manifest</li>
+<li>fix: restart DNS coordinator when SIGUSR2 reconfigures the network</li>
+<li>chore: drop macOS 27.2 beta3 ipsw and bump macos27 to the final 27.2 release</li>
+<li>fix: address CodeRabbit review on the default network and compose DNS</li>
+<li>style: indent heredocs in cloudinit-install-cakeagent.sh for readability</li>
+<li>refactor: extract ssh-install-cakeagent script into a bundled resource</li>
+<li>fix: fall back to last known runningIP when resolving compose DNS address</li>
+<li>fix: register DUID-identified guests (Alpine, Gentoo) in the compose DNS</li>
+<li>fix: consolidate duplicate SELinux config checks in cakeagent install script</li>
+<li>fix: lowercase Gentoo image id to match other VMImages entries</li>
+<li>fix: remove stray leftover line at end of cakeagent install script</li>
+<li>fix: route compose DNS through NetworkManager on openSUSE cloud images</li>
+<li>fix: ship the cakeagent install script under its real name in caked.app</li>
+<li>refactor: extract install-cakeagent script into an external resource file with override support</li>
+<li>refactor: drop unused coordinatorTask variable in Networks command</li>
+<li>fix: skip disk resize instead of failing when requested size is smaller</li>
+<li>fix: force enX interface naming and root group on openSUSE VMs</li>
+<li>feat: add new SupportedPlatform enum values across the Caked gRPC protocol</li>
+<li>feat: add AlmaLinux, Gentoo and Rocky cloud images, fix openSUSE URL</li>
+<li>feat: turn SELinux off on every cloud image that has it</li>
+<li>fix: add the oss repository on openSUSE cloud images that have none</li>
+<li>fix: install semanage on CentOS/RHEL cloud images even though SELinux is disabled</li>
+<li>fix: install semanage before the cakeagent on SELinux cloud images</li>
+<li>fix: don't abort openSUSE provisioning when semanage is missing</li>
+<li>docs/test: document the default network, --dns and network stop guard; cover usage counts</li>
+<li>fix: only disable SELinux on CentOS/RHEL cloud-init images</li>
+<li>Update Sources/cakedlib/CloudImage/CloudInit.swift</li>
+<li>Update Sources/caker/Views/AdvancedSettingsView.swift</li>
+<li>Update Sources/caker/Views/AdvancedSettingsView.swift</li>
+<li>Update Sources/cakedlib/VMNet/VZVMNetConfig.swift</li>
+<li>Update Sources/cakedlib/VMNet/VZVMNet.swift</li>
+<li>Update Sources/cakedlib/CloudImage/CloudInit.swift</li>
+<li>feat: prevent stopping a network that is actively in use by a VM</li>
+<li>feat: distinguish active from referenced instances in network usage</li>
+<li>fix: keep the compose resolv.conf on Alpine whatever the DHCP client writes</li>
+<li>fix: route the compose default domain to the embedded resolver, not the link DNS</li>
+<li>fix: apply the default search domain to the CentOS and RHEL templates</li>
+<li>feat: make the compose domain the default search domain, not the DHCP one</li>
+<li>Revert "feat: use the compose DNS domain as search domain of the default interface"</li>
+<li>feat: use the compose DNS domain as search domain of the default interface</li>
+<li>fix: make Alpine compose DNS survive dhcpcd and a late network</li>
+<li>feat: configure compose DNS on EL through NetworkManager's dnsmasq plugin</li>
+<li>chore: remove dead caked dns resolver code</li>
+<li>fix: harden default shared network and per-network compose DNS</li>
+<li>feat: provision compose DNS split-DNS via dnsmasq/systemd-resolved instead of build-time resolvectl</li>
+<li>Update Fedora 44 image URL in VMImages.json</li>
+<li>feat: prune outdated VM images and refresh Fedora/openSUSE releases</li>
+<li>feat: add loong64 architecture support</li>
+<li>feat: set gateway as DNS nameserver for default NAT network interface</li>
+<li>feat: expose default NAT network CIDR setting in Advanced Settings UI</li>
+<li>fix: prevent creating or deleting reserved default networks</li>
+<li>feat: make default NAT network CIDR configurable via local.default-network key</li>
+<li>chore: disable Dns subcommand pending rework for per-network DNS</li>
+<li>fix: default vmnet mode to shared and drop external-interface flag for non-host networks</li>
+<li>feat: make compose DNS resolver per-network and configurable via --dns flag</li>
+<li>feat: rebuild the Windows GPU driver on upstream master</li>
+<li>docs: clarify Windows GPU driver embedded summary scope</li>
+<li>feat: the Windows GPU driver's frame segment is 64 MiB</li>
+<li>feat: Windows GPU driver keeps the framebuffer when the scanout disable isn't confirmed</li>
+<li>feat: Windows GPU driver waits for the scanout to be disabled before destroying the framebuffer</li>
+<li>feat: rebuild the Windows GPU driver with the scanout disabled before a framebuffer is destroyed</li>
+<li>feat: centralize default NAT network identifiers and add dns flag</li>
+<li>Apply remaining changes</li>
+<li>Update comment for thread safety in setBusy method</li>
+<li>compose: replace AsyncButton busy tracking with per-action state and inline spinners</li>
+<li>compose: forget deleted VM documents after deleting a project in .app mode</li>
+<li>compose: wait for VMs to stop before rm deletes them</li>
+<li>compose: refresh row counter and disable row buttons while busy</li>
+<li>fix: prevent duplicate compose actions with AsyncButton state tracking</li>
+<li>compose: fix by-name start comments/docs</li>
+<li>compose: persist registry state after a by-name up</li>
+<li>docs: document compose -n/--name, ComposeOptions and by-name up</li>
+<li>compose: start a registered project by name, share options in ComposeOptions</li>
+<li>ci: pin docs deploy job to ubuntu-24.04</li>
 </ul>]]></description>
-      <pubDate>sam., 24 oct. 2026 16:11:06 +0000</pubDate>
-      <enclosure url="https://github.com/Fred78290/caker/releases/download/v1.0.3849/Caker.dmg" sparkle:version="1.0.3849" sparkle:shortVersionString="1.0.3849" type="application/octet-stream" sparkle:edSignature="YsWPWK7TdoQPF5OkPdzXF2onAxv4lr2jPEAn2JnU71NIhz/2BIN6bqV/1ENxf2N+gXLBxeasSgVTugdzk3eVBQ==" length="203027597"/>
+      <pubDate>jeu., 24 déc. 2026 22:33:54 +0000</pubDate>
+      <enclosure url="https://github.com/Fred78290/caker/releases/download/v1.0.4617/Caker.dmg" sparkle:version="1.0.4617" sparkle:shortVersionString="1.0.4617" type="application/octet-stream" sparkle:edSignature="DtmfIV+KHl3nxHTB8LYz7WRCEN/ESHEsc2my/OGJtzNvrRo/OB77ZFDszs7a0ZhPj7HTfwGM20G+V2fchtk3Cg==" length="273634421"/>
     </item>
   </channel>
 </rss>
