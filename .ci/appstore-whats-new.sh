@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Prints "What's New in This Version" for the App Store: the titles of the pull requests merged since
-# the previous version submitted for review, as in the "What's Changed" list of a GitHub release.
+# the previous version of this platform submitted for review, as in the "What's Changed" list of a GitHub release.
 #
 # Required: VERSION, GITHUB_REPOSITORY and GH_TOKEN, and the v${VERSION}-appstore tag on the remote.
-# Optional: APPSTORE_WHATS_NEW, printed as is when set.
+# Optional: APPSTORE_PLATFORM (macos by default, ios or tvos); APPSTORE_WHATS_NEW, printed as is when set.
 set -euo pipefail
 
 # App Store Connect's limit for "What's New".
@@ -16,8 +16,9 @@ if [ -n "${APPSTORE_WHATS_NEW:-}" ]; then
 	exit 0
 fi
 
-# The workflow tags a version once it is submitted. Without such a tag, GitHub compares with the latest release.
-PREVIOUS_TAG=$(git tag --merged HEAD --list 'v*-appstore-submitted' --sort=-version:refname | awk -v current="v${VERSION}-appstore-submitted" '$0 != current && !found { print; found = 1 }')
+# The workflow tags a version once a platform has submitted it. Without such a tag, GitHub compares with the latest release.
+SUFFIX="appstore-submitted-${APPSTORE_PLATFORM:-macos}"
+PREVIOUS_TAG=$(git tag --merged HEAD --list "v*-${SUFFIX}" --sort=-version:refname | awk -v current="v${VERSION}-${SUFFIX}" '$0 != current && !found { print; found = 1 }')
 
 ARGS=(-f "tag_name=v${VERSION}-appstore")
 

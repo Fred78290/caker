@@ -200,6 +200,16 @@ def wait_for_build(api: AppStoreConnect, app_id: str, version: str, timeout: int
         time.sleep(interval)
 
 
+def check_export_compliance(build: dict) -> None:
+    # Builds get the answer from their Info.plist; one uploaded without it has to be answered by hand.
+    if build["attributes"].get("usesNonExemptEncryption") is None:
+        print(
+            "Warning: the build has no export compliance answer. If the submission is refused, "
+            "answer it in App Store Connect and run this again.",
+            file=sys.stderr,
+        )
+
+
 def find_or_create_version(api: AppStoreConnect, app_id: str, version: str) -> dict:
     print(f"Looking for App Store version {version} ({PLATFORM})...")
     versions = api.get(
@@ -304,11 +314,22 @@ def submit_for_review(api: AppStoreConnect, app_id: str, version_id: str) -> Non
         submission_id = result["data"]["id"]
         print(f"Created review submission {submission_id}.")
 
-    items = api.get(f"/reviewSubmissions/{submission_id}/items", {"include": "appStoreVersion"})
-    already_added = any(
-        ((item.get("relationships") or {}).get("appStoreVersion") or {}).get("data", {}) == {"type": "appStoreVersions", "id": version_id}
+    items = api.get(f"/reviewSubmissions/{submission_id}/items", {"include": "appStoreVersion", "limit": "200"})
+    versions = [
+        ((item.get("relationships") or {}).get("appStoreVersion") or {}).get("data")
         for item in items["data"]
-    )
+        if (item.get("attributes") or {}).get("state") != "REMOVED"
+    ]
+    target = {"type": "appStoreVersions", "id": version_id}
+
+    # Submitting sends everything in the draft: only finish one that holds nothing but this version.
+    if any(version != target for version in versions):
+        raise SystemExit(
+            f"Error: the unsent review submission {submission_id} holds other items. "
+            "Submit or delete it in App Store Connect, then run this again."
+        )
+
+    already_added = target in versions
 
     if not already_added:
         api.post(
@@ -357,6 +378,7 @@ def main() -> None:
     try:
         app_id = find_app(api)
         build = wait_for_build(api, app_id, version, timeout, interval)
+        check_export_compliance(build)
 
         app_version = find_or_create_version(api, app_id, version)
         state = version_state(app_version)
