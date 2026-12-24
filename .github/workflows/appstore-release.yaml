@@ -192,7 +192,11 @@ jobs:
           export CAKED_DEFAULT_NETWORK_CIDR="192.168.30.0/24"
           export CAKED_USER_DEFAULT_SUITE_NAME="group.com.aldunelabs.caker.tests"
           export CAKED_DEFAULT_NETWORK_UUID=$(uuidgen)
-          swift test -Xswiftc -D -Xswiftc USE_SMAPPSERVICE -Xswiftc -D -Xswiftc APPSTORE -Xswiftc -D -Xswiftc USE_VIRTUAL_INSTALL_BACKEND 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving|CoreData'
+          # The test process is not sandboxed: macOS doesn't let it create a home in the app's container.
+          export CAKE_HOME="/tmp/.cake-appstore-ci"
+          # These two boot a VM through the built caked, which is sandboxed and can't use that home. ci.yaml runs them.
+          swift test --skip CloudInitTests/testLaunchVMWithCloudImage --skip CloudInitTests/testCurrentStatusUpdate \
+            -Xswiftc -D -Xswiftc USE_SMAPPSERVICE -Xswiftc -D -Xswiftc APPSTORE -Xswiftc -D -Xswiftc USE_VIRTUAL_INSTALL_BACKEND 2>&1 | grep -v -E 'Emit|Compiling|Fetch|Comput|Creating|Working|Write|Copy|Archiving|CoreData'
 
       - name: 🧪 Run integration tests
         id: integration_tests
@@ -258,6 +262,7 @@ jobs:
         run: |
           git clean -fd
           git reset --hard HEAD
+          rm -rf /tmp/.cake-appstore-ci
 
   upload-appstore:
     if: needs.build.outputs.build_package == 'true'
