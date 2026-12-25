@@ -126,33 +126,59 @@ extension Bundle {
 		return pluginsURL
 	}
 
-	private static func buildScriptFile(_ executableURL: URL) throws -> URL {
-		let uuid = UUID().uuidString
-		let scriptsFile = try FileManager.default.url(for: .applicationScriptsDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("\(executableURL.lastPathComponent)-\(uuid).sh")
+	/// Makes, in `directory` (the application's scripts folder), a link to `executableURL` for `NSUserUnixTask` to run.
+	/// A script written there doesn't run: what a sandboxed app writes is quarantined and the kernel refuses to execute
+	/// it ("quarantined by Caker; and created without user consent"). The kernel follows a link to the bundled
+	/// executable, which the app did not write.
+	static func createLaunchLink(to executableURL: URL, in directory: URL) throws -> URL {
+		let link = directory.appendingPathComponent("\(executableURL.lastPathComponent)-\(UUID().uuidString)")
 
-		#if TRACE
-			let stdout = scriptsFile.deletingPathExtension().appendingPathExtension("stdout.txt").path(percentEncoded: false)
-			let stderr = scriptsFile.deletingPathExtension().appendingPathExtension("stderr.txt").path(percentEncoded: false)
-			let scripts =
-				"""
-				#!/bin/bash
-				exec > >(tee "\(stdout)") 2> >(tee "\(stderr)" >&2)
+		try FileManager.default.createSymbolicLink(atPath: link.path(percentEncoded: false), withDestinationPath: executableURL.path(percentEncoded: false))
 
-				"\(executableURL.path(percentEncoded: false))" "$@"
-				"""
-		#else
-			let scripts =
-				"""
-				#!/bin/sh
+		return link
+	}
 
-				exec "\(executableURL.path(percentEncoded: false))" "$@"
-				"""
-		#endif
+	private static func createLaunchLink(to executableURL: URL) throws -> URL {
+		try createLaunchLink(to: executableURL, in: FileManager.default.url(for: .applicationScriptsDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+	}
 
-		try scripts.write(to: scriptsFile, atomically: true, encoding: .ascii)
-		try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptsFile.path(percentEncoded: false))
+	/// What a process started through a launch link has to execute again, nil when `path` isn't such a link.
+	static func launchLinkTarget(of path: String) -> String? {
+		guard path.contains("/Library/Application Scripts/"),
+			(try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil,
+			let resolved = realpath(path, nil)
+		else {
+			return nil
+		}
 
-		return scriptsFile
+		defer {
+			free(resolved)
+		}
+
+		return String(cString: resolved)
+	}
+
+	/// Started through a launch link, a process has an empty `Bundle.main`: no version, no localization, no resources and
+	/// no LaunchAgent for `service install`. This replaces it by the same one started from the executable itself. Call it
+	/// first thing in `main`. Returns when there is nothing to do, or if `execv` fails.
+	public static func executeAgainIfLaunchedThroughLink() {
+		var size: UInt32 = 0
+
+		_ = _NSGetExecutablePath(nil, &size)
+
+		var buffer = [CChar](repeating: 0, count: Int(size))
+
+		guard _NSGetExecutablePath(&buffer, &size) == 0, let target = launchLinkTarget(of: String(cString: buffer)) else {
+			return
+		}
+
+		var arguments: [UnsafeMutablePointer<CChar>?] = ([target] + CommandLine.arguments.dropFirst()).map { strdup($0) } + [nil]
+
+		execv(target, &arguments)
+
+		FileHandle.standardError.write(Data("Unable to execute \(target): \(String(cString: strerror(errno)))\n".utf8))
+
+		arguments.forEach { free($0) }
 	}
 
 	public static func runExecutableWithUnixTask(
@@ -162,8 +188,13 @@ extension Bundle {
 		standardOutput: Any?,
 		standardError: Any?,
 	) async throws {
-		let scriptsFile = try buildScriptFile(executableURL)
-		let userTask = try NSUserUnixTask(url: scriptsFile)
+		let launchLink = try createLaunchLink(to: executableURL)
+
+		defer {
+			try? FileManager.default.removeItem(at: launchLink)
+		}
+
+		let userTask = try NSUserUnixTask(url: launchLink)
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)
@@ -181,10 +212,6 @@ extension Bundle {
 			userTask.standardError = FileHandle(fileDescriptor: dup(standardError.fileDescriptor), closeOnDealloc: true)
 		} else if let pipe = standardError as? Pipe {
 			userTask.standardError = pipe.fileHandleForWriting
-		}
-
-		defer {
-			try? FileManager.default.removeItem(at: scriptsFile)
 		}
 
 		try await userTask.execute(withArguments: arguments)
@@ -198,8 +225,13 @@ extension Bundle {
 		standardError: Any?,
 		completionHandler handler: NSUserUnixTask.CompletionHandler? = nil
 	) throws {
-		let scriptsFile = try buildScriptFile(executableURL)
-		let userTask = try NSUserUnixTask(url: scriptsFile)
+		let launchLink = try createLaunchLink(to: executableURL)
+
+		defer {
+			try? FileManager.default.removeItem(at: launchLink)
+		}
+
+		let userTask = try NSUserUnixTask(url: launchLink)
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)
@@ -218,12 +250,6 @@ extension Bundle {
 		} else if let pipe = standardError as? Pipe {
 			userTask.standardError = pipe.fileHandleForWriting
 		}
-
-		#if !TRACE
-			defer {
-				try? FileManager.default.removeItem(at: scriptsFile)
-			}
-		#endif
 
 		do {
 			try Task.sync {

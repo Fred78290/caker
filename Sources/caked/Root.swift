@@ -183,7 +183,8 @@ struct Root: ParsableCommand {
 
 		try process.run()
 
-		return false
+		// The child runs the command, this process has nothing left to do
+		return true
 	}
 
 	/// Works around a Network.framework bug seen on macOS 27.2.1 (26B131): when networkd's
@@ -201,6 +202,11 @@ struct Root: ParsableCommand {
 	public static func main() async throws {
 		#if USE_SETUID
 			SudoCaked.dropSetuidPrivilegesIfUnauthorized()
+		#endif
+
+		// The sandboxed Caker.app starts caked through a link, see `Bundle.createLaunchLink`
+		#if APPSTORE
+			Bundle.executeAgainIfLaunchedThroughLink()
 		#endif
 
 		initializeNetworkFrameworkContext()
