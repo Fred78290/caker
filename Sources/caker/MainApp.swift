@@ -724,7 +724,10 @@ struct MainApp: App {
 				], runMode: runMode
 			) { error in
 				if let error {
-					alertError(error)
+					// The handler runs off the main thread, where an NSAlert can't be opened
+					DispatchQueue.main.async {
+						alertError(error)
+					}
 				}
 			}
 		} catch {
