@@ -222,6 +222,21 @@ extension Bundle {
 		try await userTask.execute(withArguments: arguments)
 	}
 
+	/// Starts `userTask` and returns, as `Process.run()` does out of the sandbox: `handler` tells how it ended.
+	static func start(_ userTask: NSUserUnixTask, with arguments: [String], completionHandler handler: NSUserUnixTask.CompletionHandler?) {
+		// The `async` `execute`: the one taking a completion handler fails in the sandbox when it runs a link
+		Task.detached {
+			do {
+				try await userTask.execute(withArguments: arguments)
+
+				handler?(nil)
+			} catch {
+				handler?(error)
+			}
+		}
+	}
+
+	/// Returns once the executable is being started, not when it ends: use the `async` variant to wait for it.
 	public static func runExecutableWithUnixTask(
 		_ executableURL: URL,
 		with arguments: [String],
@@ -250,15 +265,7 @@ extension Bundle {
 			userTask.standardError = pipe.fileHandleForWriting
 		}
 
-		do {
-			try Task.sync {
-				try await userTask.execute(withArguments: arguments)
-			}
-
-			handler?(nil)
-		} catch {
-			handler?(error)
-		}
+		start(userTask, with: arguments, completionHandler: handler)
 	}
 
 	public static func runCakedWithUnixTask(
@@ -494,22 +501,13 @@ extension Bundle {
 			}
 
 			do {
-				var catchedError: Error? = nil
 				let execURL: URL = try Task.sync {
 					try await URL(filePath: command.resolveExecutablePath(in: .inherit))!
 				}
 
-				try Self.runExecutableWithUnixTask(execURL, with: arguments, standardInput: nil, standardOutput: stdout.fileHandleForWriting, standardError: stderr.fileHandleForWriting) { error in
-					if let error {
-						#if TRACE
-							Logger(self).debug("Command \(command) failed \(error)")
-						#endif
-						catchedError = error
-					}
-				}
-
-				if let catchedError {
-					throw catchedError
+				// The `async` variant: the output is read once the command has ended
+				try Task.sync {
+					try await Self.runExecutableWithUnixTask(execURL, with: arguments, standardInput: nil, standardOutput: stdout.fileHandleForWriting, standardError: stderr.fileHandleForWriting)
 				}
 
 				stdout.fileHandleForReading.readabilityHandler = nil

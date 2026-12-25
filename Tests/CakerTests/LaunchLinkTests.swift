@@ -71,6 +71,29 @@ final class LaunchLinkTests: XCTestCase {
 		XCTAssertEqual(try destination(link), other.path(percentEncoded: false))
 	}
 
+	func testStartingATaskDoesNotWaitForItToEnd() throws {
+		let sleep = try Bundle.createLaunchLink(to: URL(fileURLWithPath: "/bin/sleep"), in: scripts)
+		let fail = try Bundle.createLaunchLink(to: URL(fileURLWithPath: "/usr/bin/false"), in: scripts)
+		let ended = expectation(description: "the command ended")
+		let failed = expectation(description: "the failure is reported")
+		let started = Date()
+
+		Bundle.start(try NSUserUnixTask(url: sleep), with: ["2"]) { error in
+			XCTAssertNil(error)
+			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
+			ended.fulfill()
+		}
+
+		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+
+		Bundle.start(try NSUserUnixTask(url: fail), with: []) { error in
+			XCTAssertNotNil(error)
+			failed.fulfill()
+		}
+
+		wait(for: [ended, failed], timeout: 20)
+	}
+
 	func testTargetOfALaunchLink() throws {
 		let link = try Bundle.createLaunchLink(to: executable, in: scripts)
 		let target = try XCTUnwrap(Bundle.launchLinkTarget(of: link.path(percentEncoded: false)))
