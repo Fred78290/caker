@@ -47,17 +47,28 @@ final class LaunchLinkTests: XCTestCase {
 		XCTAssertEqual(try fileNumber(link), number)
 	}
 
-	func testLaunchLinkToAnotherCopyOrAFileIsReplaced() throws {
+	private func destination(_ link: URL) throws -> String {
+		try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false))
+	}
+
+	func testDeadLaunchLinkIsReplaced() throws {
 		let link = scripts.appendingPathComponent("caked")
 
 		try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("moved/caked"))
-		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
-		XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false)), executable.path(percentEncoded: false))
 
-		try FileManager.default.removeItem(at: link)
-		try Data("#!/bin/sh\n".utf8).write(to: link)
 		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
-		XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false)), executable.path(percentEncoded: false))
+		XCTAssertEqual(try destination(link), executable.path(percentEncoded: false))
+	}
+
+	func testLaunchLinkToAnotherCopyIsKept() throws {
+		let link = scripts.appendingPathComponent("caked")
+		let other = root.appendingPathComponent("other-caked")
+
+		try Data("binary".utf8).write(to: other)
+		try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
+
+		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
+		XCTAssertEqual(try destination(link), other.path(percentEncoded: false))
 	}
 
 	func testTargetOfALaunchLink() throws {

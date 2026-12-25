@@ -129,20 +129,20 @@ extension Bundle {
 	private static let launchLinkLock = NSLock()
 
 	/// The link to `executableURL`, in `directory` (the application's scripts folder), for `NSUserUnixTask` to run. It is
-	/// named like the executable, made if it isn't there, and kept from one launch to the next.
+	/// named like the executable and kept from one launch to the next: it is only made when there is none, or when its
+	/// target is gone. A link to another copy of the application that is still there therefore runs that copy.
 	/// A script written there doesn't run: what a sandboxed app writes is quarantined and the kernel refuses to execute
 	/// it ("quarantined by Caker; and created without user consent"). The kernel follows a link to the bundled
 	/// executable, which the app did not write.
 	static func createLaunchLink(to executableURL: URL, in directory: URL) throws -> URL {
 		let link = directory.appendingPathComponent(executableURL.lastPathComponent)
 		let linkPath = link.path(percentEncoded: false)
-		let target = executableURL.path(percentEncoded: false)
 
 		try launchLinkLock.withLock {
-			if (try? FileManager.default.destinationOfSymbolicLink(atPath: linkPath)) != target {
-				// Left by an application that has moved since: it would launch nothing, or another copy
+			// `fileExists` follows links: it is false without a link, and for one left by an application that has moved
+			if FileManager.default.fileExists(atPath: linkPath) == false {
 				try? FileManager.default.removeItem(at: link)
-				try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: target)
+				try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: executableURL.path(percentEncoded: false))
 			}
 		}
 
