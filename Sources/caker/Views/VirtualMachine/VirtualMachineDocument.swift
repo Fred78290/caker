@@ -1295,7 +1295,10 @@ extension VirtualMachineDocument {
 	@MainActor
 	private func finishCancelledStart() async {
 		if self.externalRunning {
-			_ = try? self.connectionManager.stopVirtualMachine(vmURL: self.url)
+			// Off the main thread: a stop waits for the VM's process to be gone
+			await Task.detached {
+				_ = try? self.connectionManager.stopVirtualMachine(vmURL: self.url)
+			}.value
 			self.setStateAsStopped()
 		} else if let virtualMachine = self.virtualMachine {
 			virtualMachine.stopFromUI { _ in

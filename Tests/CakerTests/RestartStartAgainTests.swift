@@ -5,7 +5,7 @@ import XCTest
 
 @testable import CakedLib
 
-/// A forced restart, with a stand-in for `vmrun`: a program named `caked` that only sleeps, and takes its time to leave.
+/// A forced restart or stop, with a stand-in for `vmrun`: a program named `caked` that only sleeps, and takes its time to leave.
 final class RestartStartAgainTests: XCTestCase {
 	private var root: URL!
 	private var previousHome: String?
@@ -109,7 +109,16 @@ final class RestartStartAgainTests: XCTestCase {
 		XCTAssertEqual(stillRunning, false)
 	}
 
-	/// A restart waits for the process: `vmrun` removes its PID file before it is done.
+	func testAForcedStopReturnsOnceTheProcessIsGone() throws {
+		let processID = vmrun.processIdentifier
+
+		try location.stopVirtualMachine(force: true, runMode: .user)
+
+		XCTAssertFalse(VMLocation.isRunning(processID))
+		XCTAssertNil(location.readPID())
+	}
+
+	/// Both wait for the process: `vmrun` removes its PID file before it is done.
 	func testTheProcessIsWaitedForNotItsPIDFile() throws {
 		let processID = vmrun.processIdentifier
 

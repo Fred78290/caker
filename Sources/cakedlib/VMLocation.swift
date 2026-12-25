@@ -727,23 +727,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			if pid.0 && pid.1 == Home.cakedCommandName {
 				if let pid = pid.2 {
-					if Bundle.isApplicationSandboxed {
-						guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
-							throw ServiceError(String(localized: "VM service is not running"))
-						}
-
-						let reply = try client.signal(signal: .shutdown)
-
-						if reply.success == false {
-							throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
-						}
-
-					} else if kill(pid, SIGINT) != 0 {
-						throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
-					}
-
-					// Either way `vmrun` was only asked to stop: it keeps the VM's disk, and removes `run.pid` once more as it exits
-					try self.waitForExit(ofProcess: pid, timeout: 60)
+					try self.stopVMRun(pid, runMode: runMode)
 
 					let started = try startAgain?(self) ?? StartHandler.startVM(
 						location: self,
@@ -917,23 +901,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let pid = pidFile.isPIDRunning()
 
 		func killVMRun() throws {
-			if pid.0 && pid.1 == Home.cakedCommandName {
-				if Bundle.isApplicationSandboxed {
-					guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
-						throw ServiceError(String(localized: "VM service is not running"))
-					}
-
-					let reply = try client.signal(signal: .shutdown)
-
-					if reply.success == false {
-						throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
-					}
-				} else if let pid = pid.2 {
-					if kill(pid, SIGINT) != 0 {
-						throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
-					}
-					removePID()
-				}
+			if pid.0 && pid.1 == Home.cakedCommandName, let processID = pid.2 {
+				try self.stopVMRun(processID, runMode: runMode)
 			}
 		}
 
@@ -2000,6 +1969,29 @@ extension VMLocation {
 		}
 
 		return nil
+	}
+
+	/// Asks the `vmrun` process `processID` to stop, and waits for it to be gone: asking returns at once, while the process
+	/// keeps the VM's disk, and removes `run.pid` once more as it exits.
+	private func stopVMRun(_ processID: pid_t, runMode: Utils.RunMode) throws {
+		if Bundle.isApplicationSandboxed {
+			guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
+				throw ServiceError(String(localized: "VM service is not running"))
+			}
+
+			let reply = try client.signal(signal: .shutdown)
+
+			if reply.success == false {
+				throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
+			}
+		} else if kill(processID, SIGINT) != 0 {
+			throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
+		}
+
+		// A `vmrun` stopping its own VM can't wait for itself
+		if processID != getpid() {
+			try self.waitForExit(ofProcess: processID, timeout: 60)
+		}
 	}
 
 	/// Waits for the process `processID` to be gone, then drops the PID file if it still names it. The file alone tells
