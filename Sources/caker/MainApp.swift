@@ -712,38 +712,23 @@ struct MainApp: App {
 	}
 
 	static func runAgent(runMode: Utils.RunMode) throws {
-		// Launch off the main thread to avoid QoS inversions and UI stalls
-		Task.detached(priority: .background) {
-			do {
-				try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-					do {
-						try Bundle.runCaked(
-							with: [
-								"service",
-								"listen",
-								"--tcp",
-								"--rest",
-								"--log-level=\(CakeAgentLib.Logger.Level().description)",
-							], runMode: runMode
-						) { error in
-							if let error {
-								continuation.resume(throwing: error)
-							} else {
-								continuation.resume()
-							}
-						}
-					} catch {
-						continuation.resume(throwing: error)
-					}
-				}
-			} catch {
-				// Report error back to the main actor if UI needs to reflect failures
-				await MainActor.run {
-					// You can integrate with your app's logging or state here
-					// e.g., Logger.error("Failed to run agent: \(error)")
+		do {
+			try Bundle.runCaked(
+				with: [
+					"fork",
+					"service",
+					"listen",
+					"--tcp",
+					"--rest",
+					"--log-level=\(CakeAgentLib.Logger.Level().description)",
+				], runMode: runMode
+			) { error in
+				if let error {
 					alertError(error)
 				}
 			}
+		} catch {
+			alertError(error)
 		}
 	}
 }
