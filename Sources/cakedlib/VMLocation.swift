@@ -739,8 +739,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 						}
 
 						// The signal only asks `vmrun` to stop: a start before it is gone would find the VM still running
-						try self.pidFile.waitStopped(maxRetries: 60)
-						removePID()
+						try self.waitForExit(ofProcess: pid, timeout: 60)
 					} else {
 						if kill(pid, SIGINT) != 0 {
 							throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
@@ -2004,6 +2003,24 @@ extension VMLocation {
 		}
 
 		return nil
+	}
+
+	/// Waits for the process `processID` to be gone, then drops the PID file if it still names it. The file alone tells
+	/// nothing: `vmrun` removes it before it is done and again when it exits, and a later start may have written its own.
+	func waitForExit(ofProcess processID: pid_t, timeout: TimeInterval) throws {
+		let deadline = Date().addingTimeInterval(timeout)
+
+		while Self.isRunning(processID) {
+			guard Date() < deadline else {
+				throw ServiceError(String(format: String(localized: "VM %@ did not stop within the expected time"), self.name))
+			}
+
+			Thread.sleep(forTimeInterval: 0.2)
+		}
+
+		if self.readPID() == processID {
+			self.removePID()
+		}
 	}
 
 	/// Stops a temporary VM started by `caked vmrun` and waits for its process to exit, killing it if

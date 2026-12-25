@@ -1,8 +1,9 @@
 import CakeAgentLib
-import CakedLib
 import Foundation
 import GRPCLib
 import XCTest
+
+@testable import CakedLib
 
 /// A forced restart, with a stand-in for `vmrun`: a program named `caked` that only sleeps.
 final class RestartStartAgainTests: XCTestCase {
@@ -74,6 +75,34 @@ final class RestartStartAgainTests: XCTestCase {
 		vmrun.waitUntilExit()
 		XCTAssertEqual(vmrun.terminationReason, .uncaughtSignal)
 		XCTAssertFalse(FileManager.default.fileExists(atPath: location.restartURL.path(percentEncoded: false)))
+	}
+
+	/// The sandboxed restart waits for the process: `vmrun` removes its PID file before it is done.
+	func testTheProcessIsWaitedForNotItsPIDFile() throws {
+		let processID = vmrun.processIdentifier
+
+		try FileManager.default.removeItem(at: location.pidFile)
+		XCTAssertThrowsError(try location.waitForExit(ofProcess: processID, timeout: 0.5))
+
+		vmrun.terminate()
+		vmrun.waitUntilExit()
+
+		XCTAssertNoThrow(try location.waitForExit(ofProcess: processID, timeout: 5))
+	}
+
+	func testOnlyTheRecordOfTheStoppedProcessIsRemoved() throws {
+		let processID = vmrun.processIdentifier
+
+		vmrun.terminate()
+		vmrun.waitUntilExit()
+
+		try location.waitForExit(ofProcess: processID, timeout: 5)
+		XCTAssertNil(location.readPID())
+
+		// Written by a start made since
+		try "\(getpid())".write(to: location.pidFile, atomically: true, encoding: .utf8)
+		try location.waitForExit(ofProcess: processID, timeout: 5)
+		XCTAssertEqual(location.readPID(), getpid())
 	}
 
 	func testAVMThatDoesNotStartAgainIsReported() throws {
