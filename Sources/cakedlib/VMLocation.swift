@@ -715,7 +715,10 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try FileManager.default.removeItem(at: rootURL)
 	}
 
-	public func restartVirtualMachine(startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode) throws {
+	/// - Parameter startAgain: how a VM that had to be stopped is started again. The app passes its own, as sandboxed it can't run `caked` as a child process.
+	public func restartVirtualMachine(
+		startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode, startingWith startAgain: ((VMLocation) throws -> StartedReply)? = nil
+	) throws {
 		let config = try self.config()
 		let home = try Home(runMode: runMode)
 
@@ -734,6 +737,10 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 						if reply.success == false {
 							throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
 						}
+
+						// The signal only asks `vmrun` to stop: a start before it is gone would find the VM still running
+						try self.pidFile.waitStopped(maxRetries: 60)
+						removePID()
 					} else {
 						if kill(pid, SIGINT) != 0 {
 							throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
@@ -742,7 +749,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 						removePID()
 					}
 
-					_ = StartHandler.startVM(
+					let started = try startAgain?(self) ?? StartHandler.startVM(
 						location: self,
 						screenSize: nil,
 						vncPassword: nil,
@@ -753,6 +760,10 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 						recoveryMode: false,
 						runMode: runMode,
 						promise: nil)
+
+					guard started.started else {
+						throw ServiceError(started.reason)
+					}
 				}
 			}
 		}

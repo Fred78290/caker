@@ -22,15 +22,22 @@ public struct RestartHandler {
 		}
 	}
 
-	public static func restart(vmURL: URL, startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode) -> RestartedObject {
+	public static func restart(
+		vmURL: URL, startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode,
+		startingWith startAgain: ((VMLocation) throws -> StartedReply)? = nil
+	) -> RestartedObject {
 		do {
-			return try restart(location: VMLocation.newVMLocation(vmURL: vmURL, runMode: runMode), startMode: startMode, gcd: gcd, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode)
+			return try restart(
+				location: VMLocation.newVMLocation(vmURL: vmURL, runMode: runMode), startMode: startMode, gcd: gcd, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode, startingWith: startAgain)
 		} catch {
 			return RestartedObject(name: vmURL.absoluteString, restarted: false, reason: error.reason)
 		}
 	}
 
-	public static func restart(location: VMLocation, startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode) -> RestartedObject {
+	public static func restart(
+		location: VMLocation, startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode,
+		startingWith startAgain: ((VMLocation) throws -> StartedReply)? = nil
+	) -> RestartedObject {
 		do {
 			if case .running(let mode) = location.status {
 				if mode == .provision {
@@ -41,7 +48,7 @@ public struct RestartHandler {
 					throw ServiceError(String(localized: "VM \(location.name) is running in Caker application and use it to do action"))
 				}
 
-				try location.restartVirtualMachine(startMode: startMode, gcd: gcd, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode)
+				try location.restartVirtualMachine(startMode: startMode, gcd: gcd, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode, startingWith: startAgain)
 				return RestartedObject(name: location.name, restarted: true, reason: String.empty)
 			}
 			

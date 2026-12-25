@@ -1,0 +1,84 @@
+import CakeAgentLib
+import CakedLib
+import Foundation
+import GRPCLib
+import XCTest
+
+/// A forced restart, with a stand-in for `vmrun`: a program named `caked` that only sleeps.
+final class RestartStartAgainTests: XCTestCase {
+	private var root: URL!
+	private var previousHome: String?
+	private var vmrun: Process!
+	private var location: VMLocation!
+
+	override func setUpWithError() throws {
+		previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
+		root = FileManager.default.temporaryDirectory.appendingPathComponent("restart-\(UUID().uuidString.prefix(8))", isDirectory: true)
+
+		let vm = root.appendingPathComponent("vm", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: vm, withIntermediateDirectories: true)
+		try "{\"version\": 1}".write(to: vm.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+		try "{\"vncPassword\": \"vnc\"}".write(to: vm.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+
+		setenv("CAKE_HOME", root.appendingPathComponent("home").path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
+
+		// The process is found by its name, which a link would not change
+		let source = root.appendingPathComponent("caked.c")
+		let executable = root.appendingPathComponent("caked")
+
+		try "#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
+
+		let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
+
+		compiler.waitUntilExit()
+		try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
+
+		vmrun = try Process.run(executable, arguments: [])
+		location = VMLocation(rootURL: vm)
+
+		try "\(vmrun.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
+	}
+
+	override func tearDown() {
+		if vmrun?.isRunning == true {
+			vmrun.terminate()
+		}
+
+		if let previousHome {
+			setenv("CAKE_HOME", previousHome, 1)
+		} else {
+			unsetenv("CAKE_HOME")
+		}
+
+		Utils.resetHomeCache()
+		try? FileManager.default.removeItem(at: root)
+	}
+
+	private func restart(startingWith started: StartedReply) throws -> Int {
+		var calls = 0
+
+		try location.restartVirtualMachine(startMode: .background, gcd: false, force: true, waitIPTimeout: 1, runMode: .user) { _ in
+			calls += 1
+
+			return started
+		}
+
+		return calls
+	}
+
+	func testTheGivenFunctionStartsTheVMAgain() throws {
+		XCTAssertEqual(try restart(startingWith: StartedReply(name: "vm", ip: "10.0.0.2", started: true, reason: "started")), 1)
+
+		vmrun.waitUntilExit()
+		XCTAssertEqual(vmrun.terminationReason, .uncaughtSignal)
+		XCTAssertFalse(FileManager.default.fileExists(atPath: location.restartURL.path(percentEncoded: false)))
+	}
+
+	func testAVMThatDoesNotStartAgainIsReported() throws {
+		XCTAssertThrowsError(try restart(startingWith: StartedReply(name: "vm", ip: "", started: false, reason: "no network"))) { error in
+			XCTAssertEqual((error as? ServiceError)?.description, "no network")
+		}
+	}
+}
