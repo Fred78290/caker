@@ -223,20 +223,6 @@ extension Bundle {
 		try await userTask.execute(withArguments: [executableURL.path(percentEncoded: false)] + arguments)
 	}
 
-	/// Starts `userTask` and returns, as `Process.run()` does out of the sandbox: `handler` tells how it ended.
-	static func start(_ userTask: NSUserUnixTask, with arguments: [String], completionHandler handler: NSUserUnixTask.CompletionHandler?) {
-		// The `async` `execute`: the one taking a completion handler fails in the sandbox when it runs a link
-		Task.detached {
-			do {
-				try await userTask.execute(withArguments: arguments)
-
-				handler?(nil)
-			} catch {
-				handler?(error)
-			}
-		}
-	}
-
 	/// Returns once the executable is being started, not when it ends: use the `async` variant to wait for it.
 	public static func runExecutableWithUnixTask(
 		_ executableURL: URL,
@@ -266,7 +252,9 @@ extension Bundle {
 			userTask.standardError = pipe.fileHandleForWriting
 		}
 
-		start(userTask, with: [executableURL.path(percentEncoded: false)] + arguments, completionHandler: handler)
+		userTask.execute(withArguments: [executableURL.path(percentEncoded: false)] + arguments) { error in
+			handler?(error)
+		}
 	}
 
 	public static func runCakedWithUnixTask(
