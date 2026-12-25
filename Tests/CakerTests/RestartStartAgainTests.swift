@@ -5,7 +5,7 @@ import XCTest
 
 @testable import CakedLib
 
-/// A forced restart, with a stand-in for `vmrun`: a program named `caked` that only sleeps.
+/// A forced restart, with a stand-in for `vmrun`: a program named `caked` that only sleeps, and takes its time to leave.
 final class RestartStartAgainTests: XCTestCase {
 	private var root: URL!
 	private var previousHome: String?
@@ -29,14 +29,33 @@ final class RestartStartAgainTests: XCTestCase {
 		let source = root.appendingPathComponent("caked.c")
 		let executable = root.appendingPathComponent("caked")
 
-		try "#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
+		// Asked to stop, it stays two more seconds, as `vmrun` does while it shuts its VM down
+		let program = """
+			#include <signal.h>
+			#include <stdio.h>
+			#include <unistd.h>
+			static void leave(int number) { sleep(2); signal(number, SIG_DFL); raise(number); }
+			int main(int argc, char **argv) { signal(SIGINT, leave); fclose(fopen(argv[1], "w")); sleep(60); return 0; }
+			"""
+		let ready = root.appendingPathComponent("ready").path(percentEncoded: false)
+
+		try program.write(to: source, atomically: true, encoding: .utf8)
 
 		let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
 
 		compiler.waitUntilExit()
 		try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
 
-		vmrun = try Process.run(executable, arguments: [])
+		vmrun = try Process.run(executable, arguments: [ready])
+
+		// A signal sent before the program listens would end it at once, and the tests would prove nothing
+		let deadline = Date().addingTimeInterval(10)
+
+		while FileManager.default.fileExists(atPath: ready) == false && Date() < deadline {
+			Thread.sleep(forTimeInterval: 0.05)
+		}
+
+		XCTAssertTrue(FileManager.default.fileExists(atPath: ready))
 		location = VMLocation(rootURL: vm)
 
 		try "\(vmrun.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
@@ -77,7 +96,20 @@ final class RestartStartAgainTests: XCTestCase {
 		XCTAssertFalse(FileManager.default.fileExists(atPath: location.restartURL.path(percentEncoded: false)))
 	}
 
-	/// The sandboxed restart waits for the process: `vmrun` removes its PID file before it is done.
+	func testTheVMIsNotStartedAgainBeforeTheOldProcessIsGone() throws {
+		let processID = vmrun.processIdentifier
+		var stillRunning: Bool?
+
+		try location.restartVirtualMachine(startMode: .background, gcd: false, force: true, waitIPTimeout: 1, runMode: .user) { _ in
+			stillRunning = VMLocation.isRunning(processID)
+
+			return StartedReply(name: "vm", ip: "10.0.0.2", started: true, reason: "started")
+		}
+
+		XCTAssertEqual(stillRunning, false)
+	}
+
+	/// A restart waits for the process: `vmrun` removes its PID file before it is done.
 	func testTheProcessIsWaitedForNotItsPIDFile() throws {
 		let processID = vmrun.processIdentifier
 

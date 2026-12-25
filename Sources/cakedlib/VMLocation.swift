@@ -738,15 +738,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 							throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
 						}
 
-						// The signal only asks `vmrun` to stop: a start before it is gone would find the VM still running
-						try self.waitForExit(ofProcess: pid, timeout: 60)
-					} else {
-						if kill(pid, SIGINT) != 0 {
-							throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
-						}
-
-						removePID()
+					} else if kill(pid, SIGINT) != 0 {
+						throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
 					}
+
+					// Either way `vmrun` was only asked to stop: it keeps the VM's disk, and removes `run.pid` once more as it exits
+					try self.waitForExit(ofProcess: pid, timeout: 60)
 
 					let started = try startAgain?(self) ?? StartHandler.startVM(
 						location: self,
