@@ -61,6 +61,29 @@ final class LaunchStubTests: XCTestCase {
 		XCTAssertEqual(output, "[a b]\n[c*]\n[d;e]\n[$HOME]\n[]\n")
 	}
 
+	func testStartingATaskDoesNotWaitForItToEnd() throws {
+		try install()
+
+		let ended = expectation(description: "the command ended")
+		let failed = expectation(description: "the failure is reported")
+		let started = Date()
+
+		Bundle.start(try NSUserUnixTask(url: stub), with: ["/bin/sleep", "2"]) { error in
+			XCTAssertNil(error)
+			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
+			ended.fulfill()
+		}
+
+		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+
+		Bundle.start(try NSUserUnixTask(url: stub), with: ["/usr/bin/false"]) { error in
+			XCTAssertNotNil(error)
+			failed.fulfill()
+		}
+
+		wait(for: [ended, failed], timeout: 20)
+	}
+
 	func testQuarantinedStubIsNotUsableAndIsMadeAgain() throws {
 		try install()
 

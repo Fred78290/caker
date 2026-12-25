@@ -105,7 +105,10 @@ public class SharedNetworkInterface: NetworkAttachement, VZVMNetHandlerClient.Cl
 
 		try? socketURL.socket.delete()
 
-		try Bundle.runCakedWithUnixTask(with: arguments)
+		// Waits for `caked networks start`, which returns once the network runs
+		try Task.sync {
+			try await Bundle.runCakedWithUnixTask(with: arguments)
+		}
 
 		try socketURL.pidFile.waitPID()
 	}
