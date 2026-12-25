@@ -926,6 +926,11 @@ class MainUIAppDelegate: NSObject, NSApplicationDelegate {
 		}
 
 		do {
+			// The sandboxed app starts caked through this script. Made without privileges, so without a password prompt.
+			if Bundle.isApplicationSandboxed {
+				try Bundle.installLaunchStub()
+			}
+
 			let pathsFile = URL(fileURLWithPath: "/etc/paths.d/com.aldunelabs.caker")
 			let needsPathsFile = FileManager.default.fileExists(atPath: pathsFile.path(percentEncoded: false)) == false
 

@@ -23723,6 +23723,17 @@
         }
       }
     },
+    "Unable to create the launch script %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de créer le script de lancement %@"
+          }
+        }
+      }
+    },
     "Unable to delete physical network %@" : {
       "extractionState" : "manual",
       "localizations" : {

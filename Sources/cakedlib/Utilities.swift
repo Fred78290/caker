@@ -126,59 +126,71 @@ extension Bundle {
 		return pluginsURL
 	}
 
-	/// Makes, in `directory` (the application's scripts folder), a link to `executableURL` for `NSUserUnixTask` to run.
-	/// A script written there doesn't run: what a sandboxed app writes is quarantined and the kernel refuses to execute
-	/// it ("quarantined by Caker; and created without user consent"). The kernel follows a link to the bundled
-	/// executable, which the app did not write.
-	static func createLaunchLink(to executableURL: URL, in directory: URL) throws -> URL {
-		let link = directory.appendingPathComponent("\(executableURL.lastPathComponent)-\(UUID().uuidString)")
+	/// The script `NSUserUnixTask` runs, in the application's scripts folder, to start an executable.
+	static let launchStubName = "stub.sh"
+	static let launchStubContent = "#!/bin/sh\nexec \"$@\"\n"
 
-		try FileManager.default.createSymbolicLink(atPath: link.path(percentEncoded: false), withDestinationPath: executableURL.path(percentEncoded: false))
-
-		return link
+	private static func launchStubURL() throws -> URL {
+		try FileManager.default.url(for: .applicationScriptsDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent(launchStubName)
 	}
 
-	private static func createLaunchLink(to executableURL: URL) throws -> URL {
-		try createLaunchLink(to: executableURL, in: FileManager.default.url(for: .applicationScriptsDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+	/// The AppleScript that makes the stub. A file already there is removed first: writing into it would keep its flags.
+	static func launchStubInstallScript(at url: URL) -> String {
+		let path = url.path(percentEncoded: false)
+			.replacingOccurrences(of: "\\", with: "\\\\")
+			.replacingOccurrences(of: "\"", with: "\\\"")
+
+		return """
+			set stubPath to quoted form of "\(path)"
+			do shell script "/bin/rm -f " & stubPath & " && printf '%s\\n' '#!/bin/sh' 'exec \\"$@\\"' > " & stubPath & " && /bin/chmod 0755 " & stubPath
+			"""
 	}
 
-	/// What a process started through a launch link has to execute again, nil when `path` isn't such a link.
-	static func launchLinkTarget(of path: String) -> String? {
-		guard path.contains("/Library/Application Scripts/"),
-			(try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil,
-			let resolved = realpath(path, nil)
-		else {
-			return nil
-		}
+	static func isLaunchStubUsable(at url: URL) -> Bool {
+		let path = url.path(percentEncoded: false)
+		let permissions = (try? FileManager.default.attributesOfItem(atPath: path))?[.posixPermissions] as? Int
 
-		defer {
-			free(resolved)
-		}
-
-		return String(cString: resolved)
+		return (permissions ?? 0) & 0o100 != 0
+			&& getxattr(path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) < 0
+			&& (try? String(contentsOf: url, encoding: .utf8)) == launchStubContent
 	}
 
-	/// Started through a launch link, a process has an empty `Bundle.main`: no version, no localization, no resources and
-	/// no LaunchAgent for `service install`. This replaces it by the same one started from the executable itself. Call it
-	/// first thing in `main`. Returns when there is nothing to do, or if `execv` fails.
-	public static func executeAgainIfLaunchedThroughLink() {
-		var size: UInt32 = 0
+	/// Makes the stub if it isn't there. A script the sandboxed app writes itself is quarantined and the kernel refuses to
+	/// execute it ("quarantined by Caker; and created without user consent"), and the app can't remove the flag. An
+	/// AppleScript task runs outside the sandbox, so what it writes has none. It needs no privileges.
+	public static func installLaunchStub() throws {
+		let stub = try launchStubURL()
 
-		_ = _NSGetExecutablePath(nil, &size)
-
-		var buffer = [CChar](repeating: 0, count: Int(size))
-
-		guard _NSGetExecutablePath(&buffer, &size) == 0, let target = launchLinkTarget(of: String(cString: buffer)) else {
+		if isLaunchStubUsable(at: stub) {
 			return
 		}
 
-		var arguments: [UnsafeMutablePointer<CChar>?] = ([target] + CommandLine.arguments.dropFirst()).map { strdup($0) } + [nil]
+		// An AppleScript is interpreted, not executed: its own quarantine flag doesn't matter
+		let script = stub.deletingLastPathComponent().appendingPathComponent("install-stub.applescript")
 
-		execv(target, &arguments)
+		try launchStubInstallScript(at: stub).write(to: script, atomically: false, encoding: .utf8)
 
-		FileHandle.standardError.write(Data("Unable to execute \(target): \(String(cString: strerror(errno)))\n".utf8))
+		defer {
+			try? FileManager.default.removeItem(at: script)
+		}
 
-		arguments.forEach { free($0) }
+		let done = DispatchSemaphore(value: 0)
+		var failure: Error? = nil
+
+		try NSUserAppleScriptTask(url: script).execute(withAppleEvent: nil) { _, error in
+			failure = error
+			done.signal()
+		}
+
+		done.wait()
+
+		if let failure {
+			throw failure
+		}
+
+		if isLaunchStubUsable(at: stub) == false {
+			throw ServiceError(String(format: String(localized: "Unable to create the launch script %@"), stub.path(percentEncoded: false)))
+		}
 	}
 
 	public static func runExecutableWithUnixTask(
@@ -188,13 +200,7 @@ extension Bundle {
 		standardOutput: Any?,
 		standardError: Any?,
 	) async throws {
-		let launchLink = try createLaunchLink(to: executableURL)
-
-		defer {
-			try? FileManager.default.removeItem(at: launchLink)
-		}
-
-		let userTask = try NSUserUnixTask(url: launchLink)
+		let userTask = try NSUserUnixTask(url: launchStubURL())
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)
@@ -214,7 +220,7 @@ extension Bundle {
 			userTask.standardError = pipe.fileHandleForWriting
 		}
 
-		try await userTask.execute(withArguments: arguments)
+		try await userTask.execute(withArguments: [executableURL.path(percentEncoded: false)] + arguments)
 	}
 
 	public static func runExecutableWithUnixTask(
@@ -225,13 +231,7 @@ extension Bundle {
 		standardError: Any?,
 		completionHandler handler: NSUserUnixTask.CompletionHandler? = nil
 	) throws {
-		let launchLink = try createLaunchLink(to: executableURL)
-
-		defer {
-			try? FileManager.default.removeItem(at: launchLink)
-		}
-
-		let userTask = try NSUserUnixTask(url: launchLink)
+		let userTask = try NSUserUnixTask(url: launchStubURL())
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)
@@ -253,7 +253,7 @@ extension Bundle {
 
 		do {
 			try Task.sync {
-				try await userTask.execute(withArguments: arguments)
+				try await userTask.execute(withArguments: [executableURL.path(percentEncoded: false)] + arguments)
 			}
 
 			handler?(nil)

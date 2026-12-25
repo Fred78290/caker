@@ -204,11 +204,6 @@ struct Root: ParsableCommand {
 			SudoCaked.dropSetuidPrivilegesIfUnauthorized()
 		#endif
 
-		// The sandboxed Caker.app starts caked through a link, see `Bundle.createLaunchLink`
-		#if APPSTORE
-			Bundle.executeAgainIfLaunchedThroughLink()
-		#endif
-
 		initializeNetworkFrameworkContext()
 
 		#if !APPSTORE
