@@ -68,7 +68,7 @@ final class LaunchStubTests: XCTestCase {
 		let failed = expectation(description: "the failure is reported")
 		let started = Date()
 
-		Bundle.start(try NSUserUnixTask(url: stub), with: ["/bin/sleep", "2"]) { error in
+		try NSUserUnixTask(url: stub).execute(withArguments: ["/bin/sleep", "2"]) { error in
 			XCTAssertNil(error)
 			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
 			ended.fulfill()
@@ -76,7 +76,7 @@ final class LaunchStubTests: XCTestCase {
 
 		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
 
-		Bundle.start(try NSUserUnixTask(url: stub), with: ["/usr/bin/false"]) { error in
+		try NSUserUnixTask(url: stub).execute(withArguments: ["/usr/bin/false"]) { error in
 			XCTAssertNotNil(error)
 			failed.fulfill()
 		}
