@@ -78,7 +78,7 @@ final class LaunchLinkTests: XCTestCase {
 		let failed = expectation(description: "the failure is reported")
 		let started = Date()
 
-		Bundle.start(try NSUserUnixTask(url: sleep), with: ["2"]) { error in
+		try NSUserUnixTask(url: sleep).execute(withArguments: ["2"]) { error in
 			XCTAssertNil(error)
 			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
 			ended.fulfill()
@@ -86,7 +86,7 @@ final class LaunchLinkTests: XCTestCase {
 
 		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
 
-		Bundle.start(try NSUserUnixTask(url: fail), with: []) { error in
+		try NSUserUnixTask(url: fail).execute(withArguments: []) { error in
 			XCTAssertNotNil(error)
 			failed.fulfill()
 		}
