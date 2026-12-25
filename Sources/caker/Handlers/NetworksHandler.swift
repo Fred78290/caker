@@ -103,6 +103,17 @@ extension NetworksHandler {
 		}
 	}
 
+	/// `startNetworkServices` for the sandboxed app: the same networks are started, each through `NSUserUnixTask`.
+	static func startNetworkServicesSandboxed(networks: [BridgeAttachement], runMode: Utils.RunMode) throws {
+		try startNetworkServices(networks: networks, runMode: runMode) { networkName, runMode in
+			let reply = startSandboxed(networkName: networkName, runMode: runMode)
+
+			if reply.started == false {
+				throw ServiceError(reply.reason)
+			}
+		}
+	}
+
 	private static func startSandboxed(networkName: String, runMode: Utils.RunMode) -> StartedNetworkReply {
 		do {
 			let socketURL = try vmnetEndpoint(networkName: networkName, runMode: runMode)
