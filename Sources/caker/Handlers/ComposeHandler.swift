@@ -126,12 +126,21 @@ extension ComposeHandler {
 		return try await runCompose("rm", options, services: services, runMode: runMode, executable: executable)
 	}
 
-	/// The services whose VM this app runs itself: one started from its window.
+	/// The services whose VM this app runs itself: one started from its window. Only the project's own VMs, not
+	/// one that has since taken the name of one.
 	static func servicesRunByTheApp(_ status: ComposeFileDatabase.ComposeFileStatus, services: [String], runMode: Utils.RunMode) -> [String] {
 		let storage = StorageLocation(runMode: runMode)
 
 		return status.composeFile.services.keys.filter { service in
-			(services.isEmpty || services.contains(service)) && (try? storage.find("compose-\(status.composeFile.name)-\(service)"))?.status == .running(.caker)
+			guard services.isEmpty || services.contains(service),
+				let location = try? storage.find("compose-\(status.composeFile.name)-\(service)"),
+				location.status == .running(.caker),
+				let config = try? location.config()
+			else {
+				return false
+			}
+
+			return status.installed[service]?.instanceIdentifier == config.instanceID
 		}.sorted()
 	}
 

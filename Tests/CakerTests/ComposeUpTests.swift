@@ -279,13 +279,21 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertFalse(again.reason.isEmpty)
 	}
 
-	/// `caked` refuses to stop a VM the app runs itself: only those are picked for the app to stop.
-	func testServicesRunByTheAppAreThoseWhoseVMIsACakerProcess() throws {
+	/// `caked` refuses to stop a VM the app runs itself: only those are picked for the app to stop, and never one
+	/// that has taken the name of a project's VM.
+	func testServicesRunByTheAppAreTheProjectsVMsRunByACakerProcess() throws {
 		var service = ComposeService()
 
 		service.image = "ubuntu:26.04"
 
-		let status = ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "mine", services: ["app": service, "daemon": service, "off": service]))
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "mine", services: ["app": service, "daemon": service, "off": service, "replaced": service]))
+
+		for serviceName in ["app", "daemon", "off"] {
+			status.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-mine-\(serviceName)")
+		}
+
+		status.installed["replaced"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-the-one-before")
+
 		var standIns: [Process] = []
 
 		defer {
@@ -297,14 +305,16 @@ final class ComposeUpTests: XCTestCase {
 
 		try "#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
 
-		for (serviceName, processName) in [("app", Home.cakerCommandName), ("daemon", Home.cakedCommandName)] {
+		for processName in [Home.cakerCommandName, Home.cakedCommandName] {
 			let executable = self.home.appendingPathComponent(processName)
 			let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
 
 			compiler.waitUntilExit()
 			try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
+		}
 
-			let process = try Process.run(executable, arguments: [])
+		for (serviceName, processName) in [("app", Home.cakerCommandName), ("daemon", Home.cakedCommandName), ("replaced", Home.cakerCommandName)] {
+			let process = try Process.run(self.home.appendingPathComponent(processName), arguments: [])
 			let location = try Self.makeVirtualMachine("compose-mine-\(serviceName)", runMode: .app)
 
 			standIns.append(process)
