@@ -8,19 +8,32 @@ import XCTest
 final class VMShortNameTests: XCTestCase {
 	private let longName = String(repeating: "x", count: URL.maxVirtualMachineNameLength)
 	private var root: URL!
+	private var previousHome: String?
 
 	override func setUpWithError() throws {
+		previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
 		root = FileManager.default.temporaryDirectory.appendingPathComponent("short-\(UUID().uuidString.prefix(8))", isDirectory: true)
 		try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+
+		// A new short name is checked against the VMs of the current home: never the user's
+		setenv("CAKE_HOME", root.appendingPathComponent("home").path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
 	}
 
 	override func tearDown() {
+		if let previousHome {
+			setenv("CAKE_HOME", previousHome, 1)
+		} else {
+			unsetenv("CAKE_HOME")
+		}
+
+		Utils.resetHomeCache()
 		try? FileManager.default.removeItem(at: root)
 	}
 
 	/// A VM as created before short names.
-	private func makeVM(_ name: String) throws -> VMLocation {
-		let location = VMLocation(rootURL: root.appendingPathComponent("\(name).cakedvm", isDirectory: true))
+	private func makeVM(_ name: String, in folder: URL? = nil) throws -> VMLocation {
+		let location = VMLocation(rootURL: (folder ?? root).appendingPathComponent("\(name).cakedvm", isDirectory: true))
 
 		try FileManager.default.createDirectory(at: location.rootURL, withIntermediateDirectories: true)
 		try "{\"version\": 1}".write(to: location.configURL, atomically: true, encoding: .utf8)
@@ -33,6 +46,17 @@ final class VMShortNameTests: XCTestCase {
 
 	private func shortName(of location: VMLocation) -> String? {
 		CakeConfig.storedShortName(directory: location.rootURL)
+	}
+
+	/// The folder of `location` copied as Finder or `cp` would.
+	private func copyByHand(_ location: VMLocation, to name: String, in folder: URL? = nil) throws -> VMLocation {
+		let directory = folder ?? root!
+		let copy = VMLocation(rootURL: directory.appendingPathComponent("\(name).cakedvm", isDirectory: true))
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+		try FileManager.default.copyItem(at: location.rootURL, to: copy.rootURL)
+
+		return copy
 	}
 
 	func testASocketThatFitsStaysInItsFolder() {
@@ -92,6 +116,44 @@ final class VMShortNameTests: XCTestCase {
 
 		XCTAssertNil(shortName(of: location))
 		XCTAssertTrue(location.agentURL.path(percentEncoded: false).hasSuffix("/\(longName).agent"))
+
+		// Not even to tell it apart from a copy
+		let config = try CakeConfig(location: location.rootURL)
+
+		config.shortName = "abcd1234"
+		try config.save()
+		_ = try copyByHand(location, to: "copy")
+		try location.assignShortName()
+
+		XCTAssertEqual(shortName(of: location), "abcd1234")
+	}
+
+	func testAFolderCopiedByHandGetsItsOwn() throws {
+		let original = try makeVM("original")
+
+		try original.assignShortName()
+
+		let given = try XCTUnwrap(shortName(of: original))
+		let copy = try copyByHand(original, to: "copy")
+
+		XCTAssertEqual(shortName(of: copy), given)
+
+		try copy.assignShortName()
+
+		XCTAssertNotEqual(shortName(of: copy), given)
+		XCTAssertEqual(shortName(of: original), given)
+	}
+
+	func testACopyOutsideTheHomeIsToldApartFromItsVMs() throws {
+		let original = try makeVM("original", in: root.appendingPathComponent("home/vms", isDirectory: true))
+
+		try original.assignShortName()
+
+		let copy = try copyByHand(original, to: "copy", in: root.appendingPathComponent("elsewhere", isDirectory: true))
+
+		try copy.assignShortName()
+
+		XCTAssertNotEqual(shortName(of: copy), shortName(of: original))
 	}
 
 	func testAnOlderCopyOfTheConfigDoesNotEraseIt() throws {

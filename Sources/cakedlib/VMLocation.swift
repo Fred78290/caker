@@ -277,15 +277,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		rootURL.resolvingSymlinksInPath().socketPath(name: name, shortenedName: CakeConfig.storedShortName(directory: rootURL))
 	}
 
-	/// Gives a VM created before short names one. Only while it isn't running: whoever talks to a running VM looks for its
-	/// sockets where that one made them.
+	/// Gives the VM a short name no other VM has: one created before short names has none, and a folder copied by hand carries
+	/// the original's. Only while it isn't running: whoever talks to a running VM looks for its sockets where that one made them.
 	public func assignShortName() throws {
-		guard CakeConfig.storedShortName(directory: rootURL) == nil else {
-			return
-		}
-
-		// Two starts at once must not give it two names
-		let lock = try FileLock(lockURL: rootURL)
+		// Two starts at once must not give it two names. Not the folder: a build holds it locked while it starts the VM
+		let lock = try FileLock(lockURL: cakeURL)
 
 		try lock.lock()
 
@@ -295,17 +291,52 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		let process = pidFile.isPIDRunning([Home.cakedCommandName, Home.cakerCommandName])
 
-		guard CakeConfig.storedShortName(directory: rootURL) == nil, process.running == false || process.pid == getpid() else {
+		guard process.running == false || process.pid == getpid() else {
 			return
 		}
 
+		let taken = otherShortNames()
+
+		if let current = CakeConfig.storedShortName(directory: rootURL), taken.contains(current) == false {
+			return
+		}
+
+		var shortName = CakeConfig.newShortName()
+
+		while taken.contains(shortName) {
+			shortName = CakeConfig.newShortName()
+		}
+
 		let config = try CakeConfig(location: rootURL)
-		let shortName = CakeConfig.newShortName()
 
 		config.shortName = shortName
 		try config.save()
 
 		self.cachedConfig?.shortName = shortName
+	}
+
+	/// Those of the VMs whose sockets could land beside this one's: its neighbours, and the VMs of the current home.
+	private func otherShortNames() -> Set<String> {
+		var folders = [rootURL.deletingLastPathComponent()]
+
+		if let home = try? Utils.getHome(runMode: Utils.RunMode.current, createItIfNotExists: false) {
+			folders.append(home.appendingPathComponent("vms", isDirectory: true))
+		}
+
+		let own = rootURL.standardizedFileURL.resolvingSymlinksInPath().path
+		var shortNames: Set<String> = []
+
+		for folder in folders {
+			let vms = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+
+			for vm in vms where vm.pathExtension == Home.vmExtension && vm.standardizedFileURL.resolvingSymlinksInPath().path != own {
+				if let shortName = CakeConfig.storedShortName(directory: vm) {
+					shortNames.insert(shortName)
+				}
+			}
+		}
+
+		return shortNames
 	}
 
 	public var name: String {
