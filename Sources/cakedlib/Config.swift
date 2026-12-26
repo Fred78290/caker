@@ -460,11 +460,6 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		get { self.cake["imdsMacAddress"] as? String }
 	}
 
-	/// The compose project/service this VM belongs to, set by `CakedLib.ComposeHandler.up(...)` right
-	/// after (re)starting it. Lets the compose DNS resolver (`Sources/caked/ComposeDNS/`) identify a
-	/// service unambiguously — reading these back is more reliable than re-splitting the VM's own
-	/// `compose-<project>-<service>` name, which is ambiguous whenever a project or service name itself
-	/// contains a hyphen (a known, pre-existing limitation of that naming convention — see CLAUDE.md).
 	/// Stands for the VM in the paths of its sockets when those in its folder are too long (see `URL.socketPath`).
 	public var shortName: String? {
 		set { self.cake["shortName"] = newValue }
@@ -487,6 +482,11 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		return shortName
 	}
 
+	/// The compose project/service this VM belongs to, set by `CakedLib.ComposeHandler.up(...)` right
+	/// after (re)starting it. Lets the compose DNS resolver (`Sources/caked/ComposeDNS/`) identify a
+	/// service unambiguously — reading these back is more reliable than re-splitting the VM's own
+	/// `compose-<project>-<service>` name, which is ambiguous whenever a project or service name itself
+	/// contains a hyphen (a known, pre-existing limitation of that naming convention — see CLAUDE.md).
 	public var composeProject: String? {
 		set { self.cake["composeProject"] = newValue }
 		get { self.cake["composeProject"] as? String }
