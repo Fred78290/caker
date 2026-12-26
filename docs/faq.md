@@ -121,8 +121,10 @@ Solutions de contournement :
 - **Exécutez la commande manuellement** dans Terminal, avec la VM arrêtée :
 
 ```bash
-diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+diskutil image resize --size=<new-size>G "$(caked home)/vms/<dossier>.cakedvm/disk.img"
 ```
+
+`<dossier>` est le dossier de la VM : `$(caked home)/vmnames.json` donne le nom de la VM de chaque dossier. Une VM créée par une version précédente est dans `<vm-name>.cakedvm`.
 
 Lorsque le redimensionnement est refusé, l'application Caker affiche la commande exacte à exécuter pour votre VM. Les disques au format raw ne sont pas concernés, pas plus que le build en téléchargement direct. Voir [Formats de disque : raw et ASIF](command-summary#disk-formats-raw-and-asif-fr) pour plus de détails.
 
@@ -326,8 +328,10 @@ Workarounds:
 - **Run the command manually** in Terminal, with the VM stopped:
 
 ```bash
-diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+diskutil image resize --size=<new-size>G "$(caked home)/vms/<folder>.cakedvm/disk.img"
 ```
+
+`<folder>` is the VM's folder: `$(caked home)/vmnames.json` gives the name of the VM in each folder. A VM created by an earlier version is in `<vm-name>.cakedvm`.
 
 When the resize is refused, the Caker application shows the exact command to run for your VM. Raw-format disks are not affected, and neither is the direct-download build. See [Disk formats: raw and ASIF](command-summary#disk-formats-raw-and-asif) for details.
 

@@ -1455,12 +1455,13 @@ extension VirtualMachineDocument {
 					let command: String
 
 					if connectionMode == .remote {
-						command = "diskutil image resize --size=\(virtualMachineConfig.diskSizeInGiB)G \"$(caked home)/vms/\(self.name).cakedvm/disk.img\""
+						// The VM's folder carries its name, or a digest of it
+						command = "d=\"$(caked home)/vms/\(self.name).cakedvm\"; [ -d \"$d\" ] || d=\"$(caked home)/vms/\(VMFolder.digest(of: self.name)).cakedvm\"; diskutil image resize --size=\(virtualMachineConfig.diskSizeInGiB)G \"$d/disk.img\""
 						informativeText = String(localized: "Resize disk is not available in sandboxed mode with remote connection. To resize the disk, run the following command on the target machine:")
 					} else {
-						let home = try Utils.getHome(runMode: connectionMode.runMode, createItIfNotExists: true).appendingPathComponent("vms/\(self.name).cakedvm/disk.img")
+						let disk = StorageLocation(runMode: connectionMode.runMode).location(self.name).diskURL
 
-						command = "diskutil image resize --size=\(virtualMachineConfig.diskSizeInGiB)G \"\(home.path(percentEncoded: false))\""
+						command = "diskutil image resize --size=\(virtualMachineConfig.diskSizeInGiB)G \"\(disk.path(percentEncoded: false))\""
 						informativeText = String(localized: "Resize disk is not available in sandboxed mode via service. To resize the disk, run the following command in Terminal:")
 					}
 

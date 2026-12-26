@@ -9,6 +9,11 @@ import Virtualization
 
 extension URL {
 	public var vmName: String {
+		// The folder of a VM doesn't carry its name
+		if self.isFileURL && self.pathExtension == Home.vmExtension {
+			return VMLocation(rootURL: self).name
+		}
+
 		let name = self.name
 
 		guard name.isEmpty else {
@@ -274,7 +279,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public var name: String {
-		rootURL.deletingPathExtension().lastPathComponent
+		VMFolder.name(of: self)
 	}
 
 	public var url: URL {
@@ -533,7 +538,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	@discardableResult
 	public func validate() throws -> VMLocation {
 		if !FileManager.default.fileExists(atPath: rootURL.path(percentEncoded: false)) {
-			throw ServiceError(String(localized: "VM not found \(rootURL.lastPathComponent.deletingPathExtension)"))
+			throw ServiceError(String(localized: "VM not found \(self.name)"))
 		}
 
 		if self.inited == false {

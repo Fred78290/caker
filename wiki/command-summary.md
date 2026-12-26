@@ -332,8 +332,10 @@ Pour redimensionner un disque ASIF dans la version sandboxée, vous pouvez soit 
 2. **Exécuter la commande `diskutil` manuellement** dans Terminal (avec la VM arrêtée) :
 
 ```bash
-diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+diskutil image resize --size=<new-size>G "$(caked home)/vms/<dossier>.cakedvm/disk.img"
 ```
+
+`<dossier>` est le dossier de la VM : `$(caked home)/vmnames.json` donne le nom de la VM de chaque dossier. Une VM créée par une version précédente est dans `<vm-name>.cakedvm`.
 
 Lorsque le redimensionnement est refusé, l'application Caker affiche la commande exacte à exécuter pour votre VM. Les disques raw et le build en téléchargement direct ne sont pas concernés — `configure --disk-size` y fonctionne normalement.
 
@@ -816,8 +818,10 @@ To resize an ASIF disk in the sandboxed version you can either:
 2. **Run the `diskutil` command manually** in Terminal (with the VM stopped):
 
 ```bash
-diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+diskutil image resize --size=<new-size>G "$(caked home)/vms/<folder>.cakedvm/disk.img"
 ```
+
+`<folder>` is the VM's folder: `$(caked home)/vmnames.json` gives the name of the VM in each folder. A VM created by an earlier version is in `<vm-name>.cakedvm`.
 
 When the resize is refused, the Caker application displays the exact command to run for your VM. Raw disks and the direct-download build are not affected — `configure --disk-size` works normally there.
 

@@ -589,12 +589,9 @@ struct PairedVirtualMachineDocumentComparator: SortComparator {
 			if self.connectionMode == .user || self.connectionMode == .system {
 				// Look same place
 				if vmURL.absoluteString.hasPrefix(storage.rootURL.absoluteString) {
-					// Extract vm name
-					let vmName = vmURL.lastPathComponent.deletingPathExtension
-
-					// Find it
-					if let location = try? storage.find(vmName), location.rootURL == vmURL {
-						return URL(spaced: "\(VMLocation.scheme)://\(vmName)")!
+					// Find it by its folder, which doesn't carry its name
+					if let location = try? storage.location(folder: vmURL.lastPathComponent.deletingPathExtension).validate(), location.rootURL == vmURL {
+						return URL(spaced: "\(VMLocation.scheme)://\(location.name)")!
 					}
 				}
 			}

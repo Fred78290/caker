@@ -494,7 +494,9 @@ extension GrandCentralDispatch {
 		}
 	}
 
-	func updateStatusVM(_ event: DirWatcherEvent, name: String, fileURL: URL) {
+	func updateStatusVM(_ event: DirWatcherEvent, folder: String, fileURL: URL) {
+		// Clients know a VM by its name, which its folder doesn't carry
+		let name = self.storage.location(folder: folder).name
 
 		do {
 			if event.fileChange {
@@ -637,7 +639,7 @@ extension GrandCentralDispatch {
 						self.updateStatusTemplates()
 					} else if storagePath == root {
 						/// Watch vms directory
-						self.updateStatusVM(event, name: fileURL.lastPathComponent.deletingPathExtension, fileURL: fileURL)
+						self.updateStatusVM(event, folder: fileURL.lastPathComponent.deletingPathExtension, fileURL: fileURL)
 					}
 				}
 			} else if event.fileChange {
@@ -655,10 +657,10 @@ extension GrandCentralDispatch {
 					let path = fileURL.deletingLastPathComponent()
 
 					if path.pathExtension == Home.vmExtension {
-						let name = path.deletingPathExtension().lastPathComponent.deletingPathExtension
+						let folder = path.deletingPathExtension().lastPathComponent.deletingPathExtension
 
 						/// Watch vms directory
-						self.updateStatusVM(event, name: name, fileURL: fileURL)
+						self.updateStatusVM(event, folder: folder, fileURL: fileURL)
 					}
 				}
 			}

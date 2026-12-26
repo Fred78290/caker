@@ -74,8 +74,11 @@ La version App Store s'exécute dans le App Sandbox de macOS, ce qui empêche l'
 1. **Utilisez l'application Caker** pour redimensionner le disque depuis l'interface des paramètres de la VM, ou
 2. **Exécutez la commande manuellement** dans Terminal, avec la VM arrêtée :
    ```bash
-   diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+   diskutil image resize --size=<new-size>G "$(caked home)/vms/<dossier>.cakedvm/disk.img"
    ```
+
+   `<dossier>` est le dossier de la VM : `$(caked home)/vmnames.json` donne le nom de la VM de chaque dossier. Une VM créée par une version précédente est dans `<vm-name>.cakedvm`.
+
    L'alerte / le message d'erreur affiche la commande exacte à exécuter pour votre VM.
 
 Les disques au format raw et le build en téléchargement direct ne sont pas concernés. Voir [Formats de disque : raw et ASIF](command-summary#disk-formats-raw-and-asif-fr).
@@ -162,8 +165,11 @@ The App Store version runs inside the macOS App Sandbox, which prevents the comm
 1. **Use the Caker application** to resize the disk from the VM settings UI, or
 2. **Run the command manually** in Terminal, with the VM stopped:
    ```bash
-   diskutil image resize --size=<new-size>G "$(caked home)/vms/<vm-name>.cakedvm/disk.img"
+   diskutil image resize --size=<new-size>G "$(caked home)/vms/<folder>.cakedvm/disk.img"
    ```
+
+   `<folder>` is the VM's folder: `$(caked home)/vmnames.json` gives the name of the VM in each folder. A VM created by an earlier version is in `<vm-name>.cakedvm`.
+
    The alert / error message shows the exact command to run for your VM.
 
 Raw-format disks and the direct-download build are not affected. See [Disk formats: raw and ASIF](command-summary#disk-formats-raw-and-asif).

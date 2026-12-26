@@ -441,14 +441,17 @@ struct ComposeView: View {
 
 		for service in project.services {
 			let name = "compose-\(project.name)-\(service.name)"
-			let location = storage.location(name)
+			// A VM created before folders carried a digest was in the one with its name
+			let locations = [storage.location(name), storage.location(folder: name)]
 
-			guard let document = AppState.shared.findVirtualMachineDocument(location.rootURL) else {
-				continue
+			for location in locations {
+				guard let document = AppState.shared.findVirtualMachineDocument(location.rootURL) else {
+					continue
+				}
+
+				document.setState(.deleted)
+				AppState.shared.removeVirtualMachineDocument(document.url)
 			}
-
-			document.setState(.deleted)
-			AppState.shared.removeVirtualMachineDocument(document.url)
 		}
 	}
 

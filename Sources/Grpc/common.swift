@@ -565,13 +565,19 @@ extension URL {
 		return URL.maxSocketPathLength - home.path(percentEncoded: false).count - "net".count - 4
 	}()
 
-	public static let maxVirtualMachineNameLength = {
-		guard let home = try? Utils.getHome(runMode: Utils.RunMode.current) else {
-			fatalError("Failed to get current home")
+	/// A VM's name is in none of its paths (its folder carries a digest of it, see `VMFolder`): this only keeps it reasonable.
+	public static let maxVirtualMachineNameLength = 255
+
+	/// A VM's name is its guest's host name, which has a limit of its own.
+	public static let maxHostNameLength = 63
+
+	public static func hostName(for vmName: String) -> String {
+		guard vmName.count > maxHostNameLength else {
+			return vmName
 		}
 
-		return URL.maxSocketPathLength - home.path(percentEncoded: false).count - "vms".count - "cakedvm".count - 4
-	}()
+		return String(vmName.prefix(maxHostNameLength)).trimmingCharacters(in: CharacterSet(charactersIn: "-."))
+	}
 
 	public init?(spaced: String) {
 		self.init(string: spaced.replacingOccurrences(of: " ", with: "%20"))

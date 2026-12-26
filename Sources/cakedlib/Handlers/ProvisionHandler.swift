@@ -430,7 +430,7 @@ public struct ProvisionHandler {
 
 		varsDict["username"] = config.configuredUser
 		varsDict["password"] = config.configuredPassword ?? "admin"
-		varsDict["hostname"] = location.name
+		varsDict["hostname"] = URL.hostName(for: location.name)
 
 		if let keys = try? CloudInit.sshAuthorizedKeys(sshAuthorizedKeyPath: config.sshAuthorizedKey, runMode: runMode) {
 			varsDict["ssh_authorized_key"] = keys.joined(separator: "\n")

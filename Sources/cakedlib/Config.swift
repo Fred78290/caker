@@ -465,6 +465,12 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	/// service unambiguously — reading these back is more reliable than re-splitting the VM's own
 	/// `compose-<project>-<service>` name, which is ambiguous whenever a project or service name itself
 	/// contains a hyphen (a known, pre-existing limitation of that naming convention — see CLAUDE.md).
+	/// The VM's name, which its folder doesn't carry (see `VMFolder`).
+	public var vmName: String? {
+		set { self.cake["vmName"] = newValue }
+		get { self.cake["vmName"] as? String }
+	}
+
 	public var composeProject: String? {
 		set { self.cake["composeProject"] = newValue }
 		get { self.cake["composeProject"] as? String }
@@ -617,6 +623,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.config = try Config(contentsOf: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		self.cake = Config()
 
+		self.vmName = options.name
 		self.rootDisk = options.root
 		self.diskFormat = options.diskFormat
 		self.configuredUser = options.user

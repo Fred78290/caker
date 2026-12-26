@@ -483,7 +483,7 @@ extension ConnectionManager {
 						let name = fileURL.deletingLastPathComponent().lastPathComponent.deletingPathExtension
 
 						// Handle event when VM is complete
-						if let location = try? storage.location(name).validate() {
+						if let location = try? storage.location(folder: name).validate() {
 							if AppState.shared.findVirtualMachineDocument(location.rootURL) == nil {
 								logger.debug("VM created: \(name)")
 								await self.receiveStatus(location.rootURL, value: .new)
@@ -501,7 +501,7 @@ extension ConnectionManager {
 						logger.debug("VMS directory change: \(fileURL.deletingPathExtension().lastPathComponent)")
 
 						let name = fileURL.deletingPathExtension().lastPathComponent
-						let location = storage.location(name)
+						let location = storage.location(folder: name)
 
 						if event.dirCreated {
 							if let location = try? location.validate() {

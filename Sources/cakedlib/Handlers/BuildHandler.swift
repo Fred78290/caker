@@ -68,7 +68,7 @@ extension BuildOptions {
 		variables["password"] = config.configuredPassword ?? "admin"
 
 		if variables["hostname"] == nil {
-			variables["hostname"] = self.name
+			variables["hostname"] = URL.hostName(for: self.name)
 		}
 
 		if let keys = try? CloudInit.sshAuthorizedKeys(sshAuthorizedKeyPath: self.sshAuthorizedKey, runMode: runMode) {
@@ -121,6 +121,7 @@ public struct BuildHandler {
 			let tmpVMDirLock: FileLock?
 
 			if directLocation {
+				try storageLocation.record(options.name, in: location)
 				try FileManager.default.createDirectory(at: tempVMLocation.rootURL, withIntermediateDirectories: true)
 				tmpVMDirLock = nil
 			} else {
