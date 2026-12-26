@@ -69,6 +69,8 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		var loaded: Bool = false
 		/// This copy set the agent's credentials itself and has not saved them yet.
 		var agentCredentialsChanged: Bool = false
+		/// Same, for the VM's short name.
+		var shortNameChanged: Bool = false
 
 		var serializedRepresentation: Data? {
 			self.data.jsonData
@@ -462,7 +464,10 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 
 	/// Stands for the VM in the paths of its sockets when those in its folder are too long (see `URL.socketPath`).
 	public var shortName: String? {
-		set { self.cake["shortName"] = newValue }
+		set {
+			self.cake["shortName"] = newValue
+			self.cake.shortNameChanged = true
+		}
 		get { self.cake["shortName"] as? String }
 	}
 
@@ -745,20 +750,28 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.cake["agentCA"] = stored.ca
 	}
 
+	/// Takes the short name of the folder's `cake.json`, unless this copy set its own: this copy may be older than the name
+	/// the VM has now, or have been made from settings that don't carry it.
+	public func refreshShortName(directory: URL) {
+		guard self.cake.shortNameChanged == false, let stored = Self.storedShortName(directory: directory) else {
+			return
+		}
+
+		self.cake["shortName"] = stored
+	}
+
 	public func save() throws {
 		// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
+		// or the short name
 		if self.cake.dirty, self.cake.loaded {
 			self.refreshAgentCredentials(directory: self.locationURL)
-
-			// Nor erase the short name the VM was given since this copy was loaded
-			if self.shortName == nil, let shortName = Self.storedShortName(directory: self.locationURL) {
-				self.shortName = shortName
-			}
+			self.refreshShortName(directory: self.locationURL)
 		}
 
 		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
 		self.cake.agentCredentialsChanged = false
+		self.cake.shortNameChanged = false
 	}
 
 	public func fileWrapper() throws -> FileWrapper {

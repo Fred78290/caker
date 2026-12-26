@@ -312,7 +312,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		config.shortName = shortName
 		try config.save()
 
-		self.cachedConfig?.shortName = shortName
+		// Not set on it, so that it goes on taking the name from the folder
+		self.cachedConfig?.refreshShortName(directory: rootURL)
 	}
 
 	/// Those of the VMs whose sockets could land beside this one's: its neighbours, and the VMs of the current home.

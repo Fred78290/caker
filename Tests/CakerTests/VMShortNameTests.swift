@@ -170,6 +170,53 @@ final class VMShortNameTests: XCTestCase {
 		XCTAssertEqual(shortName(of: location), given)
 	}
 
+	func testAnOlderCopyOfTheConfigDoesNotRestoreAReplacedOne() throws {
+		let original = try makeVM("original")
+
+		try original.assignShortName()
+
+		let copy = try copyByHand(original, to: "copy")
+		let older = try CakeConfig(location: copy.rootURL)
+		let cached = try copy.config()
+
+		try copy.assignShortName()
+
+		let given = try XCTUnwrap(shortName(of: copy))
+
+		XCTAssertNotEqual(given, shortName(of: original))
+		XCTAssertEqual(cached.shortName, given)
+
+		for config in [older, cached] {
+			config.autostart = true
+			try config.save()
+
+			XCTAssertEqual(shortName(of: copy), given)
+		}
+	}
+
+	func testAConfigMadeFromSettingsKeepsIt() throws {
+		let location = VMLocation(rootURL: root.appendingPathComponent("built.cakedvm", isDirectory: true))
+
+		try FileManager.default.createDirectory(at: location.rootURL, withIntermediateDirectories: true)
+
+		let built = CakeConfig(
+			location: location.rootURL, rootDisk: nil, diskFormat: .raw, os: .linux, autostart: false, configuredUser: "admin",
+			configuredPassword: nil, configuredGroup: "adm", configuredGroups: nil, configuredPlatform: .ubuntu, clearPassword: false,
+			displayRefit: true, ifname: true, cpuCountMin: 1, memorySize: 512, memorySizeMin: 512, screenSize: ViewSize(width: 800, height: 600))
+
+		try built.save()
+
+		let given = try XCTUnwrap(shortName(of: location))
+		let rebuilt = CakeConfig(config: built)
+
+		rebuilt.refreshShortName(directory: location.rootURL)
+
+		let written = try XCTUnwrap(rebuilt.fileWrapper().fileWrappers?["cake.json"]?.regularFileContents)
+		let cake = try XCTUnwrap(JSONSerialization.jsonObject(with: written) as? [String: Any])
+
+		XCTAssertEqual(cake["shortName"] as? String, given)
+	}
+
 	func testACopyHasItsOwn() throws {
 		let source = try makeVM("source")
 
