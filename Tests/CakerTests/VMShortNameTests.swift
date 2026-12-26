@@ -250,6 +250,61 @@ final class VMShortNameTests: XCTestCase {
 		XCTAssertEqual(shortName(of: moved), given)
 	}
 
+	/// The claim of `name`, held by a folder that isn't there any more.
+	private func leaveClaim(of name: String) throws -> URL {
+		let claims = root.appendingPathComponent("home/shortnames", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
+		try root.appendingPathComponent("gone.cakedvm").path(percentEncoded: false).write(to: claims.appendingPathComponent(name), atomically: true, encoding: .utf8)
+
+		return claims
+	}
+
+	private func store(_ shortName: String, in location: VMLocation) throws {
+		try "{\"shortName\": \"\(shortName)\", \"vncPassword\": \"vnc\"}".write(to: location.cakeURL, atomically: true, encoding: .utf8)
+	}
+
+	func testALeftOverClaimGoesToOnlyOneOfTwoStarts() throws {
+		let claims = try leaveClaim(of: "abcd1234")
+		let locations = try ["one", "two"].map { try makeVM($0) }
+		let lock = try FileLock(lockURL: claims)
+		let done = DispatchGroup()
+
+		for location in locations {
+			try store("abcd1234", in: location)
+		}
+
+		// Neither is judged while another claim is being made
+		try lock.lock()
+
+		for location in locations {
+			DispatchQueue.global().async(group: done) {
+				try? location.assignShortName()
+			}
+		}
+
+		XCTAssertEqual(done.wait(timeout: .now() + 0.3), .timedOut)
+
+		try lock.unlock()
+
+		XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+
+		let names = locations.compactMap { shortName(of: $0) }
+
+		XCTAssertEqual(Set(names).count, 2)
+		XCTAssertTrue(names.contains("abcd1234"))
+	}
+
+	func testAClaimThatCannotBeReadIsNotTaken() throws {
+		let location = try makeVM("vm")
+
+		try store("abcd1234", in: location)
+		try FileManager.default.createDirectory(at: root.appendingPathComponent("home/shortnames/abcd1234"), withIntermediateDirectories: true)
+		try location.assignShortName()
+
+		XCTAssertNotEqual(try XCTUnwrap(shortName(of: location)), "abcd1234")
+	}
+
 	func testAStoredNameThatIsNotAShortNameIsIgnored() throws {
 		let location = try makeVM(longName)
 
