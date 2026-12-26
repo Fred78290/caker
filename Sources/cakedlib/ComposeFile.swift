@@ -774,41 +774,46 @@ public struct ComposeFile: Codable {
 
 	// MARK: Load
 
-	public static func load(from directory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) throws -> ComposeFile {
+	public static func load(from directory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath), isBuilt: (_ project: String, _ service: String) -> Bool = { _, _ in false }) throws -> ComposeFile {
 		let primary = directory.appendingPathComponent(filename)
 
 		if FileManager.default.fileExists(atPath: primary.path(percentEncoded: false)) {
-			return try load(fromFile: primary.path(percentEncoded: false))
+			return try load(fromFile: primary.path(percentEncoded: false), isBuilt: isBuilt)
 		}
 
 		for legacy in legacyFilenames {
 			let url = directory.appendingPathComponent(legacy)
 			if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-				return try load(fromFile: url.path(percentEncoded: false))
+				return try load(fromFile: url.path(percentEncoded: false), isBuilt: isBuilt)
 			}
 		}
 
 		throw ServiceError(String(format: String(localized: "No compose.yml found in %@"), directory.path(percentEncoded: false)))
 	}
 
-	public static func load(fromFile path: String) throws -> ComposeFile {
+	/// An `ssh_authorized_key` file is read here, so that a missing one fails before anything is built. A service
+	/// `isBuilt` says is only to be started needs none: its path is then kept as written.
+	public static func load(fromFile path: String, isBuilt: (_ project: String, _ service: String) -> Bool = { _, _ in false }) throws -> ComposeFile {
 		let content = try String(contentsOfFile: path.expandingTildeInPath, encoding: .utf8)
 		var compose = try YAMLDecoder().decode(ComposeFile.self, from: content)
 
-		compose.services = try compose.services.mapValues { service in
-			var service = service
-
-			if let sshAuthorizedKey = service.sshAuthorizedKey, sshAuthorizedKey.hasPrefix("ssh-") == false {
-				let keyURL = URL(fileURLWithPath: sshAuthorizedKey.expandingTildeInPath)
-
-				guard FileManager.default.fileExists(atPath: keyURL.path(percentEncoded: false)) else {
-					throw ServiceError(String(format: String(localized: "SSH authorized key file not found at %@"), keyURL.path(percentEncoded: false)))
-				}
-
-				service.sshAuthorizedKey = try String(contentsOf: keyURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+		for (name, var service) in compose.services {
+			guard let sshAuthorizedKey = service.sshAuthorizedKey, sshAuthorizedKey.hasPrefix("ssh-") == false else {
+				continue
 			}
 
-			return service
+			let keyURL = URL(fileURLWithPath: sshAuthorizedKey.expandingTildeInPath)
+
+			guard FileManager.default.fileExists(atPath: keyURL.path(percentEncoded: false)) else {
+				if isBuilt(compose.name, name) {
+					continue
+				}
+
+				throw ServiceError(String(format: String(localized: "SSH authorized key file not found at %@"), keyURL.path(percentEncoded: false)))
+			}
+
+			service.sshAuthorizedKey = try String(contentsOf: keyURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+			compose.services[name] = service
 		}
 
 		return compose

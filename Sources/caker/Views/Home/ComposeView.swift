@@ -420,6 +420,8 @@ struct ComposeView: View {
 					}
 				} catch {
 					DispatchQueue.main.async {
+						// `caked` can end without a reply after it deleted VMs
+						Self.forgetDeletedVirtualMachines(of: project)
 						onCancel?()
 						alertError(error)
 					}
@@ -437,19 +439,23 @@ struct ComposeView: View {
 			return
 		}
 
-		let storage = StorageLocation(runMode: .app)
-
-		for service in project.services {
-			let name = "compose-\(project.name)-\(service.name)"
-			let location = storage.location(name)
-
-			guard let document = AppState.shared.findVirtualMachineDocument(location.rootURL) else {
+		for url in Self.deletedVirtualMachines(of: project) {
+			guard let document = AppState.shared.findVirtualMachineDocument(url) else {
 				continue
 			}
 
 			document.setState(.deleted)
 			AppState.shared.removeVirtualMachineDocument(document.url)
 		}
+	}
+
+	/// The project's VMs whose directory no longer exists: a delete can be refused, or fail halfway.
+	static func deletedVirtualMachines(of project: ComposeReplyList.ComposeInfo) -> [URL] {
+		let storage = StorageLocation(runMode: .app)
+
+		return project.services
+			.map { storage.location("compose-\(project.name)-\($0.name)").rootURL }
+			.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) == false }
 	}
 
 	private func pollLoop() async {

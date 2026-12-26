@@ -1362,6 +1362,12 @@ extension VirtualMachineDocument {
 							}
 						} catch {
 							DispatchQueue.main.async {
+								// Say why and, if it is still up, let it be stopped again (the next one is forced)
+								if case .running = location.status {
+									self.setOtherState(status: .running, vncURL: self.vncURL)
+								}
+
+								alertError(error)
 								completionHandler?(error)
 							}
 						}

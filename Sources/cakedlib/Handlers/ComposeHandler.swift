@@ -134,6 +134,12 @@ public struct ComposeHandler {
 			}
 
 			for (serviceName, vmName, location, built) in toBoot {
+				// The builds take minutes: the VM may have been removed or replaced since it was queued
+				guard let config = try? location.loadConfig(), compose.installed[serviceName]?.instanceIdentifier == config.instanceID else {
+					warning.append(String(format: String(localized: "VM %@ not matched in compose name %@"), vmName, appName))
+					continue
+				}
+
 				let reply = operations.start(location, built, waitIPTimeout, runMode)
 
 				if Logger.LoggingLevel() > .info {
@@ -153,6 +159,17 @@ public struct ComposeHandler {
 		} catch {
 			return ComposeReplyUp(name: appName, success: false, reason: error.reason)
 		}
+	}
+
+	/// Whether `up` would only start the service: its VM exists and is the project's.
+	public static func isBuilt(service: String, of project: String, runMode: Utils.RunMode) -> Bool {
+		guard let installed = (try? Home(runMode: runMode).composeFileDatabase())?.get(project)?.installed[service],
+			let config = try? StorageLocation(runMode: runMode).find("compose-\(project)-\(service)").config()
+		else {
+			return false
+		}
+
+		return installed.instanceIdentifier == config.instanceID
 	}
 
 	/// `up` against the project registry: picks the entry to run against (`statusForUp`), runs it, and

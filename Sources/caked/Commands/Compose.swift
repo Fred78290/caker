@@ -105,8 +105,11 @@ struct ComposeUp: AsyncParsableCommand {
 	}
 
 	private func loadCompose() throws -> ComposeFile {
-		if let path = self.compose.file { return try ComposeFile.load(fromFile: path) }
-		return try ComposeFile.load()
+		// A VM already built is only started, so the key file it was built with may be gone
+		let isBuilt = { (project: String, service: String) in CakedLib.ComposeHandler.isBuilt(service: service, of: project, runMode: self.common.runMode) }
+
+		if let path = self.compose.file { return try ComposeFile.load(fromFile: path, isBuilt: isBuilt) }
+		return try ComposeFile.load(isBuilt: isBuilt)
 	}
 }
 
