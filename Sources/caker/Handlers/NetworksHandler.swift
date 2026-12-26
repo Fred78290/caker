@@ -103,12 +103,23 @@ extension NetworksHandler {
 		}
 	}
 
+	/// `startNetworkServices` for the sandboxed app: the same networks are started, each through `NSUserUnixTask`.
+	static func startNetworkServicesSandboxed(networks: [BridgeAttachement], runMode: Utils.RunMode) throws {
+		try startNetworkServices(networks: networks, runMode: runMode) { networkName, runMode in
+			let reply = startSandboxed(networkName: networkName, runMode: runMode)
+
+			if reply.started == false {
+				throw ServiceError(reply.reason)
+			}
+		}
+	}
+
 	private static func startSandboxed(networkName: String, runMode: Utils.RunMode) -> StartedNetworkReply {
 		do {
 			let socketURL = try vmnetEndpoint(networkName: networkName, runMode: runMode)
 
 			if socketURL.pidFile.isCakedRunning() {
-				return StartedNetworkReply(name: networkName, started: true, reason: String(localized: "Network \(networkName) already running"))
+				return StartedNetworkReply(name: networkName, started: true, reason: String(format: String(localized: "Network %@ already running"), networkName))
 			}
 
 			var arguments = ["networks", "start", networkName]
@@ -129,7 +140,7 @@ extension NetworksHandler {
 
 			try socketURL.pidFile.waitPID()
 
-			return StartedNetworkReply(name: networkName, started: true, reason: String(localized: "Network \(networkName) started"))
+			return StartedNetworkReply(name: networkName, started: true, reason: String(format: String(localized: "Network %@ started"), networkName))
 		} catch {
 			return StartedNetworkReply(name: networkName, started: false, reason: error.reason)
 		}

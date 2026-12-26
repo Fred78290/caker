@@ -715,7 +715,10 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try FileManager.default.removeItem(at: rootURL)
 	}
 
-	public func restartVirtualMachine(startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode) throws {
+	/// - Parameter startAgain: how a VM that had to be stopped is started again. The app passes its own, as sandboxed it can't run `caked` as a child process.
+	public func restartVirtualMachine(
+		startMode: StartHandler.StartMode, gcd: Bool, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode, startingWith startAgain: ((VMLocation) throws -> StartedReply)? = nil
+	) throws {
 		let config = try self.config()
 		let home = try Home(runMode: runMode)
 
@@ -724,25 +727,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			if pid.0 && pid.1 == Home.cakedCommandName {
 				if let pid = pid.2 {
-					if Bundle.isApplicationSandboxed {
-						guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
-							throw ServiceError(String(localized: "VM service is not running"))
-						}
+					try self.stopVMRun(pid, runMode: runMode)
 
-						let reply = try client.signal(signal: .shutdown)
-
-						if reply.success == false {
-							throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
-						}
-					} else {
-						if kill(pid, SIGINT) != 0 {
-							throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
-						}
-
-						removePID()
-					}
-
-					_ = StartHandler.startVM(
+					let started = try startAgain?(self) ?? StartHandler.startVM(
 						location: self,
 						screenSize: nil,
 						vncPassword: nil,
@@ -753,6 +740,10 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 						recoveryMode: false,
 						runMode: runMode,
 						promise: nil)
+
+					guard started.started else {
+						throw ServiceError(started.reason)
+					}
 				}
 			}
 		}
@@ -823,7 +814,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		guard case .running = self.status else {
-			throw ServiceError(String(localized: "VM \(name) is not running"))
+			throw ServiceError(String(format: String(localized: "VM %@ is not running"), name))
 		}
 
 		defer {
@@ -874,7 +865,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 	public func suspendVirtualMachine(runMode: Utils.RunMode) throws {
 		guard case .running = self.status else {
-			throw ServiceError(String(localized: "VM \(name) is not running"))
+			throw ServiceError(String(format: String(localized: "VM %@ is not running"), name))
 		}
 
 		let pid = pidFile.isPIDRunning()
@@ -899,7 +890,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode) throws {
+	/// - Parameter exitTimeout: how long `vmrun` may take to leave once its guest is down. The guest itself has no limit.
+	/// - Parameter currentProcess: the calling process. A test makes its stand-in for the app pass for it.
+	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode, exitTimeout: TimeInterval = 60, currentProcess: pid_t = getpid()) throws {
 		let config = try self.config()
 		let home = try Home(runMode: runMode)
 
@@ -908,27 +901,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		let pid = pidFile.isPIDRunning()
+		// Not the app running the VM itself (`Caker`), which stays
+		let vmrun = pid.running && pid.processName == Home.cakedCommandName ? pid.pid : nil
 
 		func killVMRun() throws {
-			if pid.0 && pid.1 == Home.cakedCommandName {
-				if Bundle.isApplicationSandboxed {
-					guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
-						throw ServiceError(String(localized: "VM service is not running"))
-					}
-
-					let reply = try client.signal(signal: .shutdown)
-
-					if reply.success == false {
-						throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
-					}
-				} else if let pid = pid.2 {
-					if kill(pid, SIGINT) != 0 {
-						throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
-					}
-					removePID()
-				}
+			if let vmrun {
+				try self.stopVMRun(vmrun, runMode: runMode)
 			}
 		}
+
+		// Whether the guest was asked to shut down, so it will be down without anything else being done
+		var guestAsked = false
 
 		if force || config.agent == false {
 			try killVMRun()
@@ -937,6 +920,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			do {
 				try client.shutdown().log()
+				guestAsked = true
 			} catch {
 				try killVMRun()
 			}
@@ -954,15 +938,41 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 				// The guest can also stop answering after the login
 				ssh.sessionTimeout = Self.sshAuthenticationTimeout * 1000
 				try ssh.execute("sudo shutdown now")
+				guestAsked = true
 			} else {
 				try killVMRun()
 			}
 		}
 
-		if pid.pid != getpid() {
-			while case .running = self.status {
+		// This process runs the VM itself (Caker) and removes `run.pid` once the guest is down. It hears of that on its main
+		// thread, which therefore can't be what waits for it
+		if guestAsked && pid.pid == currentProcess {
+			if Thread.isMainThread == false {
+				// Often enough not to miss the gap before another start, which records this same process
+				while self.readPID() == currentProcess {
+					Thread.sleep(forTimeInterval: 0.2)
+				}
+			}
+
+			return
+		}
+
+		// The guest takes as long as it needs to shut down: wait while the process that ran it holds `run.pid`.
+		// Another process recorded there is a start made meanwhile, which is not waited for.
+		if let processID = pid.pid, processID != currentProcess {
+			while self.readPID() == processID && Self.isRunning(processID) {
 				Thread.sleep(forTimeInterval: 1)
 			}
+		}
+
+		// The guest is down, but `vmrun` removes `run.pid` before it is done
+		if let vmrun, vmrun != currentProcess {
+			try self.waitForExit(ofProcess: vmrun, timeout: exitTimeout)
+		}
+
+		// A start made meanwhile has recorded its own process: keep that record
+		if let recorded = self.readPID(), recorded != pid.pid {
+			return
 		}
 
 		removePID()
@@ -1993,6 +2003,47 @@ extension VMLocation {
 		}
 
 		return nil
+	}
+
+	/// Asks the `vmrun` process `processID` to stop, and waits for it to be gone: asking returns at once, while the process
+	/// keeps the VM's disk, and removes `run.pid` once more as it exits.
+	private func stopVMRun(_ processID: pid_t, runMode: Utils.RunMode) throws {
+		if Bundle.isApplicationSandboxed {
+			guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
+				throw ServiceError(String(localized: "VM service is not running"))
+			}
+
+			let reply = try client.signal(signal: .shutdown)
+
+			if reply.success == false {
+				throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
+			}
+		} else if kill(processID, SIGINT) != 0 {
+			throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
+		}
+
+		// A `vmrun` stopping its own VM can't wait for itself
+		if processID != getpid() {
+			try self.waitForExit(ofProcess: processID, timeout: 60)
+		}
+	}
+
+	/// Waits for the process `processID` to be gone, then drops the PID file if it still names it. The file alone tells
+	/// nothing: `vmrun` removes it before it is done and again when it exits, and a later start may have written its own.
+	func waitForExit(ofProcess processID: pid_t, timeout: TimeInterval) throws {
+		let deadline = Date().addingTimeInterval(timeout)
+
+		while Self.isRunning(processID) {
+			guard Date() < deadline else {
+				throw ServiceError(String(format: String(localized: "VM %@ did not stop within the expected time"), self.name))
+			}
+
+			Thread.sleep(forTimeInterval: 0.2)
+		}
+
+		if self.readPID() == processID {
+			self.removePID()
+		}
 	}
 
 	/// Stops a temporary VM started by `caked vmrun` and waits for its process to exit, killing it if
