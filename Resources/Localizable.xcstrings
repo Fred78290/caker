@@ -25735,6 +25735,16 @@
         }
       }
     },
+    "VM %@ runs inside Caker and could not be stopped from here, stop it from its window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La VM %@ s'exécute dans Caker et n'a pas pu être arrêtée d'ici, arrêtez-la depuis sa fenêtre"
+          }
+        }
+      }
+    },
     "VM %@ does not have a VNC connection" : {
       "extractionState" : "manual",
       "localizations" : {

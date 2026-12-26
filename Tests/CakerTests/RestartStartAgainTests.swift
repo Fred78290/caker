@@ -312,6 +312,22 @@ final class RestartStartAgainTests: XCTestCase {
 		wait(for: [down, returned], timeout: 20, enforceOrder: true)
 	}
 
+	/// Only its guest can stop a VM the calling process runs itself. A stop that can't ask it must not say it
+	/// stopped: the VM would then be deleted while up.
+	func testAStopOfItsOwnVMThatCannotAskTheGuestFailsAndKeepsTheRecord() throws {
+		let app = try startApp()
+
+		defer { app.terminate() }
+
+		// No agent, then forced
+		for force in [false, true] {
+			XCTAssertThrowsError(try location.stopVirtualMachine(force: force, runMode: .user, currentProcess: app.processIdentifier))
+			XCTAssertEqual(location.readPID(), app.processIdentifier)
+		}
+
+		XCTAssertTrue(app.isRunning)
+	}
+
 	/// The app hears of its guest's stop on the main thread: waiting for it there would never end.
 	func testAStopOfItsOwnVMFromTheMainThreadKeepsTheRecord() throws {
 		let app = try startApp()

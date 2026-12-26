@@ -957,6 +957,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			return
 		}
 
+		// Only its guest can stop a VM this process runs itself: without that it is still up, so keep its record
+		if pid.pid == currentProcess && vmrun == nil {
+			throw ServiceError(String(format: String(localized: "VM %@ runs inside Caker and could not be stopped from here, stop it from its window"), name))
+		}
+
 		// The guest takes as long as it needs to shut down: wait while the process that ran it holds `run.pid`.
 		// Another process recorded there is a start made meanwhile, which is not waited for.
 		if let processID = pid.pid, processID != currentProcess {

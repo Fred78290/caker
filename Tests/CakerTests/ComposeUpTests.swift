@@ -63,11 +63,14 @@ final class ComposeUpTests: XCTestCase {
 		var events: [String] = []
 		var failingBuild: String? = nil
 		var failingStart: String? = nil
+		/// What someone else does while a VM builds.
+		var whileBuilding: ((String) -> Void)? = nil
 
 		var operations: ComposeHandler.VirtualMachineOperations {
 			ComposeHandler.VirtualMachineOperations(
 				build: { options, runMode in
 					self.events.append("build \(options.name)")
+					self.whileBuilding?(options.name)
 
 					if options.name == self.failingBuild {
 						return BuildedReply(name: options.name, builded: false, reason: "no disk space")
@@ -165,6 +168,26 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
 	}
 
+	/// Builds take minutes: a VM checked before them can be another one by the time it is started.
+	func testAVMReplacedWhileAnotherBuildsIsNotStarted() async throws {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+		let cache = try Self.makeVirtualMachine("compose-order-cache", runMode: .user)
+
+		status.installed["cache"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-order-cache")
+
+		recorder.whileBuilding = { name in
+			if name == "compose-order-db" {
+				try? "{\"instance-id\": \"i-another\"}".write(to: cache.cakeURL, atomically: true, encoding: .utf8)
+			}
+		}
+
+		let reply = await up(&status, recorder)
+
+		XCTAssertTrue(reply.reason.contains("compose-order-cache"), reply.reason)
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-db new", "start compose-order-web new"])
+	}
+
 	// MARK: - `.app` mode
 
 	/// The `caked` this test run was built with, next to the test bundle.
@@ -248,6 +271,38 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertEqual(unknown.reason, String(format: String(localized: "compose %@ not found"), "unregistered"))
 	}
 
+	/// A key file is only needed to build a VM: one removed since must not keep an existing VM from starting.
+	func testAppModeNeedsNoKeyFileForAVMAlreadyBuilt() async throws {
+		let caked = try builtCaked()
+		let missing = self.home.appendingPathComponent("removed.pub").path(percentEncoded: false)
+		var web = ComposeService()
+
+		web.image = "ubuntu:26.04"
+		web.sshAuthorizedKey = missing
+
+		// Refused before anything is built or started, which shows the file was let through
+		var bad = ComposeService()
+
+		bad.image = "alias:no-such-image"
+
+		let compose = ComposeFile(name: "keys", services: ["web": web, "bad": bad])
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: compose)
+
+		try Self.makeVirtualMachine("compose-keys-web", runMode: .app)
+		status.installed["web"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-keys-web")
+		try Home(runMode: .app).composeFileDatabase().upsert("keys", status)
+
+		let built = try await ComposeHandler.upWithCaked(compose: compose, services: [], waitIPTimeout: 1, replaceDefinition: true, runMode: .app, executable: caked)
+
+		XCTAssertFalse(built.success)
+		XCTAssertTrue(built.reason.contains("no-such-image"), built.reason)
+
+		let toBuild = try await ComposeHandler.upWithCaked(compose: ComposeFile(name: "newkeys", services: ["web": web]), services: [], waitIPTimeout: 1, replaceDefinition: true, runMode: .app, executable: caked)
+
+		XCTAssertFalse(toBuild.success)
+		XCTAssertTrue(toBuild.reason.contains("removed.pub"), toBuild.reason)
+	}
+
 	/// Stop and Delete, on a project whose VM is stopped: the real child stops nothing, then deletes the VM and
 	/// the registration.
 	func testAppModeStopsAndDeletesThroughCaked() async throws {
@@ -277,6 +332,16 @@ final class ComposeUpTests: XCTestCase {
 
 		XCTAssertFalse(again.success)
 		XCTAssertFalse(again.reason.isEmpty)
+	}
+
+	/// A refused delete must not close the window of a VM that is still there.
+	@MainActor func testOnlyTheDeletedVirtualMachinesAreForgotten() throws {
+		try Self.makeVirtualMachine("compose-half-kept", runMode: .app)
+
+		let services = ["kept", "gone"].map { ComposeServiceInfo(name: $0, image: "ubuntu:26.04", status: "", running: false) }
+		let deleted = ComposeView.deletedVirtualMachines(of: ComposeReplyList.ComposeInfo(name: "half", services: services))
+
+		XCTAssertEqual(deleted, [StorageLocation(runMode: .app).location("compose-half-gone").rootURL])
 	}
 
 	/// `caked` refuses to stop a VM the app runs itself: only those are picked for the app to stop, and never one
