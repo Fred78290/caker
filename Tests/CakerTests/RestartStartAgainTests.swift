@@ -66,8 +66,6 @@ final class RestartStartAgainTests: XCTestCase {
 			static void leave(int number) { sleep(2); signal(number, SIG_DFL); raise(number); }
 			int main(int argc, char **argv) { signal(SIGINT, leave); fclose(fopen(argv[1], "w")); sleep(60); return 0; }
 			"""
-		let ready = root.appendingPathComponent("ready").path(percentEncoded: false)
-
 		try program.write(to: source, atomically: true, encoding: .utf8)
 
 		let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
@@ -75,16 +73,7 @@ final class RestartStartAgainTests: XCTestCase {
 		compiler.waitUntilExit()
 		try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
 
-		vmrun = try Process.run(executable, arguments: [ready])
-
-		// A signal sent before the program listens would end it at once, and the tests would prove nothing
-		let deadline = Date().addingTimeInterval(10)
-
-		while FileManager.default.fileExists(atPath: ready) == false && Date() < deadline {
-			Thread.sleep(forTimeInterval: 0.05)
-		}
-
-		XCTAssertTrue(FileManager.default.fileExists(atPath: ready))
+		vmrun = try startStandIn(executable)
 		location = VMLocation(rootURL: vm)
 
 		try "\(vmrun.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
@@ -103,6 +92,31 @@ final class RestartStartAgainTests: XCTestCase {
 
 		Utils.resetHomeCache()
 		try? FileManager.default.removeItem(at: root)
+	}
+
+	private func startStandIn(_ executable: URL) throws -> Process {
+		let ready = executable.appendingPathExtension("ready").path(percentEncoded: false)
+		let process = try Process.run(executable, arguments: [ready])
+
+		// A signal sent before the program listens would end it at once, and the tests would prove nothing
+		let deadline = Date().addingTimeInterval(10)
+
+		while FileManager.default.fileExists(atPath: ready) == false && Date() < deadline {
+			Thread.sleep(forTimeInterval: 0.05)
+		}
+
+		XCTAssertTrue(FileManager.default.fileExists(atPath: ready))
+
+		return process
+	}
+
+	private func setAgentInstalled() throws {
+		try "{\"vncPassword\": \"vnc\", \"agent\": true}".write(to: location.rootURL.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+	}
+
+	private func stopAgent(_ server: Server) {
+		try? server.close().wait()
+		try? FileManager.default.removeItem(atPath: location.agentURL.path(percentEncoded: false))
 	}
 
 	private func restart(startingWith started: StartedReply) throws -> Int {
@@ -152,7 +166,7 @@ final class RestartStartAgainTests: XCTestCase {
 		let pidFile = location.pidFile
 		let asked = expectation(description: "The guest was asked to shut down")
 
-		try "{\"vncPassword\": \"vnc\", \"agent\": true}".write(to: location.rootURL.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+		try setAgentInstalled()
 
 		// What `vmrun` does once its guest is down: it removes `run.pid`, then takes a while to leave
 		let server = try startAgent(
@@ -162,16 +176,95 @@ final class RestartStartAgainTests: XCTestCase {
 				asked.fulfill()
 			})
 
-		defer {
-			try? server.close().wait()
-			try? FileManager.default.removeItem(atPath: location.agentURL.path(percentEncoded: false))
-		}
+		defer { stopAgent(server) }
 
 		try location.stopVirtualMachine(force: false, runMode: .user)
 
 		// Without the agent's answer the process is signalled instead, which is waited for too
 		wait(for: [asked], timeout: 0)
 		XCTAssertFalse(VMLocation.isRunning(processID))
+	}
+
+	func testAStopGivesUpOnAProcessThatStays() throws {
+		let processID = vmrun.processIdentifier
+		let pidFile = location.pidFile
+
+		try setAgentInstalled()
+
+		// The guest is down and `run.pid` is gone, but the process never leaves
+		let server = try startAgent(FakeAgent { try? FileManager.default.removeItem(at: pidFile) })
+
+		defer { stopAgent(server) }
+
+		let returned = expectation(description: "The stop returned")
+		var failure: Error?
+
+		DispatchQueue.global().async { [location] in
+			do {
+				try location!.stopVirtualMachine(force: false, runMode: .user, exitTimeout: 1)
+			} catch {
+				failure = error
+			}
+
+			returned.fulfill()
+		}
+
+		wait(for: [returned], timeout: 20)
+		XCTAssertNotNil(failure)
+		XCTAssertTrue(VMLocation.isRunning(processID))
+	}
+
+	func testAStopDoesNotFollowAStartMadeMeanwhile() throws {
+		let processID = vmrun.processIdentifier
+		let pidFile = location.pidFile
+
+		try setAgentInstalled()
+
+		let server = try startAgent(
+			FakeAgent {
+				// The record of a start made as soon as the guest was down
+				try? "\(getpid())".write(to: pidFile, atomically: true, encoding: .utf8)
+				kill(processID, SIGINT)
+			})
+
+		defer { stopAgent(server) }
+
+		try location.stopVirtualMachine(force: false, runMode: .user)
+
+		XCTAssertFalse(VMLocation.isRunning(processID))
+		XCTAssertEqual(location.readPID(), getpid())
+	}
+
+	/// The app running the VM itself stays once its guest is down: only `run.pid` tells.
+	func testAStopOfAVMTheAppRunsWaitsForItsRecordToGo() throws {
+		let executable = root.appendingPathComponent(Home.cakerCommandName)
+
+		try FileManager.default.copyItem(at: root.appendingPathComponent("caked"), to: executable)
+
+		let app = try startStandIn(executable)
+
+		defer { app.terminate() }
+
+		let pidFile = location.pidFile
+
+		try "\(app.processIdentifier)".write(to: pidFile, atomically: true, encoding: .utf8)
+		try setAgentInstalled()
+
+		let removed = expectation(description: "The app removed its record")
+		let server = try startAgent(
+			FakeAgent {
+				DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+					removed.fulfill()
+					try? FileManager.default.removeItem(at: pidFile)
+				}
+			})
+
+		defer { stopAgent(server) }
+
+		try location.stopVirtualMachine(force: false, runMode: .user)
+
+		wait(for: [removed], timeout: 0)
+		XCTAssertTrue(app.isRunning)
 	}
 
 	private func startAgent(_ agent: FakeAgent) throws -> Server {
