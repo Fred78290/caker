@@ -262,15 +262,94 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public var agentURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
+		return socketURL(name: "agent")
 	}
 
 	public var serviceURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "svc")
+		return socketURL(name: "svc")
 	}
 
 	public var seamlessSocketURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "smls")
+		return socketURL(name: "smls")
+	}
+
+	private func socketURL(name: String) -> URL {
+		rootURL.resolvingSymlinksInPath().socketPath(name: name, shortenedName: CakeConfig.storedShortName(directory: rootURL))
+	}
+
+	/// Gives the VM a short name no other VM has: one created before short names has none, and a folder copied by hand carries
+	/// the original's. Only while it isn't running: whoever talks to a running VM looks for its sockets where that one made them.
+	public func assignShortName() throws {
+		// Under the lock of the saves: two starts at once must not give it two names, nor a save undo this one. Not a lock on
+		// the folder: a build holds that while it starts the VM
+		try CakeConfig.withCakeLock(directory: rootURL) {
+			let process = pidFile.isPIDRunning([Home.cakedCommandName, Home.cakerCommandName])
+
+			guard process.running == false || process.pid == getpid() else {
+				return
+			}
+
+			let claims = try Utils.getHome(runMode: Utils.RunMode.current).appendingPathComponent("shortnames", isDirectory: true)
+
+			try FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
+
+			// One start at a time, from judging who has a name to writing it in `cake.json`: until it is there, the claim of
+			// a new name looks left over
+			let lock = try FileLock(lockURL: claims)
+
+			try lock.lock()
+
+			defer {
+				try? lock.unlock()
+			}
+
+			if let current = CakeConfig.storedShortName(directory: rootURL), try claimShortName(current, in: claims) {
+				return
+			}
+
+			var shortName = CakeConfig.newShortName()
+
+			while try claimShortName(shortName, in: claims) == false {
+				shortName = CakeConfig.newShortName()
+			}
+
+			try CakeConfig.storeShortName(shortName, directory: rootURL)
+
+			// Not set on it, so that it goes on taking the name from the folder
+			self.cachedConfig?.refreshShortName(directory: rootURL)
+		}
+	}
+
+	/// Takes `shortName` for this VM, wherever its folder is: `claims` keeps, per name, the folder of the VM that has it.
+	/// False when another VM, still there with that name, has it, or when that can't be ruled out: a VM that isn't running
+	/// can always take another one. Only under the lock of `claims`.
+	private func claimShortName(_ shortName: String, in claims: URL) throws -> Bool {
+		let claim = claims.appendingPathComponent(shortName, isDirectory: false)
+		let own = rootURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+
+		if FileManager.default.fileExists(atPath: claim.path(percentEncoded: false)) {
+			guard let owner = try? String(contentsOf: claim, encoding: .utf8) else {
+				return false
+			}
+
+			if owner == own {
+				return true
+			}
+
+			let folder = URL(fileURLWithPath: owner, isDirectory: true)
+			let config = folder.appendingPathComponent(ConfigFileName.cake.rawValue).path(percentEncoded: false)
+
+			// Its VM is still there and has the name, or can't be asked. Otherwise it was removed, moved or renamed
+			if FileManager.default.fileExists(atPath: config),
+				FileManager.default.isReadableFile(atPath: config) == false || CakeConfig.storedShortName(directory: folder) == shortName
+			{
+				return false
+			}
+		}
+
+		try own.write(to: claim, atomically: true, encoding: .utf8)
+
+		return true
 	}
 
 	public var name: String {
@@ -507,13 +586,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			try FileManager.default.copyItem(at: self.cdromISO, to: target.cdromISO)
 		}
 
+		let config = try CakeConfig(location: target.rootURL)
+
+		// A copy is another VM, with sockets of its own
+		config.shortName = CakeConfig.newShortName()
+
 		// The copy's disk is its own `disk.img`: its config must not keep naming this VM's disk
 		if forgetRootDisk {
-			let config = try CakeConfig(location: target.rootURL)
-
 			config.rootDisk = nil
-			try config.save()
 		}
+
+		try config.save()
 
 		return target
 	}

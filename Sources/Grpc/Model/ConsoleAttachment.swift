@@ -66,17 +66,17 @@ public struct ConsoleAttachment: CustomStringConvertible, ExpressibleByArgument,
 		}
 	}
 
-	public func consoleURL(vmDir: URL) throws -> URL? {
-		return try self.consoleURL.consoleURL(vmDir: vmDir)
+	public func consoleURL(vmDir: URL, shortenedName: String? = nil) throws -> URL? {
+		return try self.consoleURL.consoleURL(vmDir: vmDir, shortenedName: shortenedName)
 	}
 }
 
 extension String {
-	public func consoleURL(vmDir: URL) throws -> URL? {
+	public func consoleURL(vmDir: URL, shortenedName: String? = nil) throws -> URL? {
 		if self == "file" {
 			return vmDir.appendingPathComponent("console.log")
 		} else if self == "unix" {
-			return vmDir.socketPath(name: "console")
+			return vmDir.socketPath(name: "console", shortenedName: shortenedName)
 		} else {
 			return URL(string: self)
 		}

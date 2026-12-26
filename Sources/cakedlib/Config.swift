@@ -69,6 +69,8 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		var loaded: Bool = false
 		/// This copy set the agent's credentials itself and has not saved them yet.
 		var agentCredentialsChanged: Bool = false
+		/// Same, for the VM's short name.
+		var shortNameChanged: Bool = false
 
 		var serializedRepresentation: Data? {
 			self.data.jsonData
@@ -460,6 +462,55 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		get { self.cake["imdsMacAddress"] as? String }
 	}
 
+	/// Stands for the VM in the paths of its sockets when those in its folder are too long (see `URL.socketPath`).
+	public var shortName: String? {
+		set {
+			self.cake["shortName"] = newValue
+			self.cake.shortNameChanged = true
+		}
+		get { self.cake["shortName"] as? String }
+	}
+
+	public static func newShortName() -> String {
+		String(UUID().uuidString.prefix(8)).lowercased()
+	}
+
+	/// Read from disk, as another process may just have set it. Only a name `newShortName` can make: it goes into the path of
+	/// a socket, and the `cake.json` of a pulled image is someone else's.
+	public static func storedShortName(directory: URL) -> String? {
+		guard let data = try? Data(contentsOf: directory.appendingPathComponent(ConfigFileName.cake.rawValue)),
+			let cake = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			let shortName = cake["shortName"] as? String, shortName.utf8.count == 8, shortName.allSatisfy({ "0123456789abcdef".contains($0) })
+		else {
+			return nil
+		}
+
+		return shortName
+	}
+
+	/// Writes the short name alone in the folder's `cake.json`, the rest staying as it is there. Under `withCakeLock`.
+	static func storeShortName(_ shortName: String, directory: URL) throws {
+		let url = directory.appendingPathComponent(ConfigFileName.cake.rawValue)
+		let cake = try Config(contentsOf: url)
+
+		cake["shortName"] = shortName
+		try cake.save(to: url)
+	}
+
+	/// Runs `body` while no save and no short name is being written to the folder's `cake.json`. Without the file, or where it
+	/// can't be locked, `body` runs unlocked. `body` must not come here again for the same folder.
+	static func withCakeLock<T>(directory: URL, _ body: () throws -> T) rethrows -> T {
+		let lock = try? FileLock(lockURL: directory.appendingPathComponent(ConfigFileName.cake.rawValue))
+
+		try? lock?.lock()
+
+		defer {
+			try? lock?.unlock()
+		}
+
+		return try body()
+	}
+
 	/// The compose project/service this VM belongs to, set by `CakedLib.ComposeHandler.up(...)` right
 	/// after (re)starting it. Lets the compose DNS resolver (`Sources/caked/ComposeDNS/`) identify a
 	/// service unambiguously — reading these back is more reliable than re-splitting the VM's own
@@ -565,6 +616,8 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.locationURL = location
 		self.config = Config()
 		self.cake = Config()
+
+		self.shortName = Self.newShortName()
 		self.version = 1
 		self.os = os
 		self.diskFormat = diskFormat
@@ -617,6 +670,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.config = try Config(contentsOf: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		self.cake = Config()
 
+		self.shortName = Self.newShortName()
 		self.rootDisk = options.root
 		self.diskFormat = options.diskFormat
 		self.configuredUser = options.user
@@ -720,15 +774,31 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.cake["agentCA"] = stored.ca
 	}
 
-	public func save() throws {
-		// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
-		if self.cake.dirty, self.cake.loaded {
-			self.refreshAgentCredentials(directory: self.locationURL)
+	/// Takes the short name of the folder's `cake.json`, unless this copy set its own: this copy may be older than the name
+	/// the VM has now, or have been made from settings that don't carry it.
+	public func refreshShortName(directory: URL) {
+		guard self.cake.shortNameChanged == false, let stored = Self.storedShortName(directory: directory) else {
+			return
 		}
 
-		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
-		try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
-		self.cake.agentCredentialsChanged = false
+		self.cake["shortName"] = stored
+	}
+
+	public func save() throws {
+		// Locked from the reading of the folder's values to the writing: a name given in between must not be written over
+		try Self.withCakeLock(directory: self.locationURL) {
+			// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
+			// or the short name
+			if self.cake.dirty, self.cake.loaded {
+				self.refreshAgentCredentials(directory: self.locationURL)
+				self.refreshShortName(directory: self.locationURL)
+			}
+
+			try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
+			try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
+			self.cake.agentCredentialsChanged = false
+			self.cake.shortNameChanged = false
+		}
 	}
 
 	public func fileWrapper() throws -> FileWrapper {
@@ -1236,7 +1306,7 @@ extension VirtualMachineConfiguration {
 
 	public func consoleAttachment() throws -> URL? {
 		if let console = self.console {
-			return try console.consoleURL(vmDir: self.locationURL)
+			return try console.consoleURL(vmDir: self.locationURL, shortenedName: CakeConfig.storedShortName(directory: self.locationURL))
 		}
 
 		return nil

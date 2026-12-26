@@ -53,6 +53,9 @@ extension StartHandler {
 			return StartedReply(name: location.name, ip: ip, started: true, reason: String(localized: "VM started"))
 		}
 
+		// Before `vmrun`, so that both look for its sockets at the same place
+		try location.assignShortName()
+
 		let config: CakeConfig = try location.config()
 		var arguments: [String] = ["fork", "vmrun", location.configURL.absoluteURL.path(percentEncoded: false), "--log-level=\(Logger.LoggingLevel().rawValue)"]
 		try NetworksHandler.startNetworkServicesSandboxed(networks: config.qualifiedNetworks, runMode: runMode)
