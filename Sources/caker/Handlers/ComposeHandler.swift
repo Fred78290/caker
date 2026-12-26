@@ -5,9 +5,10 @@
 //  Created by Frederic BOLTZ on 27/09/2026.
 //
 
+import CakeAgentLib
+import CakedLib
 import Foundation
 import GRPCLib
-import CakedLib
 import Yams
 
 /// Thin client-side wrapper around the `compose` RPC, mirroring `RemoteHandler.swift`'s dual
@@ -20,7 +21,8 @@ import Yams
 /// take a `runMode:` directly and read/write `Home(runMode:).composeFileDatabase()` on disk, exactly
 /// like `CakedLib.RemoteHandler.listRemote(runMode:)`/`Home(runMode:).remoteDatabase()` already do.
 /// So Compose must keep working when `ConnectionManager.connectionMode == .app` (VMs embedded
-/// in-process, no separate `caked`), unlike the Tasks sidebar category.
+/// in-process, no separate `caked`), unlike the Tasks sidebar category. There, only `list` and `ps`, which
+/// just read, are done in this process: `up`, `down` and `rm` run `caked compose …` as a child process.
 ///
 /// Named `ComposeHandler` to match this codebase's `<Foo>Handler.swift` convention — this collides
 /// with the server-side `Sources/caked/Handlers/ComposeHandler.swift` and the plain-logic
@@ -46,14 +48,11 @@ extension ComposeHandler {
 	///
 	/// `replaceDefinition` says whether `compose` also replaces an
 	/// already-registered project's stored definition: `true` for a user-authored definition (the
-	/// editor), `false` for the sidebar/menu-bar "Start" action, whose `compose` is only the lossy
-	/// name-and-image reconstruction — see `statusForUp(database:compose:replaceDefinition:)`. It is
-	/// sent to `caked` too (`replaceDefinition` on the request), which applies the same rule.
+	/// editor), `false` to keep the registered one — see `statusForUp(database:compose:replaceDefinition:)`.
+	/// It is sent to `caked` too (`replaceDefinition` on the request), which applies the same rule.
 	public static func up(client: CakedServiceClient?, compose: ComposeFile, services: [String] = [], waitIPTimeout: Int = 180, replaceDefinition: Bool = true, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
 		guard let client else {
-			let database = try Home(runMode: runMode).composeFileDatabase()
-
-			return try await self.up(database: database, compose: compose, replaceDefinition: replaceDefinition, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode)
+			return try await upWithCaked(compose: compose, services: services, waitIPTimeout: waitIPTimeout, replaceDefinition: replaceDefinition, runMode: runMode)
 		}
 
 		let composeDatas = try Data(YAMLEncoder().encode(compose).utf8)
@@ -69,6 +68,144 @@ extension ComposeHandler {
 			}).response.get().compose.up)
 	}
 
+	/// `up` of a definition in `.app` mode: `caked compose up --file` on a copy of it written to the cake home
+	/// (which the sandboxed `caked` can read too). `executable` is for tests; the app runs the `caked` it embeds.
+	static func upWithCaked(compose: ComposeFile, services: [String], waitIPTimeout: Int, replaceDefinition: Bool, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyUp {
+		let home = try Home(runMode: runMode)
+
+		// `up --file` always replaces the registered definition with the file's, so a caller that must keep the
+		// registered one starts it by name.
+		if try replaceDefinition == false && home.composeFileDatabase().get(compose.name) != nil {
+			return try await upWithCaked(name: compose.name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, executable: executable)
+		}
+
+		let composeFile = home.temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString).yml")
+
+		defer {
+			try? FileManager.default.removeItem(at: composeFile)
+		}
+
+		// Only the user can read it: a definition can carry passwords.
+		let data = try Data(YAMLEncoder().encode(compose).utf8)
+
+		guard FileManager.default.createFile(atPath: composeFile.path(percentEncoded: false), contents: data, attributes: [.posixPermissions: 0o600]) else {
+			throw ServiceError(String(format: String(localized: "Unable to write %@"), composeFile.path(percentEncoded: false)))
+		}
+
+		return try await runCompose("up", ["--file=\(composeFile.path(percentEncoded: false))", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable)
+	}
+
+	/// `up` of a registered project in `.app` mode: `caked compose up --name`.
+	static func upWithCaked(name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyUp {
+		try await runCompose("up", ["--name=\(name)", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable)
+	}
+
+	/// `down` in `.app` mode: `caked compose down`.
+	static func downWithCaked(name: String, services: [String], force: Bool, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyDown {
+		var options = ["--name=\(name)"]
+
+		if force {
+			options.append("--force")
+		}
+
+		return try await runCompose("down", options, services: services, runMode: runMode, executable: executable)
+	}
+
+	/// `rm` in `.app` mode: `caked compose rm`, which also updates the registry.
+	static func rmWithCaked(name: String, services: [String], stop: Bool, force: Bool, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyDelete {
+		var options = ["--name=\(name)"]
+
+		if stop {
+			options.append("--stop")
+		}
+
+		if force {
+			options.append("--force")
+		}
+
+		return try await runCompose("rm", options, services: services, runMode: runMode, executable: executable)
+	}
+
+	/// The services whose VM this app runs itself: one started from its window.
+	static func servicesRunByTheApp(_ status: ComposeFileDatabase.ComposeFileStatus, services: [String], runMode: Utils.RunMode) -> [String] {
+		let storage = StorageLocation(runMode: runMode)
+
+		return status.composeFile.services.keys.filter { service in
+			(services.isEmpty || services.contains(service)) && (try? storage.find("compose-\(status.composeFile.name)-\(service)"))?.status == .running(.caker)
+		}.sorted()
+	}
+
+	/// `caked` refuses to stop a VM the app runs itself, so the app stops those before it hands the rest to
+	/// `caked`. Nil when it runs none.
+	private static func stopServicesRunByTheApp(_ status: ComposeFileDatabase.ComposeFileStatus, services: [String], force: Bool, runMode: Utils.RunMode) -> ComposeReplyDown? {
+		let own = servicesRunByTheApp(status, services: services, runMode: runMode)
+
+		// An empty list would mean every service
+		return own.isEmpty ? nil : self.down(compose: status, services: own, force: force, runMode: runMode)
+	}
+
+	/// Runs `caked compose <command>` as a child process. Its result comes back in a file.
+	private static func runCompose<Reply: Decodable>(_ command: String, _ options: [String], services: [String], runMode: Utils.RunMode, executable: URL?) async throws -> Reply {
+		let replyFile = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString).reply.json")
+
+		defer {
+			try? FileManager.default.removeItem(at: replyFile)
+		}
+
+		var arguments = ["compose", command] + options + [
+			"--log-level=\(Logger.LoggingLevel().rawValue)",
+			"--reply-file=\(replyFile.path(percentEncoded: false))",
+		]
+
+		if runMode == .system {
+			arguments.append("--system")
+		}
+
+		if services.isEmpty == false {
+			arguments.append("--")
+			arguments.append(contentsOf: services)
+		}
+
+		var launchError: Error? = nil
+
+		do {
+			try await run(executable ?? Bundle.main.caked(), command: command, arguments: arguments, runMode: runMode)
+		} catch {
+			launchError = error
+		}
+
+		// A reply is the result even when `caked` then exited with an error: it says why.
+		if let data = try? Data(contentsOf: replyFile), let reply = try? JSONDecoder().decode(Reply.self, from: data) {
+			return reply
+		}
+
+		throw launchError ?? ServiceError(String(format: String(localized: "caked compose %@ ended without a reply"), command))
+	}
+
+	/// Waits for `executable` to exit; its output goes to the app's own.
+	private static func run(_ executable: URL, command: String, arguments: [String], runMode: Utils.RunMode) async throws {
+		if Bundle.mustUseUnixTask {
+			try await Bundle.runExecutableWithUnixTask(executable, with: arguments, standardInput: FileHandle.nullDevice, standardOutput: FileHandle.standardOutput, standardError: FileHandle.standardError)
+
+			return
+		}
+
+		try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+			do {
+				try Bundle.runExecutable(executable, with: arguments, standardInput: FileHandle.nullDevice, runMode: runMode) { error in
+					if let error {
+						// Not `error` itself: the description `runExecutable` puts in it isn't a string.
+						continuation.resume(throwing: ServiceError(String(format: String(localized: "caked compose %@ exited with status %ld"), command, (error as NSError).code)))
+					} else {
+						continuation.resume()
+					}
+				}
+			} catch {
+				continuation.resume(throwing: error)
+			}
+		}
+	}
+
 	/// Starts an already-registered compose project by name (sidebar/menu-bar "Start" action, and
 	/// the moral equivalent of `compose up -n <name>`), without loading a compose file on disk.
 	///
@@ -76,15 +213,7 @@ extension ComposeHandler {
 	/// only requests "start what is already registered under this name".
 	public static func up(client: CakedServiceClient?, name: String, services: [String] = [], waitIPTimeout: Int = 180, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
 		guard let client else {
-			let database = try Home(runMode: runMode).composeFileDatabase()
-
-			return try await CakedLib.ComposeHandler.up(
-				database: database,
-				name: name,
-				services: services,
-				waitIPTimeout: waitIPTimeout,
-				runMode: runMode
-			)
+			return try await upWithCaked(name: name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode)
 		}
 
 		return try await ComposeReplyUp(
@@ -107,7 +236,13 @@ extension ComposeHandler {
 				return ComposeReplyDown(name: name, success: false, reason: String(format: String(localized: "compose %@ not found"), name))
 			}
 
-			return self.down(compose: status, services: services, force: force, runMode: runMode)
+			if let reply = stopServicesRunByTheApp(status, services: services, force: force, runMode: runMode), reply.success == false {
+				return reply
+			}
+
+			return try Task.sync {
+				try await downWithCaked(name: name, services: services, force: force, runMode: runMode)
+			}
 		}
 
 		return try ComposeReplyDown(
@@ -147,19 +282,17 @@ extension ComposeHandler {
 		guard let client else {
 			let database = try Home(runMode: runMode).composeFileDatabase()
 
-			guard var status = database.get(name) else {
+			guard let status = database.get(name) else {
 				return ComposeReplyDelete(name: name, success: false, reason: String(format: String(localized: "compose %@ not found"), name))
 			}
 
-			let reply = self.rm(compose: &status, services: services, stop: stop, force: force, runMode: runMode)
-
-			if status.installed.isEmpty {
-				_ = try? database.remove(name)
-			} else {
-				try? database.upsert(name, status)
+			if stop, let reply = stopServicesRunByTheApp(status, services: services, force: force, runMode: runMode), reply.success == false {
+				return ComposeReplyDelete(name: name, success: false, reason: reply.reason)
 			}
 
-			return reply
+			return try Task.sync {
+				try await rmWithCaked(name: name, services: services, stop: stop, force: force, runMode: runMode)
+			}
 		}
 
 		return try ComposeReplyDelete(

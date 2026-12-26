@@ -16,13 +16,38 @@ public struct ComposeHandler {
 	private static let builtinNetworks: Set<String> = ["nat", "host", "none"]
 	// MARK: - Up
 
-	/// Provisions missing compose networks then starts or creates each service in depends_on order.
-	/// `output` is called with each rendered result line as it is produced.
+	/// What `up` does with a VM. Building and starting real ones takes minutes, so tests replace them.
+	struct VirtualMachineOperations {
+		var build: (BuildOptions, Utils.RunMode) async -> BuildedReply
+		/// `built` is true for a VM this `up` has just built.
+		var start: (_ location: VMLocation, _ built: Bool, _ waitIPTimeout: Int, _ runMode: Utils.RunMode) -> StartedReply
+
+		static let live = VirtualMachineOperations(
+			build: { options, runMode in
+				await BuildHandler.build(options: options, runMode: runMode, progressHandler: ProgressObserver.progressHandler)
+			},
+			start: { location, built, waitIPTimeout, runMode in
+				// A VM that is already running never fulfills the promise `startVM(on:)` makes, so only one just built gets it.
+				if built {
+					return StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+				}
+
+				return StartHandler.startVM(location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+			}
+		)
+	}
+
+	/// Provisions missing compose networks, builds every service's VM that doesn't exist yet, then starts them
+	/// all in depends_on order: nothing starts until everything is built.
 	///
 	/// `changedServices` names services whose definition just changed but whose VM already exists: `up` only
 	/// ever *starts* such a VM (its hardware, disk, network and cloud-init are fixed when it is built), so each
 	/// gets a warning saying the edit did not take effect rather than silently doing nothing.
 	public static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode) async -> ComposeReplyUp {
+		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, operations: .live)
+	}
+
+	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, operations: VirtualMachineOperations) async -> ComposeReplyUp {
 		let appName = compose.composeFile.name
 		let storage = StorageLocation(runMode: runMode)
 		var warning: [String] = []
@@ -36,6 +61,9 @@ public struct ComposeHandler {
 			for (_, serviceSpec) in toStart {
 				_ = try serviceSpec.validatedImageAlias()
 			}
+
+			// The VMs to start, in depends_on order, once every one of them exists.
+			var toBoot: [(serviceName: String, vmName: String, location: VMLocation, built: Bool)] = []
 
 			for (serviceName, serviceSpec) in toStart {
 				let vmName = "compose-\(appName)-\(serviceName)"
@@ -53,29 +81,7 @@ public struct ComposeHandler {
 							config.composeService = serviceName
 							try? config.save()
 
-							let reply = StartHandler.startVM(
-								location: location,
-								screenSize: nil,
-								vncPassword: nil,
-								vncPort: nil,
-								waitIPTimeout: waitIPTimeout,
-								startMode: .background,
-								gcd: false,
-								recoveryMode: false,
-								runMode: runMode
-							)
-							
-							if Logger.LoggingLevel() > .info {
-								print(Format.text.render(reply))
-							}
-							
-							if reply.started == false {
-								return ComposeReplyUp(name: appName, success: false, reason: String(format: String(localized: "Compose failed to start %@, %@"), serviceName, reply.reason))
-							}
-
-							if changedServices.contains(serviceName) {
-								warning.append(String(format: String(localized: "Service %@ changed in the compose file, but its VM %@ already exists: it was only started, not rebuilt. Remove it (compose rm) and run compose up again to apply the change."), serviceName, vmName))
-							}
+							toBoot.append((serviceName, vmName, location, false))
 						} else {
 							warning.append(String(format: String(localized: "VM %@ not matched in compose name %@"), vmName, appName))
 						}
@@ -97,74 +103,49 @@ public struct ComposeHandler {
 
 				try buildOpts.options.validate(remote: false)
 
-				let vmExistedBeforeBuild = storage.exists(vmName)
-				let reply: LaunchReply
-
-				if vmExistedBeforeBuild {
-					reply = LaunchReply(name: vmName, ip: String.empty, launched: false, reason: String(localized: "VM already exists"))
-				} else {
-					let build = await BuildHandler.build(options: buildOpts.options, runMode: runMode, progressHandler: ProgressObserver.progressHandler)
-
-					if build.builded == false {
-						reply = LaunchReply(name: vmName, ip: String.empty, launched: false, reason: build.reason)
-					} else {
-						// Tag before starting, not after: `StartHandler.startVM` below is what fires
-						// `VMLifecycleHooks.notify(.started(...))`, and `ComposeDNSCoordinator` reads
-						// `composeProject`/`composeService` straight back off the on-disk `CakeConfig` in
-						// response to that event. Tagging only after start returns (as this used to, via
-						// `LaunchHandler.buildAndLaunchVM`'s single combined build+start call) meant the
-						// coordinator's very first read — on a service's *first* `compose up` — always found
-						// the tags still unset, silently skipping DNS registration until the VM was later
-						// restarted (the "already installed" branch above already tags before starting).
-						if let location = try? storage.find(vmName), let config = try? location.config() {
-							config.composeProject = appName
-							config.composeService = serviceName
-							try? config.save()
-						}
-
-						do {
-							let startReply = try StartHandler.startVM(
-								on: Utilities.group.next(),
-								location: storage.find(vmName),
-								screenSize: nil,
-								vncPassword: nil,
-								vncPort: nil,
-								waitIPTimeout: waitIPTimeout,
-								startMode: .background,
-								gcd: false,
-								recoveryMode: false,
-								runMode: runMode
-							)
-
-							reply = LaunchReply(name: startReply.name, ip: startReply.ip, launched: startReply.started, reason: startReply.reason)
-						} catch {
-							reply = LaunchReply(name: vmName, ip: String.empty, launched: false, reason: error.reason)
-						}
-					}
+				// Never build over, or adopt, a VM that was already there: a name clash with someone else's VM.
+				if storage.exists(vmName) {
+					return buildFailure(appName: appName, vmName: vmName, reason: String(localized: "VM already exists"))
 				}
+
+				let build = await operations.build(buildOpts.options, runMode)
+
+				// Recorded as soon as it exists, built completely or not: if it isn't, a later failure (of this build,
+				// of another one or of a start) leaves a VM that the next `up` tries to build again and refuses with
+				// "VM already exists" forever, while `down`/`rm` (which only act on recorded VMs) can't clean it up.
+				if let location = try? storage.find(vmName), let config = try? location.config() {
+					// Tagged before any start: `StartHandler` fires `VMLifecycleHooks.notify(.started(...))`, and
+					// `ComposeDNSCoordinator` reads `composeProject`/`composeService` straight back off the on-disk
+					// `CakeConfig` in response to that event.
+					if build.builded {
+						config.composeProject = appName
+						config.composeService = serviceName
+						try? config.save()
+					}
+
+					compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
+				}
+
+				if build.builded == false {
+					return buildFailure(appName: appName, vmName: vmName, reason: build.reason)
+				}
+
+				try toBoot.append((serviceName, vmName, storage.find(vmName), true))
+			}
+
+			for (serviceName, vmName, location, built) in toBoot {
+				let reply = operations.start(location, built, waitIPTimeout, runMode)
 
 				if Logger.LoggingLevel() > .info {
 					print(Format.text.render(reply))
 				}
 
-				if reply.launched == false {
-					// `reply.launched` is `false` both when the build failed and when the VM was built fine
-					// but could not be *started* (e.g. no IP within `waitIPTimeout`). In the
-					// second case the VM now exists on disk: if it isn't recorded as this project's, the next
-					// `up` skips the "already installed" branch, tries to build the same name again and fails
-					// with "VM already exists" forever, while `down`/`rm` (which only act on recorded VMs)
-					// can't clean it up either. Only adopt a VM this call created — never one that was
-					// already there (a name clash with someone else's VM makes the same call fail too).
-					if vmExistedBeforeBuild == false, let location = try? storage.find(vmName), let config = try? location.config() {
-						compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
-					}
+				if reply.started == false {
+					return ComposeReplyUp(name: appName, success: false, reason: String(format: String(localized: "Compose failed to start %@, %@"), serviceName, reply.reason))
+				}
 
-					return ComposeReplyUp(name: appName, success: false, reason: reply.reason)
-				} else {
-					let location = try storage.find(vmName)
-					let config = try location.config()
-
-					compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
+				if built == false && changedServices.contains(serviceName) {
+					warning.append(String(format: String(localized: "Service %@ changed in the compose file, but its VM %@ already exists: it was only started, not rebuilt. Remove it (compose rm) and run compose up again to apply the change."), serviceName, vmName))
 				}
 			}
 
@@ -175,7 +156,7 @@ public struct ComposeHandler {
 	}
 
 	/// `up` against the project registry: picks the entry to run against (`statusForUp`), runs it, and
-	/// persists whatever was launched — even on partial failure, so the next `up` doesn't try to re-create
+	/// persists whatever was built — even on partial failure, so the next `up` doesn't try to re-create
 	/// VMs that now exist. The single implementation behind `caked compose up`, the daemon's `Up` RPC and
 	/// the app's local mode, which used to each carry their own copy of this sequence.
 	///
@@ -519,6 +500,14 @@ public struct ComposeHandler {
 	}
 
 	// MARK: - Private
+
+	private static func buildFailure(appName: String, vmName: String, reason: String) -> ComposeReplyUp {
+		if Logger.LoggingLevel() > .info {
+			print(Format.text.render(LaunchReply(name: vmName, ip: String.empty, launched: false, reason: reason)))
+		}
+
+		return ComposeReplyUp(name: appName, success: false, reason: reason)
+	}
 
 	/// Validates that every declared compose network actually resolves to something a VM can
 	/// attach to. `driver: bridge` here always means a real bridged/physical network attachment
