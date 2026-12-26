@@ -890,7 +890,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode) throws {
+	/// - Parameter exitTimeout: how long `vmrun` may take to leave once its guest is down. The guest itself has no limit.
+	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode, exitTimeout: TimeInterval = 60) throws {
 		let config = try self.config()
 		let home = try Home(runMode: runMode)
 
@@ -899,7 +900,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		let pid = pidFile.isPIDRunning()
-		// Not the app running the VM itself (`caker`), which stays
+		// Not the app running the VM itself (`Caker`), which stays
 		let vmrun = pid.running && pid.processName == Home.cakedCommandName ? pid.pid : nil
 
 		func killVMRun() throws {
@@ -937,16 +938,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
-		if let vmrun, vmrun != getpid() {
-			// Follow the process that was stopped, not a replacement PID a concurrent start may have recorded.
-			while Self.isRunning(vmrun) {
+		// The guest takes as long as it needs to shut down: wait while the process that ran it holds `run.pid`.
+		// Another process recorded there is a start made meanwhile, which is not waited for.
+		if let processID = pid.pid, processID != getpid() {
+			while self.readPID() == processID && Self.isRunning(processID) {
 				Thread.sleep(forTimeInterval: 1)
 			}
 		}
 
 		// The guest is down, but `vmrun` removes `run.pid` before it is done
 		if let vmrun, vmrun != getpid() {
-			try self.waitForExit(ofProcess: vmrun, timeout: 60)
+			try self.waitForExit(ofProcess: vmrun, timeout: exitTimeout)
 		}
 
 		// A start made meanwhile has recorded its own process: keep that record
