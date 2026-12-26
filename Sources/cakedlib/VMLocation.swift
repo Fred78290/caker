@@ -289,13 +289,27 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 				return
 			}
 
-			if let current = CakeConfig.storedShortName(directory: rootURL), try claimShortName(current) {
+			let claims = try Utils.getHome(runMode: Utils.RunMode.current).appendingPathComponent("shortnames", isDirectory: true)
+
+			try FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
+
+			// One start at a time, from judging who has a name to writing it in `cake.json`: until it is there, the claim of
+			// a new name looks left over
+			let lock = try FileLock(lockURL: claims)
+
+			try lock.lock()
+
+			defer {
+				try? lock.unlock()
+			}
+
+			if let current = CakeConfig.storedShortName(directory: rootURL), try claimShortName(current, in: claims) {
 				return
 			}
 
 			var shortName = CakeConfig.newShortName()
 
-			while try claimShortName(shortName) == false {
+			while try claimShortName(shortName, in: claims) == false {
 				shortName = CakeConfig.newShortName()
 			}
 
@@ -306,24 +320,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 	}
 
-	/// Takes `shortName` for this VM, wherever its folder is: the cake home keeps, per name, the folder of the VM that has it.
+	/// Takes `shortName` for this VM, wherever its folder is: `claims` keeps, per name, the folder of the VM that has it.
 	/// False when another VM, still there with that name, has it, or when that can't be ruled out: a VM that isn't running
-	/// can always take another one.
-	private func claimShortName(_ shortName: String) throws -> Bool {
-		let claims = try Utils.getHome(runMode: Utils.RunMode.current).appendingPathComponent("shortnames", isDirectory: true)
+	/// can always take another one. Only under the lock of `claims`.
+	private func claimShortName(_ shortName: String, in claims: URL) throws -> Bool {
 		let claim = claims.appendingPathComponent(shortName, isDirectory: false)
 		let own = rootURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-
-		try FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
-
-		// One at a time, from reading who has the name to writing that it is this VM
-		let lock = try FileLock(lockURL: claims)
-
-		try lock.lock()
-
-		defer {
-			try? lock.unlock()
-		}
 
 		if FileManager.default.fileExists(atPath: claim.path(percentEncoded: false)) {
 			guard let owner = try? String(contentsOf: claim, encoding: .utf8) else {
