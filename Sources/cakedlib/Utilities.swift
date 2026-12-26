@@ -222,16 +222,19 @@ extension Bundle {
 		try await userTask.execute(withArguments: arguments)
 	}
 
-	/// Returns once the executable is being started, not when it ends: use the `async` variant to wait for it.
+	/// Returns once the executable is being started, not when it ends: use the `async` variant to wait for it. The launch
+	/// link is made in `linkDirectory`, the application's scripts folder when nil.
 	public static func runExecutableWithUnixTask(
 		_ executableURL: URL,
 		with arguments: [String],
 		standardInput: Any?,
 		standardOutput: Any?,
 		standardError: Any?,
+		linkDirectory: URL? = nil,
 		completionHandler handler: NSUserUnixTask.CompletionHandler? = nil
 	) throws {
-		let userTask = try NSUserUnixTask(url: createLaunchLink(to: executableURL))
+		let launchLink = try linkDirectory.map { try createLaunchLink(to: executableURL, in: $0) } ?? createLaunchLink(to: executableURL)
+		let userTask = try NSUserUnixTask(url: launchLink)
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)

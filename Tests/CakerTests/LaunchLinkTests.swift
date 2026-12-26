@@ -71,14 +71,16 @@ final class LaunchLinkTests: XCTestCase {
 		XCTAssertEqual(try destination(link), other.path(percentEncoded: false))
 	}
 
+	/// Through the function `runCaked` uses, with its links in the test's own folder: waiting for the program in there is
+	/// the fault this guards against.
 	func testStartingATaskDoesNotWaitForItToEnd() throws {
-		let sleep = try Bundle.createLaunchLink(to: URL(fileURLWithPath: "/bin/sleep"), in: scripts)
-		let fail = try Bundle.createLaunchLink(to: URL(fileURLWithPath: "/usr/bin/false"), in: scripts)
 		let ended = expectation(description: "the command ended")
 		let failed = expectation(description: "the failure is reported")
 		let started = Date()
 
-		try NSUserUnixTask(url: sleep).execute(withArguments: ["2"]) { error in
+		try Bundle.runExecutableWithUnixTask(
+			URL(fileURLWithPath: "/bin/sleep"), with: ["2"], standardInput: nil, standardOutput: nil, standardError: nil, linkDirectory: scripts
+		) { error in
 			XCTAssertNil(error)
 			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
 			ended.fulfill()
@@ -86,7 +88,9 @@ final class LaunchLinkTests: XCTestCase {
 
 		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
 
-		try NSUserUnixTask(url: fail).execute(withArguments: []) { error in
+		try Bundle.runExecutableWithUnixTask(
+			URL(fileURLWithPath: "/usr/bin/false"), with: [], standardInput: nil, standardOutput: nil, standardError: nil, linkDirectory: scripts
+		) { error in
 			XCTAssertNotNil(error)
 			failed.fulfill()
 		}
