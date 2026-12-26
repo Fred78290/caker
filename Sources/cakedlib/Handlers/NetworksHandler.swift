@@ -350,7 +350,12 @@ public struct NetworksHandler {
 		_ = try Self.startNetwork(networkName: networkName, runMode: runMode)
 	}
 
-	public static func startNetworkServices(networks: [BridgeAttachement], runMode: Utils.RunMode) throws {
+	/// Starts the networks of `networks` that need a network process.
+	/// - Parameter startService: how one of them is started. The sandboxed app passes its own, as it can't run `caked` as a child process.
+	public static func startNetworkServices(
+		networks: [BridgeAttachement], runMode: Utils.RunMode,
+		startingWith startService: (String, Utils.RunMode) throws -> Void = { try NetworksHandler.startNetworkService(networkName: $0, runMode: $1) }
+	) throws {
 		let home: Home = try Home(runMode: runMode)
 		let networkConfig = try home.sharedNetworks()
 		let sharedNetworks = networkConfig.sharedNetworks
@@ -381,12 +386,12 @@ public struct NetworksHandler {
 
 				if physicalInterface {
 					if CakedLib.NetworksHandler.hasVMNetEntitlement == false {
-						try NetworksHandler.startNetworkService(networkName: networkName, runMode: runMode)
+						try startService(networkName, runMode)
 					} else {
 						logger.warn("Network interface \(networkName) handled by the Virtualization framework via the VMNetworking entitlement")
 					}
 				} else if networkConfig != nil {
-					try NetworksHandler.startNetworkService(networkName: networkName, runMode: runMode)
+					try startService(networkName, runMode)
 				} else {
 					logger.error("Network interface \(networkName) not found")
 				}

@@ -11,9 +11,13 @@ import GRPCLib
 extension RestartHandler {
 	public static func restart(client: CakedServiceClient?, vmURL: URL, force: Bool, waitIPTimeout: Int, runMode: Utils.RunMode) throws -> RestartReply {
 		guard let client, vmURL.isFileURL == false else {
-			return RestartReply(objects: [
-				self.restart(vmURL: vmURL, startMode: .background, gcd: false, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode)
-			], success: true, reason: "Succes")
+			// A VM that has to be stopped is started again as the app starts any VM: sandboxed, it can't run `caked` as a child process
+			let restarted = self.restart(vmURL: vmURL, startMode: .background, gcd: false, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode) { location in
+				try StartHandler.startVM(
+					client: nil, vmURL: location.rootURL, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, recoveryMode: false, runMode: runMode)
+			}
+
+			return RestartReply(objects: [restarted], success: restarted.restarted, reason: restarted.reason)
 		}
 
 		return try RestartReply(client.restart(.with {
