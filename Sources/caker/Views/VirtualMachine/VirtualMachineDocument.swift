@@ -1353,14 +1353,15 @@ extension VirtualMachineDocument {
 						}
 					}
 				} else if let location = self.location {
-					Task {
+					// The stop lasts until the guest is down, which the app hears of on its main thread
+					DispatchQueue.global().async {
 						do {
 							try location.stopVirtualMachine(force: false, runMode: .app)
-							await MainActor.run {
+							DispatchQueue.main.async {
 								completionHandler?(nil)
 							}
 						} catch {
-							await MainActor.run {
+							DispatchQueue.main.async {
 								completionHandler?(error)
 							}
 						}

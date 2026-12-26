@@ -891,7 +891,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	/// - Parameter exitTimeout: how long `vmrun` may take to leave once its guest is down. The guest itself has no limit.
-	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode, exitTimeout: TimeInterval = 60) throws {
+	/// - Parameter currentProcess: the calling process. A test makes its stand-in for the app pass for it.
+	public func stopVirtualMachine(force: Bool, runMode: Utils.RunMode, exitTimeout: TimeInterval = 60, currentProcess: pid_t = getpid()) throws {
 		let config = try self.config()
 		let home = try Home(runMode: runMode)
 
@@ -909,6 +910,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
+		// Whether the guest was asked to shut down, so it will be down without anything else being done
+		var guestAsked = false
+
 		if force || config.agent == false {
 			try killVMRun()
 		} else if try self.agentURL.exists() {
@@ -916,6 +920,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			do {
 				try client.shutdown().log()
+				guestAsked = true
 			} catch {
 				try killVMRun()
 			}
@@ -933,21 +938,35 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 				// The guest can also stop answering after the login
 				ssh.sessionTimeout = Self.sshAuthenticationTimeout * 1000
 				try ssh.execute("sudo shutdown now")
+				guestAsked = true
 			} else {
 				try killVMRun()
 			}
 		}
 
+		// This process runs the VM itself (Caker) and removes `run.pid` once the guest is down. It hears of that on its main
+		// thread, which therefore can't be what waits for it
+		if guestAsked && pid.pid == currentProcess {
+			if Thread.isMainThread == false {
+				// Often enough not to miss the gap before another start, which records this same process
+				while self.readPID() == currentProcess {
+					Thread.sleep(forTimeInterval: 0.2)
+				}
+			}
+
+			return
+		}
+
 		// The guest takes as long as it needs to shut down: wait while the process that ran it holds `run.pid`.
 		// Another process recorded there is a start made meanwhile, which is not waited for.
-		if let processID = pid.pid, processID != getpid() {
+		if let processID = pid.pid, processID != currentProcess {
 			while self.readPID() == processID && Self.isRunning(processID) {
 				Thread.sleep(forTimeInterval: 1)
 			}
 		}
 
 		// The guest is down, but `vmrun` removes `run.pid` before it is done
-		if let vmrun, vmrun != getpid() {
+		if let vmrun, vmrun != currentProcess {
 			try self.waitForExit(ofProcess: vmrun, timeout: exitTimeout)
 		}
 

@@ -110,6 +110,19 @@ final class RestartStartAgainTests: XCTestCase {
 		return process
 	}
 
+	/// A stand-in for Caker running the VM, recorded in `run.pid`.
+	private func startApp() throws -> Process {
+		let executable = root.appendingPathComponent(Home.cakerCommandName)
+
+		try FileManager.default.copyItem(at: root.appendingPathComponent("caked"), to: executable)
+
+		let app = try startStandIn(executable)
+
+		try "\(app.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
+
+		return app
+	}
+
 	private func setAgentInstalled() throws {
 		try "{\"vncPassword\": \"vnc\", \"agent\": true}".write(to: location.rootURL.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
 	}
@@ -237,17 +250,12 @@ final class RestartStartAgainTests: XCTestCase {
 
 	/// The app running the VM itself stays once its guest is down: only `run.pid` tells.
 	func testAStopOfAVMTheAppRunsWaitsForItsRecordToGo() throws {
-		let executable = root.appendingPathComponent(Home.cakerCommandName)
-
-		try FileManager.default.copyItem(at: root.appendingPathComponent("caked"), to: executable)
-
-		let app = try startStandIn(executable)
+		let app = try startApp()
 
 		defer { app.terminate() }
 
 		let pidFile = location.pidFile
 
-		try "\(app.processIdentifier)".write(to: pidFile, atomically: true, encoding: .utf8)
 		try setAgentInstalled()
 
 		let removed = expectation(description: "The app removed its record")
@@ -265,6 +273,62 @@ final class RestartStartAgainTests: XCTestCase {
 
 		wait(for: [removed], timeout: 0)
 		XCTAssertTrue(app.isRunning)
+	}
+
+	/// What the app does for a VM it runs itself: the caller is the process recorded in `run.pid`.
+	func testAStopOfItsOwnVMWaitsForTheGuest() throws {
+		let app = try startApp()
+
+		defer { app.terminate() }
+
+		let processID = app.processIdentifier
+		let pidFile = location.pidFile
+
+		try setAgentInstalled()
+
+		let down = expectation(description: "The guest is down")
+		let server = try startAgent(
+			FakeAgent {
+				DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+					down.fulfill()
+					try? FileManager.default.removeItem(at: pidFile)
+				}
+			})
+
+		defer { stopAgent(server) }
+
+		let returned = expectation(description: "The stop returned")
+
+		DispatchQueue.global().async { [location] in
+			do {
+				try location!.stopVirtualMachine(force: false, runMode: .user, currentProcess: processID)
+			} catch {
+				XCTFail("\(error)")
+			}
+
+			returned.fulfill()
+		}
+
+		wait(for: [down, returned], timeout: 20, enforceOrder: true)
+	}
+
+	/// The app hears of its guest's stop on the main thread: waiting for it there would never end.
+	func testAStopOfItsOwnVMFromTheMainThreadKeepsTheRecord() throws {
+		let app = try startApp()
+
+		defer { app.terminate() }
+
+		try setAgentInstalled()
+
+		let asked = expectation(description: "The guest was asked to shut down")
+		let server = try startAgent(FakeAgent { asked.fulfill() })
+
+		defer { stopAgent(server) }
+
+		try location.stopVirtualMachine(force: false, runMode: .user, currentProcess: app.processIdentifier)
+
+		wait(for: [asked], timeout: 0)
+		XCTAssertEqual(location.readPID(), app.processIdentifier)
 	}
 
 	private func startAgent(_ agent: FakeAgent) throws -> Server {
