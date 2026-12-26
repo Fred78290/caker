@@ -8,6 +8,8 @@
 	<string>LE7988HTRN</string>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<key>com.apple.security.device.serial</key>
+	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.aldunelabs.caker</string>
