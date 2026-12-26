@@ -45,6 +45,7 @@
 		50B325E5494C4C8396E606DB /* compose-template.yml in Resources */ = {isa = PBXBuildFile; fileRef = 22EDDA1F8CBD4E2A917F75C0 /* compose-template.yml */; };
 		5B95A1C1C440C6ED1BC809F2 /* AgentMagicKeyInteropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */; };
 		5E39C3BB0186C94FD57C2CA8 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CCE8AF62ECD75A912E40688 /* Agent.swift */; };
+		63A7BE33E290569E7DB0360E /* VMShortNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */; };
 		6C35D6F42A709BA2C8E7C99E /* CakerEnvTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0FA43D0D41CEB953302854 /* CakerEnvTests.swift */; };
 		6E1EEDEEAEAB386ED72F9484 /* SeamlessTunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C0D38F9A6EE229BAA76453 /* SeamlessTunnel.swift */; };
 		6E50D8721B6D40BF6106B1FD /* PackerLiteEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7658E4BA2509F4F9DA1A97F4 /* PackerLiteEngine.swift */; };
@@ -53,6 +54,7 @@
 		719F4B9EB1F31EF25537390C /* ComposeDNSServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B289A477458F279F55546EF /* ComposeDNSServer.swift */; };
 		799C896E417F48D0E645F384 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC885C356BB01EBC9BF7161F /* App.swift */; };
 		7A30A72253748BEB5504A52B /* ComposeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110D63CD67F33A745D32FB65 /* ComposeDetailView.swift */; };
+		89FF2FDB71858D7920D5ACEB /* RestartStartAgainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */; };
 		8D19AE739219331A241BE422 /* VMImages.json in Resources */ = {isa = PBXBuildFile; fileRef = B424710990B7411A855EC5AD /* VMImages.json */; };
 		8D8CBE037A486E345DBD5B1F /* AgentMagicKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */; };
 		91C2CE30A7DA428FBABEB441 /* VMImages.json in Resources */ = {isa = PBXBuildFile; fileRef = B424710990B7411A855EC5AD /* VMImages.json */; };
@@ -750,9 +752,6 @@
 		9BDD14AB306A58820091E8DC /* VMLocationLogURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A7306A58820091E8DC /* VMLocationLogURLTests.swift */; };
 		9BDD14AC306A58820091E8DC /* VNCVirtualMachineViewCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A8306A58820091E8DC /* VNCVirtualMachineViewCaptureTests.swift */; };
 		9BDD14AD306A58820091E8DC /* ComposeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149D306A58820091E8DC /* ComposeTest.swift */; };
-		89FF2FDB71858D7920D5ACEB /* RestartStartAgainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */; };
-		EA1891A6CC887F6D32FF2367 /* NetworkServicesStartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */; };
-		63A7BE33E290569E7DB0360E /* VMShortNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */; };
 		9BDD14AE306A58820091E8DC /* CachedImageKindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149A306A58820091E8DC /* CachedImageKindTests.swift */; };
 		9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A6306A58820091E8DC /* VMImageCatalogURLTests.swift */; };
 		9BDD14B0306A58820091E8DC /* VMImageCatalogResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A5306A58820091E8DC /* VMImageCatalogResolutionTests.swift */; };
@@ -1014,9 +1013,6 @@
 		AB8B314DC1C7F91AAF9C7933 /* PackerLiteDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9043B7EA4CAC53D2AC2E87B3 /* PackerLiteDriver.swift */; };
 		AD69BD3097A52D119CD8ED44 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 070CEA8AC4D83C5669773CE7 /* ComposeView.swift */; };
 		B0FA48482153E21134CAA6C9 /* AgentHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058B466BCACDBE36578DFB31 /* AgentHandlerTests.swift */; };
-		CA6EA6E17E57000000000002 /* CakeAgentReleaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6EA6E17E57000000000001 /* CakeAgentReleaseTests.swift */; };
-		5B95A1C1C440C6ED1BC809F2 /* AgentMagicKeyInteropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */; };
-		8D8CBE037A486E345DBD5B1F /* AgentMagicKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */; };
 		B5A958626C5588B64D079E30 /* ClientCertificateStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 535F81E3F503D32EF0C40644 /* ClientCertificateStoreTests.swift */; };
 		B5B0871E11AD14330EECEB50 /* AgentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3033337EF2997A0797FC5B /* AgentHandler.swift */; };
 		BA41A4BA644763B3B9A15373 /* GuestApplications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13376B3350E987BFB98477BC /* GuestApplications.swift */; };
@@ -1024,6 +1020,8 @@
 		C67C4C7F7CAAA38DDCDB6738 /* VMImageCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFBFAD2D529C4FA49915B306 /* VMImageCatalog.swift */; };
 		C6CC135F2881B3CEACA387B7 /* DNSForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B8B31E2C99BD755A51BE2E /* DNSForwarder.swift */; };
 		CA2F8AECC06E0E7FDF5FA524 /* RecordHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8FBE599C35FC78A7C40AEE /* RecordHandler.swift */; };
+		CA6EA6E17E1EA5E000000002 /* CakeAgentRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */; };
+		CA6EA6E17E57000000000002 /* CakeAgentReleaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6EA6E17E57000000000001 /* CakeAgentReleaseTests.swift */; };
 		CC9E77D96881ADF8BC354324 /* SeamlessTunnelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 775C88B0E84A2FEAB510C565 /* SeamlessTunnelClient.swift */; };
 		CEC8D37746984E5D74886FF7 /* RemoteServerCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19FFAA7855EB1017148CDEB6 /* RemoteServerCredentials.swift */; };
 		D11AF315177F1969AA5E3F7A /* MacOSVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209D709C8B38AB56871FF3F1 /* MacOSVersion.swift */; };
@@ -1034,10 +1032,10 @@
 		DA12924E17EEF76F7448000D /* LXDCapabilitiesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2F05775F5CE3B9EAE4BE9C /* LXDCapabilitiesController.swift */; };
 		DA1729FD71D42D5FC0CFDACA /* GuestApplicationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D411EA904E78F67E46F197EC /* GuestApplicationsView.swift */; };
 		DB44BB8D90C71651CE3EC16B /* ReleaseUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B55224143FDF8B00263F009 /* ReleaseUpdateChecker.swift */; };
-		CA6EA6E17E1EA5E000000002 /* CakeAgentRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */; };
 		E5D1EC1864DD5052389352F9 /* SeamlessDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AAF1B9B0ED80677FA4B04C6 /* SeamlessDemo.swift */; };
 		E6F204213B696A4F18F1A68C /* ComposeLibraryTemplateEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF5C3B82DBC3FDCCFABB00 /* ComposeLibraryTemplateEditorView.swift */; };
 		E770198B18B9EDF41AF08375 /* ComposeDNSCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1319D6F15FC23BCA9ED3EEE7 /* ComposeDNSCoordinator.swift */; };
+		EA1891A6CC887F6D32FF2367 /* NetworkServicesStartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */; };
 		EA68F6D217A7EBAB5A1FB9F5 /* LXDClientCertificatesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07ED7B644BBE854864F4A7B7 /* LXDClientCertificatesController.swift */; };
 		ECB6C82ECA356471B4EE4C45 /* CheckUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42A07394EA92DE7CBD3ED308 /* CheckUpdate.swift */; };
 		F0711AAE9DCEC88C9109C7F8 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37308C5590BFBFAD9C4D499 /* App.swift */; };
@@ -1466,14 +1464,10 @@
 /* Begin PBXFileReference section */
 		0206337FCD54C9FAE3180B7F /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		058B466BCACDBE36578DFB31 /* AgentHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentHandlerTests.swift; sourceTree = "<group>"; };
-		CA6EA6E17E57000000000001 /* CakeAgentReleaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakeAgentReleaseTests.swift; sourceTree = "<group>"; };
-		6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMagicKeyInteropTests.swift; sourceTree = "<group>"; };
-		26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMagicKeyTests.swift; sourceTree = "<group>"; };
 		070CEA8AC4D83C5669773CE7 /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
 		07ED7B644BBE854864F4A7B7 /* LXDClientCertificatesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDClientCertificatesController.swift; sourceTree = "<group>"; };
 		0974B3C8FBA6953ED9914849 /* GuestApplicationLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestApplicationLauncher.swift; sourceTree = "<group>"; };
 		0B55224143FDF8B00263F009 /* ReleaseUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseUpdateChecker.swift; sourceTree = "<group>"; };
-		CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakeAgentRelease.swift; sourceTree = "<group>"; };
 		0F0FA43D0D41CEB953302854 /* CakerEnvTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakerEnvTests.swift; sourceTree = "<group>"; };
 		1091B8D178624EE6B92AC7A9 /* CacheAndNetworkCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheAndNetworkCleanupTests.swift; sourceTree = "<group>"; };
 		110D63CD67F33A745D32FB65 /* ComposeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDetailView.swift; sourceTree = "<group>"; };
@@ -1484,6 +1478,7 @@
 		13849751EACAEB14CBF45D1A /* TasksHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksHandler.swift; sourceTree = "<group>"; };
 		19FFAA7855EB1017148CDEB6 /* RemoteServerCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServerCredentials.swift; sourceTree = "<group>"; };
 		1B289A477458F279F55546EF /* ComposeDNSServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSServer.swift; sourceTree = "<group>"; };
+		1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMShortNameTests.swift; sourceTree = "<group>"; };
 		209D709C8B38AB56871FF3F1 /* MacOSVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOSVersion.swift; sourceTree = "<group>"; };
 		22EDDA1F8CBD4E2A917F75C0 /* compose-template.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "compose-template.yml"; sourceTree = "<group>"; };
 		26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMagicKeyTests.swift; sourceTree = "<group>"; };
@@ -1494,6 +1489,7 @@
 		42281CEC4BB027305E68E921 /* Record.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Record.swift; sourceTree = "<group>"; };
 		42A07394EA92DE7CBD3ED308 /* CheckUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckUpdate.swift; sourceTree = "<group>"; };
 		4BF1AEBA93AC4F025F46ED7E /* ClientAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuth.swift; sourceTree = "<group>"; };
+		502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestartStartAgainTests.swift; sourceTree = "<group>"; };
 		504B0E2431C13909F09D81FC /* ComposeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibrary.swift; sourceTree = "<group>"; };
 		50D31B6E34FE537C45D60BAE /* LXDVMImagesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDVMImagesController.swift; sourceTree = "<group>"; };
 		535F81E3F503D32EF0C40644 /* ClientCertificateStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificateStoreTests.swift; sourceTree = "<group>"; };
@@ -2045,9 +2041,6 @@
 		9BDD149B306A58820091E8DC /* CakedProviderCancellationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakedProviderCancellationTests.swift; sourceTree = "<group>"; };
 		9BDD149C306A58820091E8DC /* ComposeProjectStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeProjectStatusTests.swift; sourceTree = "<group>"; };
 		9BDD149D306A58820091E8DC /* ComposeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeTest.swift; sourceTree = "<group>"; };
-		502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestartStartAgainTests.swift; sourceTree = "<group>"; };
-		F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkServicesStartTests.swift; sourceTree = "<group>"; };
-		1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMShortNameTests.swift; sourceTree = "<group>"; };
 		9BDD149E306A58820091E8DC /* LXDCreateInstanceRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDCreateInstanceRequestTests.swift; sourceTree = "<group>"; };
 		9BDD149F306A58820091E8DC /* LXDIdentityStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDIdentityStoreTests.swift; sourceTree = "<group>"; };
 		9BDD14A0306A58820091E8DC /* LXDInstanceStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDInstanceStatusTests.swift; sourceTree = "<group>"; };
@@ -2268,6 +2261,8 @@
 		C37308C5590BFBFAD9C4D499 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		C559FD91632D2F6CD943E8B3 /* ComposeDNS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNS.swift; sourceTree = "<group>"; };
 		C7A4B2346493A0FF5BE34FE3 /* ReleaseUpdateCheckerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseUpdateCheckerTests.swift; sourceTree = "<group>"; };
+		CA6EA6E17E1EA5E000000001 /* CakeAgentRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakeAgentRelease.swift; sourceTree = "<group>"; };
+		CA6EA6E17E57000000000001 /* CakeAgentReleaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CakeAgentReleaseTests.swift; sourceTree = "<group>"; };
 		CC885C356BB01EBC9BF7161F /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		CEBCF840FC996468321E4B7D /* BootCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCommand.swift; sourceTree = "<group>"; };
 		D411EA904E78F67E46F197EC /* GuestApplicationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestApplicationsView.swift; sourceTree = "<group>"; };
@@ -2282,6 +2277,7 @@
 		EF8F73695BF3F4878F568C32 /* Seamless.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Seamless.swift; sourceTree = "<group>"; };
 		F055332C6C565995AED3355D /* ComposeDNSRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeDNSRegistry.swift; sourceTree = "<group>"; };
 		F1C0D38F9A6EE229BAA76453 /* SeamlessTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessTunnel.swift; sourceTree = "<group>"; };
+		F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkServicesStartTests.swift; sourceTree = "<group>"; };
 		FA8FBE599C35FC78A7C40AEE /* RecordHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordHandler.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -6646,7 +6642,7 @@
 			repositoryURL = "https://github.com/Fred78290/cakeagent.git";
 			requirement = {
 				kind = revision;
-				revision = a97721e0549ef29ac92fdfd184637c6d33b2490b;
+				revision = bce2d860c831873ff08ff8a06142d68399fa9979;
 			};
 		};
 		9BF5531C301BBD0B009E3920 /* XCRemoteSwiftPackageReference "LogManager" */ = {
