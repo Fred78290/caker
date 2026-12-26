@@ -2886,6 +2886,28 @@
       },
       "shouldTranslate" : false
     },
+    "caked compose %@ ended without a reply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "caked compose %@ s’est terminé sans réponse"
+          }
+        }
+      }
+    },
+    "caked compose %@ exited with status %ld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "caked compose %@ s’est terminé avec le code %ld"
+          }
+        }
+      }
+    },
     "caked daemon listening" : {
       "extractionState" : "manual",
       "localizations" : {

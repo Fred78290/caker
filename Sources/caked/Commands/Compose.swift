@@ -22,6 +22,18 @@ struct Compose: ParsableCommand {
 	)
 }
 
+/// Where Caker.app reads the result of a `compose` command it runs as a child process: stdout carries more than that.
+struct ComposeReplyFileOptions: ParsableArguments {
+	@Option(name: .customLong("reply-file"), help: ArgumentHelp(visibility: .private))
+	var replyFile: String? = nil
+
+	func write(_ reply: some Encodable) throws {
+		if let replyFile {
+			try JSONEncoder().encode(reply).write(to: URL(fileURLWithPath: replyFile), options: .atomic)
+		}
+	}
+}
+
 // MARK: - Up
 
 struct ComposeUp: AsyncParsableCommand {
@@ -41,43 +53,55 @@ struct ComposeUp: AsyncParsableCommand {
 		help: ArgumentHelp(String(localized: "Max time to wait for IP"), valueName: "seconds"))
 	var waitIPTimeout: Int = 180
 
+	@OptionGroup
+	var replyTo: ComposeReplyFileOptions
+
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
 	}
 
 	func run() async throws {
+		do {
+			let reply = try await up()
+
+			try replyTo.write(reply)
+			Logger.appendNewLine(self.common.format.render(reply))
+		} catch {
+			try? replyTo.write(ComposeReplyUp(name: self.compose.name ?? String.empty, success: false, reason: error.reason))
+
+			throw error
+		}
+	}
+
+	private func up() async throws -> ComposeReplyUp {
 		let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
 
 		if let name = self.compose.name {
-			let reply = try await CakedLib.ComposeHandler.up(
+			return try await CakedLib.ComposeHandler.up(
 				database: composeFileDatabase,
 				name: name,
 				services: self.compose.services,
 				waitIPTimeout: waitIPTimeout,
 				runMode: common.runMode
 			)
-
-			Logger.appendNewLine(self.common.format.render(reply))
-		} else {
-			let compose = try loadCompose()
-			
-			guard compose.name.isEmpty == false else {
-				throw ServiceError(String(localized: "compose name must not be empty"))
-			}
-			
-			// The file on disk is the user's own definition, so it replaces whatever is registered under
-			// its name — that is what lets `up` build a service added to the file since the last run.
-			let reply = try await CakedLib.ComposeHandler.up(
-				database: composeFileDatabase,
-				compose: compose,
-				replaceDefinition: true,
-				services: self.compose.services,
-				waitIPTimeout: waitIPTimeout,
-				runMode: common.runMode
-			)
-			
-			Logger.appendNewLine(self.common.format.render(reply))
 		}
+
+		let compose = try loadCompose()
+
+		guard compose.name.isEmpty == false else {
+			throw ServiceError(String(localized: "compose name must not be empty"))
+		}
+
+		// The file on disk is the user's own definition, so it replaces whatever is registered under
+		// its name — that is what lets `up` build a service added to the file since the last run.
+		return try await CakedLib.ComposeHandler.up(
+			database: composeFileDatabase,
+			compose: compose,
+			replaceDefinition: true,
+			services: self.compose.services,
+			waitIPTimeout: waitIPTimeout,
+			runMode: common.runMode
+		)
 	}
 
 	private func loadCompose() throws -> ComposeFile {
@@ -106,19 +130,31 @@ struct ComposeDown: ParsableCommand {
 		help: ArgumentHelp(String(localized: "Force stop without graceful shutdown")))
 	var force: Bool = false
 
+	@OptionGroup
+	var replyTo: ComposeReplyFileOptions
+
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
 	}
 
 	func run() throws {
-		let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
-		let appName = try appName()
+		do {
+			let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
+			let appName = try appName()
 
-		guard let compose = composeFileDatabase.get(appName) else {
-			throw ServiceError(String(localized: "Composition is not registered"))
+			guard let compose = composeFileDatabase.get(appName) else {
+				throw ServiceError(String(localized: "Composition is not registered"))
+			}
+
+			let reply = CakedLib.ComposeHandler.down(compose: compose, services: self.compose.services, force: force, runMode: common.runMode)
+
+			try replyTo.write(reply)
+			Logger.appendNewLine(self.common.format.render(reply))
+		} catch {
+			try? replyTo.write(ComposeReplyDown(name: self.compose.name ?? String.empty, success: false, reason: error.reason))
+
+			throw error
 		}
-
-		Logger.appendNewLine(self.common.format.render(CakedLib.ComposeHandler.down(compose: compose, services: self.compose.services, force: force, runMode: common.runMode)))
 	}
 
 	private func appName() throws -> String {
@@ -202,29 +238,39 @@ struct ComposeRm: ParsableCommand {
 		help: ArgumentHelp(String(localized: "Force stop without graceful shutdown")))
 	var force: Bool = false
 
+	@OptionGroup
+	var replyTo: ComposeReplyFileOptions
+
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
 	}
 
 	func run() throws {
-		let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
-		let appName = try appName()
+		do {
+			let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
+			let appName = try appName()
 
-		guard var compose = composeFileDatabase.get(appName) else {
-			throw ServiceError(String(localized: "Composition is not registered"))
+			guard var compose = composeFileDatabase.get(appName) else {
+				throw ServiceError(String(localized: "Composition is not registered"))
+			}
+
+			let reply = CakedLib.ComposeHandler.rm(compose: &compose, services: self.compose.services, stop: stop, force: force, runMode: common.runMode)
+
+			// Persist partial deletions even on failure. If all tracked services are gone,
+			// remove the app entry; otherwise update it with the remaining installed set.
+			if compose.installed.isEmpty {
+				try composeFileDatabase.remove(appName)
+			} else {
+				try composeFileDatabase.upsert(appName, compose)
+			}
+
+			try replyTo.write(reply)
+			Logger.appendNewLine(self.common.format.render(reply))
+		} catch {
+			try? replyTo.write(ComposeReplyDelete(name: self.compose.name ?? String.empty, success: false, reason: error.reason))
+
+			throw error
 		}
-
-		let reply = CakedLib.ComposeHandler.rm(compose: &compose, services: self.compose.services, stop: stop, force: force, runMode: common.runMode)
-
-		// Persist partial deletions even on failure. If all tracked services are gone,
-		// remove the app entry; otherwise update it with the remaining installed set.
-		if compose.installed.isEmpty {
-			try composeFileDatabase.remove(appName)
-		} else {
-			try composeFileDatabase.upsert(appName, compose)
-		}
-
-		Logger.appendNewLine(self.common.format.render(reply))
 	}
 
 	private func appName() throws -> String {

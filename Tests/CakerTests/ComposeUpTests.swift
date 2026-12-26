@@ -1,0 +1,339 @@
+//
+//  ComposeUpTests.swift
+//  CakerTests
+//
+
+import Foundation
+import GRPCLib
+import XCTest
+
+@testable import CakedLib
+@testable import caker
+
+/// `compose up`: every VM is built before any is started. In `.app` mode Caker runs `up`, `down` and `rm` as
+/// `caked compose …`. Everything happens in a temporary cake home.
+final class ComposeUpTests: XCTestCase {
+	private var home: URL!
+	private var previousHome: String?
+
+	override func setUpWithError() throws {
+		self.home = FileManager.default.temporaryDirectory.appendingPathComponent("compose-up-\(UUID().uuidString.prefix(8))", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: self.home, withIntermediateDirectories: true)
+
+		self.previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
+		setenv("CAKE_HOME", self.home.path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
+
+		let used = try Utils.getHome(runMode: .user).lastPathComponent
+
+		guard used == self.home.lastPathComponent else {
+			throw ServiceError("the tests must not run on the cake home \(used)")
+		}
+	}
+
+	override func tearDown() {
+		if let previousHome {
+			setenv("CAKE_HOME", previousHome, 1)
+		} else {
+			unsetenv("CAKE_HOME")
+		}
+
+		Utils.resetHomeCache()
+		try? FileManager.default.removeItem(at: self.home)
+	}
+
+	/// The files of a stopped VM, as far as `find` and the compose bookkeeping look.
+	@discardableResult private static func makeVirtualMachine(_ name: String, runMode: Utils.RunMode) throws -> VMLocation {
+		let location = StorageLocation(runMode: runMode).location(name)
+
+		try FileManager.default.createDirectory(at: location.rootURL, withIntermediateDirectories: true)
+		try "{\"version\": 1}".write(to: location.configURL, atomically: true, encoding: .utf8)
+		try "{\"instance-id\": \"i-\(name)\", \"vncPassword\": \"vnc\"}".write(to: location.cakeURL, atomically: true, encoding: .utf8)
+		try Data().write(to: location.diskURL)
+		try Data().write(to: location.nvramURL)
+
+		return location
+	}
+
+	// MARK: - Build everything, then start
+
+	/// Records what `up` does, and makes the files of a built VM instead of building one.
+	private final class Recorder: @unchecked Sendable {
+		var events: [String] = []
+		var failingBuild: String? = nil
+		var failingStart: String? = nil
+
+		var operations: ComposeHandler.VirtualMachineOperations {
+			ComposeHandler.VirtualMachineOperations(
+				build: { options, runMode in
+					self.events.append("build \(options.name)")
+
+					if options.name == self.failingBuild {
+						return BuildedReply(name: options.name, builded: false, reason: "no disk space")
+					}
+
+					do {
+						try ComposeUpTests.makeVirtualMachine(options.name, runMode: runMode)
+					} catch {
+						return BuildedReply(name: options.name, builded: false, reason: error.localizedDescription)
+					}
+
+					return BuildedReply(name: options.name, builded: true, reason: "")
+				},
+				start: { location, built, _, _ in
+					self.events.append("start \(location.name) \(built ? "new" : "existing")")
+
+					let started = location.name != self.failingStart
+
+					return StartedReply(name: location.name, ip: "", started: started, reason: started ? "" : "no IP")
+				})
+		}
+	}
+
+	/// `web` depends on `db`, which depends on `cache`: they start in the reverse order of their names.
+	private func stack() -> ComposeFile {
+		func service(dependsOn: [String]) -> ComposeService {
+			var service = ComposeService()
+
+			service.image = "ubuntu:26.04"
+			service.dependsOn = dependsOn.isEmpty ? nil : .list(dependsOn)
+
+			return service
+		}
+
+		return ComposeFile(name: "order", services: ["web": service(dependsOn: ["db"]), "db": service(dependsOn: ["cache"]), "cache": service(dependsOn: [])])
+	}
+
+	private func up(_ status: inout ComposeFileDatabase.ComposeFileStatus, _ recorder: Recorder) async -> ComposeReplyUp {
+		await ComposeHandler.up(compose: &status, services: [], waitIPTimeout: 1, runMode: .user, operations: recorder.operations)
+	}
+
+	func testEveryVMIsBuiltBeforeAnyIsStarted() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+		let reply = await up(&status, recorder)
+
+		XCTAssertTrue(reply.success, reply.reason)
+		XCTAssertEqual(
+			recorder.events,
+			[
+				"build compose-order-cache", "build compose-order-db", "build compose-order-web",
+				"start compose-order-cache new", "start compose-order-db new", "start compose-order-web new",
+			])
+		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
+	}
+
+	func testAFailedBuildStartsNothingAndKeepsWhatWasBuilt() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+
+		recorder.failingBuild = "compose-order-db"
+
+		let reply = await up(&status, recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(reply.reason, "no disk space")
+		XCTAssertEqual(recorder.events, ["build compose-order-cache", "build compose-order-db"])
+		XCTAssertEqual(status.installed.keys.sorted(), ["cache"], "the next up must start it, not build it again")
+
+		recorder.failingBuild = nil
+		recorder.events = []
+
+		let again = await up(&status, recorder)
+
+		XCTAssertTrue(again.success, again.reason)
+		XCTAssertEqual(
+			recorder.events,
+			[
+				"build compose-order-db", "build compose-order-web",
+				"start compose-order-cache existing", "start compose-order-db new", "start compose-order-web new",
+			])
+	}
+
+	func testAFailedStartKeepsEveryBuiltVM() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+
+		recorder.failingStart = "compose-order-cache"
+
+		let reply = await up(&status, recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertTrue(reply.reason.contains("no IP"), reply.reason)
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-cache new"])
+		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
+	}
+
+	// MARK: - `.app` mode
+
+	/// The `caked` this test run was built with, next to the test bundle.
+	private func builtCaked() throws -> URL {
+		let url = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("caked")
+
+		guard FileManager.default.isExecutableFile(atPath: url.path(percentEncoded: false)) else {
+			throw XCTSkip("caked is not built next to the tests")
+		}
+
+		return url
+	}
+
+	/// The real child, on a definition it refuses before building anything: its reply comes back through the file,
+	/// and nothing of what was written for it stays.
+	func testAppModeRunsCakedComposeUp() async throws {
+		let caked = try builtCaked()
+		var service = ComposeService()
+
+		service.image = "alias:no-such-image"
+
+		let compose = ComposeFile(name: "appmode", services: ["web": service])
+		let reply = try await ComposeHandler.upWithCaked(compose: compose, services: ["web"], waitIPTimeout: 7, replaceDefinition: true, runMode: .app, executable: caked)
+
+		XCTAssertEqual(reply.name, "appmode")
+		XCTAssertFalse(reply.success)
+		XCTAssertTrue(reply.reason.contains("no-such-image"), reply.reason)
+
+		let temporaryFiles = try FileManager.default.contentsOfDirectory(atPath: Home(runMode: .app).temporaryDirectory.path(percentEncoded: false))
+
+		XCTAssertEqual(temporaryFiles.filter { $0.hasPrefix("compose-") }, [])
+	}
+
+	/// An error `caked` exits with is its reply's reason.
+	func testAppModeReportsAnErrorOfCaked() async throws {
+		let caked = try builtCaked()
+		let reply = try await ComposeHandler.upWithCaked(compose: ComposeFile(name: "", services: [:]), services: [], waitIPTimeout: 1, replaceDefinition: true, runMode: .app, executable: caked)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(reply.reason, String(localized: "compose name must not be empty"))
+	}
+
+	/// Keeping the registered definition starts the project by name, so the one passed is not what runs.
+	func testAppModeKeepsTheRegisteredDefinition() async throws {
+		let caked = try builtCaked()
+		var registered = ComposeService()
+
+		registered.image = "ubuntu:26.04"
+
+		let database = try Home(runMode: .app).composeFileDatabase()
+
+		try database.upsert("kept", ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "kept", services: ["old": registered])))
+
+		// `added` is only in the definition passed here: asking for it fails as unknown, before anything is built.
+		let reply = try await ComposeHandler.upWithCaked(compose: ComposeFile(name: "kept", services: ["added": registered]), services: ["added"], waitIPTimeout: 1, replaceDefinition: false, runMode: .app, executable: caked)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertTrue(reply.reason.contains("added"), reply.reason)
+		XCTAssertEqual(try Home(runMode: .app).composeFileDatabase().get("kept")?.composeFile.services.keys.sorted(), ["old"])
+	}
+
+	/// The sidebar's "Start": by name, on the registered definition; an unregistered project is a failed reply.
+	func testAppModeStartsARegisteredProjectByName() async throws {
+		let caked = try builtCaked()
+		var service = ComposeService()
+
+		service.image = "alias:no-such-image"
+
+		try Home(runMode: .app).composeFileDatabase().upsert("byname", ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "byname", services: ["web": service])))
+
+		// The registered definition is what runs: it is refused before anything is built.
+		let reply = try await ComposeHandler.upWithCaked(name: "byname", services: [], waitIPTimeout: 1, runMode: .app, executable: caked)
+
+		XCTAssertEqual(reply.name, "byname")
+		XCTAssertFalse(reply.success)
+		XCTAssertTrue(reply.reason.contains("no-such-image"), reply.reason)
+
+		let unknown = try await ComposeHandler.upWithCaked(name: "unregistered", services: [], waitIPTimeout: 1, runMode: .app, executable: caked)
+
+		XCTAssertFalse(unknown.success)
+		XCTAssertEqual(unknown.reason, String(format: String(localized: "compose %@ not found"), "unregistered"))
+	}
+
+	/// Stop and Delete, on a project whose VM is stopped: the real child stops nothing, then deletes the VM and
+	/// the registration.
+	func testAppModeStopsAndDeletesThroughCaked() async throws {
+		let caked = try builtCaked()
+		let location = try Self.makeVirtualMachine("compose-gone-web", runMode: .app)
+		var service = ComposeService()
+
+		service.image = "ubuntu:26.04"
+
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "gone", services: ["web": service]))
+
+		status.installed["web"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-gone-web")
+		try Home(runMode: .app).composeFileDatabase().upsert("gone", status)
+
+		let down = try await ComposeHandler.downWithCaked(name: "gone", services: [], force: false, runMode: .app, executable: caked)
+
+		XCTAssertEqual(down.name, "gone")
+		XCTAssertTrue(down.success, down.reason)
+
+		let rm = try await ComposeHandler.rmWithCaked(name: "gone", services: [], stop: true, force: false, runMode: .app, executable: caked)
+
+		XCTAssertTrue(rm.success, rm.reason)
+		XCTAssertFalse(FileManager.default.fileExists(atPath: location.rootURL.path(percentEncoded: false)))
+		XCTAssertNil(try Home(runMode: .app).composeFileDatabase().get("gone"))
+
+		let again = try await ComposeHandler.rmWithCaked(name: "gone", services: [], stop: false, force: false, runMode: .app, executable: caked)
+
+		XCTAssertFalse(again.success)
+		XCTAssertFalse(again.reason.isEmpty)
+	}
+
+	/// `caked` refuses to stop a VM the app runs itself: only those are picked for the app to stop, and never one
+	/// that has taken the name of a project's VM.
+	func testServicesRunByTheAppAreTheProjectsVMsRunByACakerProcess() throws {
+		var service = ComposeService()
+
+		service.image = "ubuntu:26.04"
+
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "mine", services: ["app": service, "daemon": service, "off": service, "replaced": service]))
+
+		for serviceName in ["app", "daemon", "off"] {
+			status.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-mine-\(serviceName)")
+		}
+
+		status.installed["replaced"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-the-one-before")
+
+		var standIns: [Process] = []
+
+		defer {
+			standIns.forEach { $0.terminate() }
+		}
+
+		// Processes are told apart by the name of their executable
+		let source = self.home.appendingPathComponent("standin.c")
+
+		try "#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
+
+		for processName in [Home.cakerCommandName, Home.cakedCommandName] {
+			let executable = self.home.appendingPathComponent(processName)
+			let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
+
+			compiler.waitUntilExit()
+			try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
+		}
+
+		for (serviceName, processName) in [("app", Home.cakerCommandName), ("daemon", Home.cakedCommandName), ("replaced", Home.cakerCommandName)] {
+			let process = try Process.run(self.home.appendingPathComponent(processName), arguments: [])
+			let location = try Self.makeVirtualMachine("compose-mine-\(serviceName)", runMode: .app)
+
+			standIns.append(process)
+			try "\(process.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
+		}
+
+		try Self.makeVirtualMachine("compose-mine-off", runMode: .app)
+
+		XCTAssertEqual(ComposeHandler.servicesRunByTheApp(status, services: [], runMode: .app), ["app"])
+		XCTAssertEqual(ComposeHandler.servicesRunByTheApp(status, services: ["daemon", "off"], runMode: .app), [])
+	}
+
+	/// A `caked` that leaves without a reply is an error, not a success.
+	func testAppModeFailsWhenCakedDoesNotReply() async throws {
+		do {
+			_ = try await ComposeHandler.upWithCaked(compose: ComposeFile(name: "silent", services: [:]), services: [], waitIPTimeout: 1, replaceDefinition: true, runMode: .app, executable: URL(fileURLWithPath: "/usr/bin/false"))
+			XCTFail("expected an error")
+		} catch {
+			XCTAssertTrue(error.reason.contains("1"), error.reason)
+		}
+	}
+}
