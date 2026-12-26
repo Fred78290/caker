@@ -1,11 +1,40 @@
 import CakeAgentLib
 import Foundation
+import GRPC
 import GRPCLib
 import XCTest
 
 @testable import CakedLib
 
-/// A forced restart or stop, with a stand-in for `vmrun`: a program named `caked` that only sleeps, and takes its time to leave.
+/// Answers `Shutdown`, the only call a stop makes, as the guest's agent would.
+private final class FakeAgent: CallHandlerProvider {
+	let serviceName: Substring = "cakeagent.CakeAgentService"
+
+	private let shutdown: @Sendable () -> Void
+
+	init(shutdown: @escaping @Sendable () -> Void) {
+		self.shutdown = shutdown
+	}
+
+	func handle(method name: Substring, context: CallHandlerContext) -> GRPCServerHandlerProtocol? {
+		guard name == "Shutdown" else {
+			return nil
+		}
+
+		return GRPCAsyncServerHandler(
+			context: context,
+			requestDeserializer: ProtobufDeserializer<Cakeagent_CakeAgent.Empty>(),
+			responseSerializer: ProtobufSerializer<Cakeagent_CakeAgent.RunReply>(),
+			interceptors: [],
+			wrapping: { [shutdown] (_: Cakeagent_CakeAgent.Empty, _) in
+				shutdown()
+
+				return Cakeagent_CakeAgent.RunReply()
+			})
+	}
+}
+
+/// A restart or stop, with a stand-in for `vmrun`: a program named `caked` that only sleeps, and takes its time to leave.
 final class RestartStartAgainTests: XCTestCase {
 	private var root: URL!
 	private var previousHome: String?
@@ -116,6 +145,48 @@ final class RestartStartAgainTests: XCTestCase {
 
 		XCTAssertFalse(VMLocation.isRunning(processID))
 		XCTAssertNil(location.readPID())
+	}
+
+	func testAStopThroughTheAgentReturnsOnceTheProcessIsGone() throws {
+		let processID = vmrun.processIdentifier
+		let pidFile = location.pidFile
+		let asked = expectation(description: "The guest was asked to shut down")
+
+		try "{\"vncPassword\": \"vnc\", \"agent\": true}".write(to: location.rootURL.appendingPathComponent("cake.json"), atomically: true, encoding: .utf8)
+
+		// What `vmrun` does once its guest is down: it removes `run.pid`, then takes a while to leave
+		let server = try startAgent(
+			FakeAgent {
+				try? FileManager.default.removeItem(at: pidFile)
+				kill(processID, SIGINT)
+				asked.fulfill()
+			})
+
+		defer {
+			try? server.close().wait()
+			try? FileManager.default.removeItem(atPath: location.agentURL.path(percentEncoded: false))
+		}
+
+		try location.stopVirtualMachine(force: false, runMode: .user)
+
+		// Without the agent's answer the process is signalled instead, which is waited for too
+		wait(for: [asked], timeout: 0)
+		XCTAssertFalse(VMLocation.isRunning(processID))
+	}
+
+	private func startAgent(_ agent: FakeAgent) throws -> Server {
+		let certificates = try CertificatesLocation.createAgentCertificats(runMode: .user)
+		let socket = location.agentURL.path(percentEncoded: false)
+		var configuration = Server.Configuration.default(target: .unixDomainSocket(socket), eventLoopGroup: Utilities.group, serviceProviders: [agent])
+
+		configuration.tlsConfiguration = try GRPCTLSConfiguration.makeServerConfiguration(
+			caCert: certificates.caCertURL.path(percentEncoded: false),
+			tlsKey: certificates.serverKeyURL.path(percentEncoded: false),
+			tlsCert: certificates.serverCertURL.path(percentEncoded: false))
+
+		try? FileManager.default.removeItem(atPath: socket)
+
+		return try Server.start(configuration: configuration).wait()
 	}
 
 	/// Both wait for the process: `vmrun` removes its PID file before it is done.

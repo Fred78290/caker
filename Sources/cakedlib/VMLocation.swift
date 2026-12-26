@@ -899,10 +899,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		let pid = pidFile.isPIDRunning()
+		// Not the app running the VM itself (`caker`), which stays
+		let vmrun = pid.running && pid.processName == Home.cakedCommandName ? pid.pid : nil
 
 		func killVMRun() throws {
-			if pid.0 && pid.1 == Home.cakedCommandName, let processID = pid.2 {
-				try self.stopVMRun(processID, runMode: runMode)
+			if let vmrun {
+				try self.stopVMRun(vmrun, runMode: runMode)
 			}
 		}
 
@@ -939,6 +941,16 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			while case .running = self.status {
 				Thread.sleep(forTimeInterval: 1)
 			}
+		}
+
+		// The guest is down, but `vmrun` removes `run.pid` before it is done
+		if let vmrun, vmrun != getpid() {
+			try self.waitForExit(ofProcess: vmrun, timeout: 60)
+		}
+
+		// A start made meanwhile has recorded its own process: keep that record
+		if let recorded = self.readPID(), recorded != pid.pid {
+			return
 		}
 
 		removePID()
