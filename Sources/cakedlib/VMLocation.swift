@@ -262,15 +262,50 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public var agentURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "agent")
+		return socketURL(name: "agent")
 	}
 
 	public var serviceURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "svc")
+		return socketURL(name: "svc")
 	}
 
 	public var seamlessSocketURL: URL {
-		return rootURL.resolvingSymlinksInPath().socketPath(name: "smls")
+		return socketURL(name: "smls")
+	}
+
+	private func socketURL(name: String) -> URL {
+		rootURL.resolvingSymlinksInPath().socketPath(name: name, shortenedName: CakeConfig.storedShortName(directory: rootURL))
+	}
+
+	/// Gives a VM created before short names one. Only while it isn't running: whoever talks to a running VM looks for its
+	/// sockets where that one made them.
+	public func assignShortName() throws {
+		guard CakeConfig.storedShortName(directory: rootURL) == nil else {
+			return
+		}
+
+		// Two starts at once must not give it two names
+		let lock = try FileLock(lockURL: rootURL)
+
+		try lock.lock()
+
+		defer {
+			try? lock.unlock()
+		}
+
+		let process = pidFile.isPIDRunning([Home.cakedCommandName, Home.cakerCommandName])
+
+		guard CakeConfig.storedShortName(directory: rootURL) == nil, process.running == false || process.pid == getpid() else {
+			return
+		}
+
+		let config = try CakeConfig(location: rootURL)
+		let shortName = CakeConfig.newShortName()
+
+		config.shortName = shortName
+		try config.save()
+
+		self.cachedConfig?.shortName = shortName
 	}
 
 	public var name: String {
@@ -507,13 +542,17 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			try FileManager.default.copyItem(at: self.cdromISO, to: target.cdromISO)
 		}
 
+		let config = try CakeConfig(location: target.rootURL)
+
+		// A copy is another VM, with sockets of its own
+		config.shortName = CakeConfig.newShortName()
+
 		// The copy's disk is its own `disk.img`: its config must not keep naming this VM's disk
 		if forgetRootDisk {
-			let config = try CakeConfig(location: target.rootURL)
-
 			config.rootDisk = nil
-			try config.save()
 		}
+
+		try config.save()
 
 		return target
 	}

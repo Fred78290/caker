@@ -724,6 +724,9 @@ public final class VirtualMachine: NSObject, @unchecked Sendable, ObservableObje
 			throw ServiceError(String(localized: "Unsupported architecture"))
 		}
 
+		// Before anything makes or looks for one of the VM's sockets
+		try location.assignShortName()
+
 		self.config = config
 		self.location = location
 		self.env = try VirtualMachineEnvironment(

@@ -68,7 +68,7 @@ extension BuildOptions {
 		variables["password"] = config.configuredPassword ?? "admin"
 
 		if variables["hostname"] == nil {
-			variables["hostname"] = self.name
+			variables["hostname"] = URL.hostName(for: self.name)
 		}
 
 		if let keys = try? CloudInit.sshAuthorizedKeys(sshAuthorizedKeyPath: self.sshAuthorizedKey, runMode: runMode) {

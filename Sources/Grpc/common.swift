@@ -565,13 +565,20 @@ extension URL {
 		return URL.maxSocketPathLength - home.path(percentEncoded: false).count - "net".count - 4
 	}()
 
-	public static let maxVirtualMachineNameLength = {
-		guard let home = try? Utils.getHome(runMode: Utils.RunMode.current) else {
-			fatalError("Failed to get current home")
+	/// A VM's folder is `<name>.cakedvm`, and a file name stops at 255 bytes. Sockets don't limit it: when a path in the folder
+	/// is too long for one, the VM's short name stands for it (see `socketPath(name:shortenedName:)`).
+	public static let maxVirtualMachineNameLength = 255 - ".cakedvm".utf8.count
+
+	/// A VM's name is its guest's host name, which has a limit of its own.
+	public static let maxHostNameLength = 63
+
+	public static func hostName(for vmName: String) -> String {
+		guard vmName.count > maxHostNameLength else {
+			return vmName
 		}
 
-		return URL.maxSocketPathLength - home.path(percentEncoded: false).count - "vms".count - "cakedvm".count - 4
-	}()
+		return String(vmName.prefix(maxHostNameLength)).trimmingCharacters(in: CharacterSet(charactersIn: "-."))
+	}
 
 	public init?(spaced: String) {
 		self.init(string: spaced.replacingOccurrences(of: " ", with: "%20"))
@@ -593,23 +600,27 @@ extension URL {
 		return components.url ?? self
 	}
 
-	public func socketPath(name: String) -> URL {
+	/// The socket `name` of this folder. A unix socket's path is limited: past it, the socket goes elsewhere, under
+	/// `shortenedName`, or under the folder's name when there is none. `shortenedName` is only asked for then.
+	public func socketPath(name: String, shortenedName: @autoclosure () -> String? = nil) -> URL {
 		let socketPath = self.appendingPathComponent(name, isDirectory: false).absoluteURL
 
 		guard socketPath.path(percentEncoded: false).utf8.count > Self.maxSocketPathLength else {
 			return URL(spaced: "unix://\(socketPath.path(percentEncoded: false))")!
 		}
 
+		let shortName = shortenedName() ?? self.lastPathComponent.deletingPathExtension
+
 		if Bundle.isApplicationSandboxed {
 			guard let home = try? Utils.getHome(runMode: Utils.RunMode.current) else {
 				fatalError("Something goes wrong with your home directory")
 			}
 
-			let tempPath = home.appendingPathComponent(self.lastPathComponent.deletingPathExtension, isDirectory: false).appendingPathExtension(name)
+			let tempPath = home.appendingPathComponent(shortName, isDirectory: false).appendingPathExtension(name)
 			Logger(self).debug("Socket path \(socketPath.path(percentEncoded: false)) is too long, using \(tempPath.path(percentEncoded: false))")
 			return tempPath
 		} else {
-			return URL(spaced: "unix://\(NSTemporaryDirectory())\(self.lastPathComponent.deletingPathExtension).\(name)")!
+			return URL(spaced: "unix://\(NSTemporaryDirectory())\(shortName).\(name)")!
 		}
 	}
 

@@ -465,6 +465,28 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	/// service unambiguously — reading these back is more reliable than re-splitting the VM's own
 	/// `compose-<project>-<service>` name, which is ambiguous whenever a project or service name itself
 	/// contains a hyphen (a known, pre-existing limitation of that naming convention — see CLAUDE.md).
+	/// Stands for the VM in the paths of its sockets when those in its folder are too long (see `URL.socketPath`).
+	public var shortName: String? {
+		set { self.cake["shortName"] = newValue }
+		get { self.cake["shortName"] as? String }
+	}
+
+	public static func newShortName() -> String {
+		String(UUID().uuidString.prefix(8)).lowercased()
+	}
+
+	/// Read from disk, as another process may just have set it.
+	public static func storedShortName(directory: URL) -> String? {
+		guard let data = try? Data(contentsOf: directory.appendingPathComponent(ConfigFileName.cake.rawValue)),
+			let cake = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			let shortName = cake["shortName"] as? String, shortName.isEmpty == false
+		else {
+			return nil
+		}
+
+		return shortName
+	}
+
 	public var composeProject: String? {
 		set { self.cake["composeProject"] = newValue }
 		get { self.cake["composeProject"] as? String }
@@ -565,6 +587,8 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.locationURL = location
 		self.config = Config()
 		self.cake = Config()
+
+		self.shortName = Self.newShortName()
 		self.version = 1
 		self.os = os
 		self.diskFormat = diskFormat
@@ -617,6 +641,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		self.config = try Config(contentsOf: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
 		self.cake = Config()
 
+		self.shortName = Self.newShortName()
 		self.rootDisk = options.root
 		self.diskFormat = options.diskFormat
 		self.configuredUser = options.user
@@ -724,6 +749,11 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
 		if self.cake.dirty, self.cake.loaded {
 			self.refreshAgentCredentials(directory: self.locationURL)
+
+			// Nor erase the short name the VM was given since this copy was loaded
+			if self.shortName == nil, let shortName = Self.storedShortName(directory: self.locationURL) {
+				self.shortName = shortName
+			}
 		}
 
 		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
@@ -1236,7 +1266,7 @@ extension VirtualMachineConfiguration {
 
 	public func consoleAttachment() throws -> URL? {
 		if let console = self.console {
-			return try console.consoleURL(vmDir: self.locationURL)
+			return try console.consoleURL(vmDir: self.locationURL, shortenedName: CakeConfig.storedShortName(directory: self.locationURL))
 		}
 
 		return nil

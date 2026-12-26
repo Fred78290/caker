@@ -42,6 +42,9 @@ public struct StartHandler {
 		internal func start(promise: EventLoopPromise<String>? = nil) throws -> String {
 			let executableURL = try Bundle.main.caked()
 
+			// Before `vmrun`, so that both look for its sockets at the same place
+			try location.assignShortName()
+
 			let config: CakeConfig = try location.config()
 			var sharedFileDescriptors: [Int32] = []
 			var arguments: [String] = [
