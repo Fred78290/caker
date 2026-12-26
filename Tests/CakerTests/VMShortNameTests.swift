@@ -217,6 +217,78 @@ final class VMShortNameTests: XCTestCase {
 		XCTAssertEqual(cake["shortName"] as? String, given)
 	}
 
+	func testTwoCopiesKeptOutsideTheHomeAreToldApart() throws {
+		let original = try makeVM("original", in: root.appendingPathComponent("here", isDirectory: true))
+
+		try FileManager.default.createDirectory(at: original.rootURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+		try original.assignShortName()
+
+		let given = try XCTUnwrap(shortName(of: original))
+		let copy = try copyByHand(original, to: "copy", in: root.appendingPathComponent("there", isDirectory: true))
+
+		try copy.assignShortName()
+
+		XCTAssertNotEqual(shortName(of: copy), given)
+
+		// Each keeps the one it has from then on
+		try original.assignShortName()
+
+		XCTAssertEqual(shortName(of: original), given)
+	}
+
+	func testAMovedVMKeepsItsName() throws {
+		let location = try makeVM("before")
+
+		try location.assignShortName()
+
+		let given = try XCTUnwrap(shortName(of: location))
+		let moved = VMLocation(rootURL: root.appendingPathComponent("after.cakedvm", isDirectory: true))
+
+		try FileManager.default.moveItem(at: location.rootURL, to: moved.rootURL)
+		try moved.assignShortName()
+
+		XCTAssertEqual(shortName(of: moved), given)
+	}
+
+	func testAStoredNameThatIsNotAShortNameIsIgnored() throws {
+		let location = try makeVM(longName)
+
+		for stored in ["../../escape", "ABCD1234", "abcd12345", ""] {
+			try "{\"shortName\": \"\(stored)\", \"vncPassword\": \"vnc\"}".write(to: location.cakeURL, atomically: true, encoding: .utf8)
+
+			XCTAssertNil(shortName(of: location), stored)
+			XCTAssertTrue(location.agentURL.path(percentEncoded: false).hasSuffix("/\(longName).agent"), stored)
+		}
+
+		try location.assignShortName()
+
+		XCTAssertNotNil(shortName(of: location))
+	}
+
+	func testASaveWaitsForWhoeverIsWritingTheName() throws {
+		let location = try makeVM("vm")
+
+		try location.assignShortName()
+
+		let config = try CakeConfig(location: location.rootURL)
+		let lock = try FileLock(lockURL: location.cakeURL)
+		let saved = DispatchSemaphore(value: 0)
+
+		config.autostart = true
+		try lock.lock()
+
+		DispatchQueue.global().async {
+			try? config.save()
+			saved.signal()
+		}
+
+		XCTAssertEqual(saved.wait(timeout: .now() + 0.3), .timedOut)
+
+		try lock.unlock()
+
+		XCTAssertEqual(saved.wait(timeout: .now() + 10), .success)
+	}
+
 	func testACopyHasItsOwn() throws {
 		let source = try makeVM("source")
 

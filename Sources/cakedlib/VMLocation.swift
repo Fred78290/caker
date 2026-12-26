@@ -280,64 +280,70 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	/// Gives the VM a short name no other VM has: one created before short names has none, and a folder copied by hand carries
 	/// the original's. Only while it isn't running: whoever talks to a running VM looks for its sockets where that one made them.
 	public func assignShortName() throws {
-		// Two starts at once must not give it two names. Not the folder: a build holds it locked while it starts the VM
-		let lock = try FileLock(lockURL: cakeURL)
+		// Under the lock of the saves: two starts at once must not give it two names, nor a save undo this one. Not a lock on
+		// the folder: a build holds that while it starts the VM
+		try CakeConfig.withCakeLock(directory: rootURL) {
+			let process = pidFile.isPIDRunning([Home.cakedCommandName, Home.cakerCommandName])
 
-		try lock.lock()
+			guard process.running == false || process.pid == getpid() else {
+				return
+			}
 
-		defer {
-			try? lock.unlock()
+			if let current = CakeConfig.storedShortName(directory: rootURL), claimShortName(current) {
+				return
+			}
+
+			var shortName = CakeConfig.newShortName()
+
+			while claimShortName(shortName) == false {
+				shortName = CakeConfig.newShortName()
+			}
+
+			try CakeConfig.storeShortName(shortName, directory: rootURL)
+
+			// Not set on it, so that it goes on taking the name from the folder
+			self.cachedConfig?.refreshShortName(directory: rootURL)
 		}
-
-		let process = pidFile.isPIDRunning([Home.cakedCommandName, Home.cakerCommandName])
-
-		guard process.running == false || process.pid == getpid() else {
-			return
-		}
-
-		let taken = otherShortNames()
-
-		if let current = CakeConfig.storedShortName(directory: rootURL), taken.contains(current) == false {
-			return
-		}
-
-		var shortName = CakeConfig.newShortName()
-
-		while taken.contains(shortName) {
-			shortName = CakeConfig.newShortName()
-		}
-
-		let config = try CakeConfig(location: rootURL)
-
-		config.shortName = shortName
-		try config.save()
-
-		// Not set on it, so that it goes on taking the name from the folder
-		self.cachedConfig?.refreshShortName(directory: rootURL)
 	}
 
-	/// Those of the VMs whose sockets could land beside this one's: its neighbours, and the VMs of the current home.
-	private func otherShortNames() -> Set<String> {
-		var folders = [rootURL.deletingLastPathComponent()]
-
-		if let home = try? Utils.getHome(runMode: Utils.RunMode.current, createItIfNotExists: false) {
-			folders.append(home.appendingPathComponent("vms", isDirectory: true))
+	/// Takes `shortName` for this VM, wherever its folder is: the cake home keeps, per name, the folder of the VM that has it.
+	/// False when another VM, still there with that name, has it.
+	private func claimShortName(_ shortName: String) -> Bool {
+		guard let home = try? Utils.getHome(runMode: Utils.RunMode.current) else {
+			return true
 		}
 
-		let own = rootURL.standardizedFileURL.resolvingSymlinksInPath().path
-		var shortNames: Set<String> = []
+		let claims = home.appendingPathComponent("shortnames", isDirectory: true)
+		let claim = claims.appendingPathComponent(shortName, isDirectory: false)
+		let aside = claims.appendingPathComponent(".\(UUID().uuidString)", isDirectory: false)
+		let own = rootURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
 
-		for folder in folders {
-			let vms = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+		try? FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
 
-			for vm in vms where vm.pathExtension == Home.vmExtension && vm.standardizedFileURL.resolvingSymlinksInPath().path != own {
-				if let shortName = CakeConfig.storedShortName(directory: vm) {
-					shortNames.insert(shortName)
-				}
-			}
+		defer {
+			try? FileManager.default.removeItem(at: aside)
 		}
 
-		return shortNames
+		// Written aside, then renamed without replacing: no one reads half a claim, and only one of two takes a free name
+		try? own.write(to: aside, atomically: false, encoding: .utf8)
+
+		if renamex_np(aside.path(percentEncoded: false), claim.path(percentEncoded: false), UInt32(RENAME_EXCL)) == 0 {
+			return true
+		}
+
+		// A home that can't record it must not keep the VM from starting
+		guard let owner = try? String(contentsOf: claim, encoding: .utf8), owner != own else {
+			return true
+		}
+
+		if CakeConfig.storedShortName(directory: URL(fileURLWithPath: owner, isDirectory: true)) == shortName {
+			return false
+		}
+
+		// Left by a VM since removed, moved or renamed
+		try? own.write(to: claim, atomically: true, encoding: .utf8)
+
+		return true
 	}
 
 	public var name: String {

@@ -752,6 +752,7 @@
 		9BDD14AD306A58820091E8DC /* ComposeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149D306A58820091E8DC /* ComposeTest.swift */; };
 		89FF2FDB71858D7920D5ACEB /* RestartStartAgainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */; };
 		EA1891A6CC887F6D32FF2367 /* NetworkServicesStartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */; };
+		63A7BE33E290569E7DB0360E /* VMShortNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */; };
 		9BDD14AE306A58820091E8DC /* CachedImageKindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD149A306A58820091E8DC /* CachedImageKindTests.swift */; };
 		9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A6306A58820091E8DC /* VMImageCatalogURLTests.swift */; };
 		9BDD14B0306A58820091E8DC /* VMImageCatalogResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BDD14A5306A58820091E8DC /* VMImageCatalogResolutionTests.swift */; };
@@ -2046,6 +2047,7 @@
 		9BDD149D306A58820091E8DC /* ComposeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeTest.swift; sourceTree = "<group>"; };
 		502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestartStartAgainTests.swift; sourceTree = "<group>"; };
 		F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkServicesStartTests.swift; sourceTree = "<group>"; };
+		1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMShortNameTests.swift; sourceTree = "<group>"; };
 		9BDD149E306A58820091E8DC /* LXDCreateInstanceRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDCreateInstanceRequestTests.swift; sourceTree = "<group>"; };
 		9BDD149F306A58820091E8DC /* LXDIdentityStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDIdentityStoreTests.swift; sourceTree = "<group>"; };
 		9BDD14A0306A58820091E8DC /* LXDInstanceStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LXDInstanceStatusTests.swift; sourceTree = "<group>"; };
@@ -2805,6 +2807,7 @@
 				9BDD149D306A58820091E8DC /* ComposeTest.swift */,
 				502C0988B755228176FFCAE9 /* RestartStartAgainTests.swift */,
 				F979C767E53641BE26BA66F9 /* NetworkServicesStartTests.swift */,
+				1F2140FDB3A736AD755286E6 /* VMShortNameTests.swift */,
 				9B345C0E2DB4EB700047D00B /* GrpcTcpSocketTest.swift */,
 				9B345C0F2DB4EB700047D00B /* GrpcTestCase.swift */,
 				9B345C102DB4EB700047D00B /* GrpcUnixSocketTest.swift */,
@@ -5076,6 +5079,7 @@
 				9BDD14AD306A58820091E8DC /* ComposeTest.swift in Sources */,
 				89FF2FDB71858D7920D5ACEB /* RestartStartAgainTests.swift in Sources */,
 				EA1891A6CC887F6D32FF2367 /* NetworkServicesStartTests.swift in Sources */,
+				63A7BE33E290569E7DB0360E /* VMShortNameTests.swift in Sources */,
 				9BDD14AE306A58820091E8DC /* CachedImageKindTests.swift in Sources */,
 				D4E522F081604C779F4ED78F /* CacheAndNetworkCleanupTests.swift in Sources */,
 				9BDD14AF306A58820091E8DC /* VMImageCatalogURLTests.swift in Sources */,

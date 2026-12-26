@@ -475,16 +475,40 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		String(UUID().uuidString.prefix(8)).lowercased()
 	}
 
-	/// Read from disk, as another process may just have set it.
+	/// Read from disk, as another process may just have set it. Only a name `newShortName` can make: it goes into the path of
+	/// a socket, and the `cake.json` of a pulled image is someone else's.
 	public static func storedShortName(directory: URL) -> String? {
 		guard let data = try? Data(contentsOf: directory.appendingPathComponent(ConfigFileName.cake.rawValue)),
 			let cake = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-			let shortName = cake["shortName"] as? String, shortName.isEmpty == false
+			let shortName = cake["shortName"] as? String, shortName.utf8.count == 8, shortName.allSatisfy({ "0123456789abcdef".contains($0) })
 		else {
 			return nil
 		}
 
 		return shortName
+	}
+
+	/// Writes the short name alone in the folder's `cake.json`, the rest staying as it is there. Under `withCakeLock`.
+	static func storeShortName(_ shortName: String, directory: URL) throws {
+		let url = directory.appendingPathComponent(ConfigFileName.cake.rawValue)
+		let cake = try Config(contentsOf: url)
+
+		cake["shortName"] = shortName
+		try cake.save(to: url)
+	}
+
+	/// Runs `body` while no save and no short name is being written to the folder's `cake.json`. Without the file, or where it
+	/// can't be locked, `body` runs unlocked. `body` must not come here again for the same folder.
+	static func withCakeLock<T>(directory: URL, _ body: () throws -> T) rethrows -> T {
+		let lock = try? FileLock(lockURL: directory.appendingPathComponent(ConfigFileName.cake.rawValue))
+
+		try? lock?.lock()
+
+		defer {
+			try? lock?.unlock()
+		}
+
+		return try body()
 	}
 
 	/// The compose project/service this VM belongs to, set by `CakedLib.ComposeHandler.up(...)` right
@@ -761,17 +785,20 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	}
 
 	public func save() throws {
-		// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
-		// or the short name
-		if self.cake.dirty, self.cake.loaded {
-			self.refreshAgentCredentials(directory: self.locationURL)
-			self.refreshShortName(directory: self.locationURL)
-		}
+		// Locked from the reading of the folder's values to the writing: a name given in between must not be written over
+		try Self.withCakeLock(directory: self.locationURL) {
+			// Each process saves its own copy as a whole: an older one must neither erase nor restore the agent's credentials
+			// or the short name
+			if self.cake.dirty, self.cake.loaded {
+				self.refreshAgentCredentials(directory: self.locationURL)
+				self.refreshShortName(directory: self.locationURL)
+			}
 
-		try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
-		try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
-		self.cake.agentCredentialsChanged = false
-		self.cake.shortNameChanged = false
+			try self.config.save(to: self.locationURL.appendingPathComponent(ConfigFileName.config.rawValue))
+			try self.cake.save(to: self.locationURL.appendingPathComponent(ConfigFileName.cake.rawValue))
+			self.cake.agentCredentialsChanged = false
+			self.cake.shortNameChanged = false
+		}
 	}
 
 	public func fileWrapper() throws -> FileWrapper {
