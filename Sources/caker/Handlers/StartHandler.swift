@@ -55,7 +55,7 @@ extension StartHandler {
 
 		let config: CakeConfig = try location.config()
 		var arguments: [String] = ["fork", "vmrun", location.configURL.absoluteURL.path(percentEncoded: false), "--log-level=\(Logger.LoggingLevel().rawValue)"]
-		try config.startNetworkServices(runMode: runMode)
+		try NetworksHandler.startNetworkServicesSandboxed(networks: config.qualifiedNetworks, runMode: runMode)
 
 		if startMode == .foreground {
 			arguments.append("--ui")

@@ -273,9 +273,10 @@ final class ConnectionManager: Equatable {
 
 	@discardableResult
 	func restartVirtualMachine(vmURL: URL, force: Bool = false, waitIPTimeout: Int = 30) throws -> RestartReply {
-		let result = try RestartHandler.restart(client: self.serviceClient, vmURL: vmURL, force: force, waitIPTimeout: 30, runMode: self.connectionMode.runMode)
+		let result = try RestartHandler.restart(client: self.serviceClient, vmURL: vmURL, force: force, waitIPTimeout: waitIPTimeout, runMode: self.connectionMode.runMode)
 
-		if result.success == false {
+		// `success` only says the request was handled: the VM's own result tells whether it restarted
+		if result.success == false || result.objects.contains(where: { $0.restarted == false }) {
 			throw ServiceError(String(localized: "Failed to restart VM"))
 		}
 

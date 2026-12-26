@@ -25707,6 +25707,23 @@
         }
       }
     },
+    "VM %@ did not stop within the expected time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VM %@ did not stop within the expected time"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La VM %@ ne s'est pas arrêtée dans le délai prévu"
+          }
+        }
+      }
+    },
     "VM %@ does not have a VNC connection" : {
       "extractionState" : "manual",
       "localizations" : {
