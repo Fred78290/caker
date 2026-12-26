@@ -814,7 +814,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		}
 
 		guard case .running = self.status else {
-			throw ServiceError(String(localized: "VM \(name) is not running"))
+			throw ServiceError(String(format: String(localized: "VM %@ is not running"), name))
 		}
 
 		defer {
@@ -865,7 +865,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 	public func suspendVirtualMachine(runMode: Utils.RunMode) throws {
 		guard case .running = self.status else {
-			throw ServiceError(String(localized: "VM \(name) is not running"))
+			throw ServiceError(String(format: String(localized: "VM %@ is not running"), name))
 		}
 
 		let pid = pidFile.isPIDRunning()
@@ -937,8 +937,9 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 			}
 		}
 
-		if pid.pid != getpid() {
-			while case .running = self.status {
+		if let vmrun, vmrun != getpid() {
+			// Follow the process that was stopped, not a replacement PID a concurrent start may have recorded.
+			while Self.isRunning(vmrun) {
 				Thread.sleep(forTimeInterval: 1)
 			}
 		}

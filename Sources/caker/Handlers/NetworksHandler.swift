@@ -119,7 +119,7 @@ extension NetworksHandler {
 			let socketURL = try vmnetEndpoint(networkName: networkName, runMode: runMode)
 
 			if socketURL.pidFile.isCakedRunning() {
-				return StartedNetworkReply(name: networkName, started: true, reason: String(localized: "Network \(networkName) already running"))
+				return StartedNetworkReply(name: networkName, started: true, reason: String(format: String(localized: "Network %@ already running"), networkName))
 			}
 
 			var arguments = ["networks", "start", networkName]
@@ -140,7 +140,7 @@ extension NetworksHandler {
 
 			try socketURL.pidFile.waitPID()
 
-			return StartedNetworkReply(name: networkName, started: true, reason: String(localized: "Network \(networkName) started"))
+			return StartedNetworkReply(name: networkName, started: true, reason: String(format: String(localized: "Network %@ started"), networkName))
 		} catch {
 			return StartedNetworkReply(name: networkName, started: false, reason: error.reason)
 		}

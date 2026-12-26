@@ -41,11 +41,11 @@ public struct RestartHandler {
 		do {
 			if case .running(let mode) = location.status {
 				if mode == .provision {
-					throw ServiceError(String(localized: "VM \(location.name) is provisioning, please wait until it is finished"))
+					throw ServiceError(String(format: String(localized: "VM %@ is provisioning, please wait until it is finished"), location.name))
 				}
 
 				guard mode.isAllowed else {
-					throw ServiceError(String(localized: "VM \(location.name) is running in Caker application and use it to do action"))
+					throw ServiceError(String(format: String(localized: "VM %@ is running in Caker application and use it to do action"), location.name))
 				}
 
 				try location.restartVirtualMachine(startMode: startMode, gcd: gcd, force: force, waitIPTimeout: waitIPTimeout, runMode: runMode, startingWith: startAgain)
