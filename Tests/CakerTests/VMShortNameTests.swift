@@ -6,7 +6,7 @@ import XCTest
 
 /// The name that stands for a VM in the path of a socket its folder can't hold.
 final class VMShortNameTests: XCTestCase {
-	private let longName = String(repeating: "compose-a-long-name-", count: 6)
+	private let longName = String(repeating: "x", count: URL.maxVirtualMachineNameLength)
 	private var root: URL!
 
 	override func setUpWithError() throws {
@@ -47,12 +47,6 @@ final class VMShortNameTests: XCTestCase {
 		XCTAssertTrue(folder.socketPath(name: "agent", shortenedName: "abcd1234").path(percentEncoded: false).hasSuffix("/abcd1234.agent"))
 		// Without one, as before
 		XCTAssertTrue(folder.socketPath(name: "agent").path(percentEncoded: false).hasSuffix("/\(longName).agent"))
-	}
-
-	func testANameIsOnlyLimitedByWhatAFolderCanBeCalled() {
-		XCTAssertEqual(URL.maxVirtualMachineNameLength, 247)
-		XCTAssertEqual(URL.hostName(for: "compose-myapp-phpmyadmin"), "compose-myapp-phpmyadmin")
-		XCTAssertEqual(URL.hostName(for: String(repeating: "a", count: 62) + "-bcd"), String(repeating: "a", count: 62))
 	}
 
 	func testAVMCreatedBeforeGetsAShortNameOnce() throws {

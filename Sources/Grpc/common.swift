@@ -565,20 +565,11 @@ extension URL {
 		return URL.maxSocketPathLength - home.path(percentEncoded: false).count - "net".count - 4
 	}()
 
-	/// A VM's folder is `<name>.cakedvm`, and a file name stops at 255 bytes. Sockets don't limit it: when a path in the folder
-	/// is too long for one, the VM's short name stands for it (see `socketPath(name:shortenedName:)`).
-	public static let maxVirtualMachineNameLength = 255 - ".cakedvm".utf8.count
-
-	/// A VM's name is its guest's host name, which has a limit of its own.
 	public static let maxHostNameLength = 63
 
-	public static func hostName(for vmName: String) -> String {
-		guard vmName.count > maxHostNameLength else {
-			return vmName
-		}
-
-		return String(vmName.prefix(maxHostNameLength)).trimmingCharacters(in: CharacterSet(charactersIn: "-."))
-	}
+	/// A VM's name is its guest's host name. Sockets don't limit it: when a path in the VM's folder is too long for one, the
+	/// VM's short name stands for it (see `socketPath(name:shortenedName:)`).
+	public static let maxVirtualMachineNameLength = maxHostNameLength
 
 	public init?(spaced: String) {
 		self.init(string: spaced.replacingOccurrences(of: " ", with: "%20"))
