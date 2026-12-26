@@ -126,14 +126,25 @@ extension Bundle {
 		return pluginsURL
 	}
 
-	/// Makes, in `directory` (the application's scripts folder), a link to `executableURL` for `NSUserUnixTask` to run.
+	private static let launchLinkLock = NSLock()
+
+	/// The link to `executableURL`, in `directory` (the application's scripts folder), for `NSUserUnixTask` to run. It is
+	/// named like the executable and kept from one launch to the next: it is only made when there is none, or when its
+	/// target is gone. A link to another copy of the application that is still there therefore runs that copy.
 	/// A script written there doesn't run: what a sandboxed app writes is quarantined and the kernel refuses to execute
 	/// it ("quarantined by Caker; and created without user consent"). The kernel follows a link to the bundled
 	/// executable, which the app did not write.
 	static func createLaunchLink(to executableURL: URL, in directory: URL) throws -> URL {
-		let link = directory.appendingPathComponent("\(executableURL.lastPathComponent)-\(UUID().uuidString)")
+		let link = directory.appendingPathComponent(executableURL.lastPathComponent)
+		let linkPath = link.path(percentEncoded: false)
 
-		try FileManager.default.createSymbolicLink(atPath: link.path(percentEncoded: false), withDestinationPath: executableURL.path(percentEncoded: false))
+		try launchLinkLock.withLock {
+			// `fileExists` follows links: it is false without a link, and for one left by an application that has moved
+			if FileManager.default.fileExists(atPath: linkPath) == false {
+				try? FileManager.default.removeItem(at: link)
+				try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: executableURL.path(percentEncoded: false))
+			}
+		}
 
 		return link
 	}
@@ -188,13 +199,7 @@ extension Bundle {
 		standardOutput: Any?,
 		standardError: Any?,
 	) async throws {
-		let launchLink = try createLaunchLink(to: executableURL)
-
-		defer {
-			try? FileManager.default.removeItem(at: launchLink)
-		}
-
-		let userTask = try NSUserUnixTask(url: launchLink)
+		let userTask = try NSUserUnixTask(url: createLaunchLink(to: executableURL))
 
 		if let standardInput = standardInput as? FileHandle {
 			userTask.standardInput = FileHandle(fileDescriptor: dup(standardInput.fileDescriptor), closeOnDealloc: true)
@@ -217,20 +222,18 @@ extension Bundle {
 		try await userTask.execute(withArguments: arguments)
 	}
 
+	/// Returns once the executable is being started, not when it ends: use the `async` variant to wait for it. The launch
+	/// link is made in `linkDirectory`, the application's scripts folder when nil.
 	public static func runExecutableWithUnixTask(
 		_ executableURL: URL,
 		with arguments: [String],
 		standardInput: Any?,
 		standardOutput: Any?,
 		standardError: Any?,
+		linkDirectory: URL? = nil,
 		completionHandler handler: NSUserUnixTask.CompletionHandler? = nil
 	) throws {
-		let launchLink = try createLaunchLink(to: executableURL)
-
-		defer {
-			try? FileManager.default.removeItem(at: launchLink)
-		}
-
+		let launchLink = try linkDirectory.map { try createLaunchLink(to: executableURL, in: $0) } ?? createLaunchLink(to: executableURL)
 		let userTask = try NSUserUnixTask(url: launchLink)
 
 		if let standardInput = standardInput as? FileHandle {
@@ -251,13 +254,7 @@ extension Bundle {
 			userTask.standardError = pipe.fileHandleForWriting
 		}
 
-		do {
-			try Task.sync {
-				try await userTask.execute(withArguments: arguments)
-			}
-
-			handler?(nil)
-		} catch {
+		userTask.execute(withArguments: arguments) { error in
 			handler?(error)
 		}
 	}
@@ -495,22 +492,13 @@ extension Bundle {
 			}
 
 			do {
-				var catchedError: Error? = nil
 				let execURL: URL = try Task.sync {
 					try await URL(filePath: command.resolveExecutablePath(in: .inherit))!
 				}
 
-				try Self.runExecutableWithUnixTask(execURL, with: arguments, standardInput: nil, standardOutput: stdout.fileHandleForWriting, standardError: stderr.fileHandleForWriting) { error in
-					if let error {
-						#if TRACE
-							Logger(self).debug("Command \(command) failed \(error)")
-						#endif
-						catchedError = error
-					}
-				}
-
-				if let catchedError {
-					throw catchedError
+				// The `async` variant: the output is read once the command has ended
+				try Task.sync {
+					try await Self.runExecutableWithUnixTask(execURL, with: arguments, standardInput: nil, standardOutput: stdout.fileHandleForWriting, standardError: stderr.fileHandleForWriting)
 				}
 
 				stdout.fileHandleForReading.readabilityHandler = nil

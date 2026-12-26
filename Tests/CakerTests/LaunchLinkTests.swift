@@ -31,7 +31,71 @@ final class LaunchLinkTests: XCTestCase {
 
 		XCTAssertEqual(destination, executable.path(percentEncoded: false))
 		XCTAssertEqual(link.deletingLastPathComponent().path(percentEncoded: false), scripts.path(percentEncoded: false) + "/")
-		XCTAssertNotEqual(link, try Bundle.createLaunchLink(to: executable, in: scripts))
+		XCTAssertEqual(link.lastPathComponent, "caked")
+	}
+
+	/// The link itself, not what it points to: a link made again gets another number.
+	private func fileNumber(_ url: URL) throws -> Int {
+		try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.systemFileNumber] as? Int)
+	}
+
+	func testExistingLaunchLinkIsKept() throws {
+		let link = try Bundle.createLaunchLink(to: executable, in: scripts)
+		let number = try fileNumber(link)
+
+		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
+		XCTAssertEqual(try fileNumber(link), number)
+	}
+
+	private func destination(_ link: URL) throws -> String {
+		try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false))
+	}
+
+	func testDeadLaunchLinkIsReplaced() throws {
+		let link = scripts.appendingPathComponent("caked")
+
+		try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("moved/caked"))
+
+		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
+		XCTAssertEqual(try destination(link), executable.path(percentEncoded: false))
+	}
+
+	func testLaunchLinkToAnotherCopyIsKept() throws {
+		let link = scripts.appendingPathComponent("caked")
+		let other = root.appendingPathComponent("other-caked")
+
+		try Data("binary".utf8).write(to: other)
+		try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
+
+		XCTAssertEqual(try Bundle.createLaunchLink(to: executable, in: scripts), link)
+		XCTAssertEqual(try destination(link), other.path(percentEncoded: false))
+	}
+
+	/// Through the function `runCaked` uses, with its links in the test's own folder: waiting for the program in there is
+	/// the fault this guards against.
+	func testStartingATaskDoesNotWaitForItToEnd() throws {
+		let ended = expectation(description: "the command ended")
+		let failed = expectation(description: "the failure is reported")
+		let started = Date()
+
+		try Bundle.runExecutableWithUnixTask(
+			URL(fileURLWithPath: "/bin/sleep"), with: ["2"], standardInput: nil, standardOutput: nil, standardError: nil, linkDirectory: scripts
+		) { error in
+			XCTAssertNil(error)
+			XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 2)
+			ended.fulfill()
+		}
+
+		XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+
+		try Bundle.runExecutableWithUnixTask(
+			URL(fileURLWithPath: "/usr/bin/false"), with: [], standardInput: nil, standardOutput: nil, standardError: nil, linkDirectory: scripts
+		) { error in
+			XCTAssertNotNil(error)
+			failed.fulfill()
+		}
+
+		wait(for: [ended, failed], timeout: 20)
 	}
 
 	func testTargetOfALaunchLink() throws {
