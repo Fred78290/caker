@@ -41,7 +41,7 @@ struct ComposeUp: AsyncGrpcParsableCommand {
 
 	@Option(
 		help: ArgumentHelp(String(localized: "Max time to wait for IP"), valueName: "seconds"))
-	var waitIPTimeout: Int = 180
+	var waitIPTimeout: Int = CakedLib.ComposeHandler.defaultTimeout
 
 	func run(client: CakedServiceClient, arguments: [String], callOptions: CallOptions?) async throws -> String {
 		if let appName = self.compose.name {

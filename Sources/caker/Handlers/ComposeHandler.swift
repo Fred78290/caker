@@ -50,7 +50,7 @@ extension ComposeHandler {
 	/// already-registered project's stored definition: `true` for a user-authored definition (the
 	/// editor), `false` to keep the registered one — see `statusForUp(database:compose:replaceDefinition:)`.
 	/// It is sent to `caked` too (`replaceDefinition` on the request), which applies the same rule.
-	public static func up(client: CakedServiceClient?, compose: ComposeFile, services: [String] = [], waitIPTimeout: Int = 180, replaceDefinition: Bool = true, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
+	public static func up(client: CakedServiceClient?, compose: ComposeFile, services: [String] = [], waitIPTimeout: Int = ComposeHandler.defaultTimeout, replaceDefinition: Bool = true, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
 		guard let client else {
 			return try await upWithCaked(compose: compose, services: services, waitIPTimeout: waitIPTimeout, replaceDefinition: replaceDefinition, runMode: runMode)
 		}

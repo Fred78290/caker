@@ -11,6 +11,8 @@ import GRPCLib
 import Yams
 
 public struct ComposeHandler {
+	public static let defaultTimeout: Int = 300
+
 	// "default" is deliberately not in this set — see `provisionNetworks` below, it now needs to
 	// resolve/validate to caker's own default bridged interface rather than being skipped outright.
 	private static let builtinNetworks: Set<String> = ["nat", "host", "none"]
@@ -29,6 +31,8 @@ public struct ComposeHandler {
 			start: { location, built, waitIPTimeout, runMode in
 				// A VM that is already running never fulfills the promise `startVM(on:)` makes, so only one just built gets it.
 				if built {
+					Logger("ComposeHandler").info("Start compose service: \(location.name)")
+
 					return StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
 				}
 
