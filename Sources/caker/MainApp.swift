@@ -99,6 +99,20 @@ struct Defaults {
 		saveTerminalFont(name: font.fontName, size: Float(font.pointSize))
 	}
 
+	/// The font of the log window: the terminal font until another one is chosen there.
+	static func currentLogFont() -> NSFont {
+		guard let name = UserDefaults.standard.string(forKey: "LogFontName"), let font = NSFont(name: name, size: CGFloat(UserDefaults.standard.float(forKey: "LogFontSize"))) else {
+			return currentTerminalFont()
+		}
+
+		return font
+	}
+
+	static func saveLogFont(_ font: NSFont) {
+		UserDefaults.standard.set(font.fontName, forKey: "LogFontName")
+		UserDefaults.standard.set(Float(font.pointSize), forKey: "LogFontSize")
+	}
+
 	static func saveTerminalFontColor(color: SwiftTerm.Color) {
 		let value = String(format: "%04x.%04x.%04x", color.red, color.green, color.blue)
 
@@ -155,6 +169,9 @@ struct MainApp: App {
 	#endif
 
 	init() {
+		// First, so that everything the app prints is in its log
+		AppLog.start()
+
 		_ = try? MainAppParseArgument.parse(CommandLine.arguments)
 		self.createTemplate = false
 		self.navigationModel = NavigationModel()
@@ -307,6 +324,16 @@ struct MainApp: App {
 				.colorSchemeForColor()
 		}.restorationState(.disabled)
 
+		Window("Caker Logs", id: "logs") {
+			LogsView()
+				.colorSchemeForColor()
+		}
+		.windowResizability(.contentMinSize)
+		.defaultSize(width: 900, height: 600)
+		.windowToolbarStyle(.unifiedCompact)
+		.restorationState(.disabled)
+		.defaultPosition(.center)
+
 		Window("About Caker", id: "about") {
 			AboutCakerView()
 				.colorSchemeForColor()
@@ -458,6 +485,11 @@ struct MainApp: App {
 			Button("About Caker") {
 				openWindow(id: "about")
 			}
+
+			Button("Show Logs") {
+				openWindow(id: "logs")
+			}
+			.keyboardShortcut("l", modifiers: [.command, .shift])
 
 			if Bundle.isApplicationSandboxed {
 				Button("Sandbox Limitations…") {
@@ -721,7 +753,10 @@ struct MainApp: App {
 					"--tcp",
 					"--rest",
 					"--log-level=\(CakeAgentLib.Logger.Level().description)",
-				], runMode: runMode
+				],
+				standardOutput: AppLog.originalOutput,
+				standardError: AppLog.originalError,
+				runMode: runMode
 			) { error in
 				if let error {
 					// The handler runs off the main thread, where an NSAlert can't be opened
@@ -1149,6 +1184,10 @@ class MainUIAppDelegate: NSObject, NSApplicationDelegate {
 		}
 
 		return result
+	}
+
+	func applicationWillTerminate(_ notification: Notification) {
+		AppLog.stop()
 	}
 
 	func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

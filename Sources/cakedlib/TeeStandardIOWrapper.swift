@@ -22,6 +22,10 @@ public final class TeeStandardIOWrapper: Cancellable {
 	private let stopped = Mutex(false)
 	private static let rotationInterval: DispatchTimeInterval = .seconds(15)
 
+	/// Where stdout and stderr went before the capture: for a child that must not depend on this process.
+	public var originalOutput: FileHandle { originalOutputHandle }
+	public var originalError: FileHandle { originalErrorHandle }
+
 	public init(logURL: URL) throws {
 		self.logURL = logURL
 		_ = try Self.rotateLog(to: logURL)
@@ -48,6 +52,17 @@ public final class TeeStandardIOWrapper: Cancellable {
 
 		self.originalOutputHandle = FileHandle(fileDescriptor: outputDupFD, closeOnDealloc: true)
 		self.originalErrorHandle = FileHandle(fileDescriptor: errorDupFD, closeOnDealloc: true)
+
+		// Children inherit stdout and stderr, which are about to become these pipes. One that outlives this process
+		// must get EPIPE from a write, not be killed by SIGPIPE. They must not inherit the other ends.
+		for pipe in [outputPipe, errorPipe] {
+			_ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+			_ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
+			_ = fcntl(pipe.fileHandleForReading.fileDescriptor, F_SETFD, FD_CLOEXEC)
+		}
+
+		_ = fcntl(outputDupFD, F_SETFD, FD_CLOEXEC)
+		_ = fcntl(errorDupFD, F_SETFD, FD_CLOEXEC)
 
 		outputPipe.fileHandleForReading.readabilityHandler = { [weak self] handler in
 			guard let self else {
@@ -89,19 +104,13 @@ public final class TeeStandardIOWrapper: Cancellable {
 			return
 		}
 
-		var logHandle: FileHandle? = nil
-
-		self.outputLogHandle.withLock {
-			logHandle = $0
-		}
-
-		guard let logHandle else {
-			return
-		}
-
 		self.ioQueue.async {
 			try? target.write(contentsOf: data)
-			try? logHandle.write(contentsOf: data)
+		}
+
+		// Under the lock: a rotation can't close the handle between picking it and writing to it.
+		self.outputLogHandle.withLock {
+			try? $0.write(contentsOf: data)
 		}
 	}
 

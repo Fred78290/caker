@@ -44,6 +44,10 @@ struct CakerMenuBarExtraScene: Scene {
 				openWindow(id: "home")
 			}.keyboardShortcut("H")
 				.help("Show the main window.")
+			Button("Show Logs") {
+				openWindow(id: "logs")
+				NSApplication.shared.activate()
+			}
 
 			Divider()
 
