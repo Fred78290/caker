@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "2660"
+   LastUpgradeVersion = "2730"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
@@ -15,9 +15,8 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "9BA9CBC92FCD7B8000CEBFC0"
-               BuildableName = "cakectl.app"
-               BlueprintName = "cakectl.app"
+               BlueprintIdentifier = "9BDD955E2DB8D41B00E46244"
+               BuildableName = "All"
                ReferencedContainer = "container:CakerAppStore.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -40,7 +39,7 @@
       debugDocumentVersioning = "YES"
       debugServiceExtension = "internal"
       allowLocationSimulation = "YES"
-      queueDebuggingEnableBacktraceRecording = "Yes">
+      queueDebuggingEnabled = "No">
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -51,9 +50,8 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "9BA9CBC92FCD7B8000CEBFC0"
-            BuildableName = "cakectl.app"
-            BlueprintName = "cakectl.app"
+            BlueprintIdentifier = "9BDD955E2DB8D41B00E46244"
+            BuildableName = "All"
             ReferencedContainer = "container:CakerAppStore.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
