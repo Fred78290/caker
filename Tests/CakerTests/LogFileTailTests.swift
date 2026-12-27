@@ -76,6 +76,33 @@ final class LogFileTailTests: XCTestCase {
 		XCTAssertEqual(read(tail), "new\n")
 	}
 
+	/// Emptied and written again before the next read, to the same size or more: the size alone doesn't tell.
+	func testStartsAgainAfterARewriteThatIsNotShorter() throws {
+		let tail = LogFileTail(url: logURL)
+
+		func rewrite(_ text: String) throws {
+			let handle = try FileHandle(forWritingTo: logURL)
+
+			try handle.truncate(atOffset: 0)
+			try handle.close()
+			try write(text)
+		}
+
+		try write("old\n")
+		XCTAssertEqual(read(tail), "old\n")
+
+		try rewrite("new\n")
+		XCTAssertEqual(read(tail), "new\n")
+
+		try rewrite("a much longer replacement\n")
+		XCTAssertEqual(read(tail), "a much longer replacement\n")
+
+		// Appending is still not taken for a rewrite
+		try write("and more\n")
+		XCTAssertEqual(read(tail), "and more\n")
+		XCTAssertEqual(read(tail), "")
+	}
+
 	func testStartsAtALineNearTheEndOfABigFile() throws {
 		try write("first line\nsecond line\nthird line\n")
 
@@ -95,6 +122,22 @@ final class LogFileTailTests: XCTestCase {
 		XCTAssertEqual(LogTerminalFormatter.plainText("a\u{1B}]0;title\u{07}b\u{1B}]8;;url\u{1B}\\c"), "abc")
 		XCTAssertEqual(LogTerminalFormatter.plainText("\u{1B}(Bx\u{1B}cy\u{07}z\r\u{9B}"), "xyz")
 		XCTAssertEqual(LogTerminalFormatter.plainText("é\t✓"), "é\t✓")
+	}
+
+	func testFormatterRemovesStringSequencesWithTheirPayload() {
+		// DCS, SOS, PM and APC end at ESC \ and not at BEL
+		for introducer in ["P", "X", "^", "_"] {
+			XCTAssertEqual(LogTerminalFormatter.plainText("a\u{1B}\(introducer)q#0;1\u{07}2\u{1B}\\b"), "ab", introducer)
+			XCTAssertEqual(LogTerminalFormatter.plainText("a\u{1B}\(introducer)never ends"), "a", introducer)
+		}
+
+		// The one character (C1) forms
+		XCTAssertEqual(LogTerminalFormatter.plainText("a\u{9B}31mb\u{9B}0mc"), "abc")
+		XCTAssertEqual(LogTerminalFormatter.plainText("a\u{9D}0;title\u{07}b\u{9D}8;;url\u{9C}c"), "abc")
+
+		for introducer in ["\u{90}", "\u{98}", "\u{9E}", "\u{9F}"] {
+			XCTAssertEqual(LogTerminalFormatter.plainText("a\(introducer)payload\u{9C}b"), "ab")
+		}
 	}
 
 	func testFormatterColorsWarningsAndErrors() {
