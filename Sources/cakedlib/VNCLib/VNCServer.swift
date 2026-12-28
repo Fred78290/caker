@@ -141,7 +141,7 @@ open class VNCServer: NSObject, VZVNCServer, @unchecked Sendable {
 
 	public var urls: [URL] {
 		// Tells a client it may announce its keyboard's layout (`VNCKeyboardLayout`).
-		let query = "\(VNCKeyboardLayout.urlQueryName)=1"
+		let query = "\(VNCKeyboardLayout.urlQueryName)=\(VNCKeyboardLayout.urlQueryValue)"
 
 		if self.allInet {
 			let addresses: [String: IP.V4] = VZSharedNetwork.addresses()

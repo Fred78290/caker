@@ -39,7 +39,7 @@ public struct VNCEndpoint: Sendable, Equatable {
 			password: url.password.flatMap { $0.isEmpty ? nil : $0.removingPercentEncoding ?? $0 },
 			width: Int(vnc.screenSize.width),
 			height: Int(vnc.screenSize.height),
-			acceptsKeyboardLayout: url.queryItems?.contains { $0.name == VNCKeyboardLayout.urlQueryName } == true
+			acceptsKeyboardLayout: url.queryItems?.contains { $0.name == VNCKeyboardLayout.urlQueryName && $0.value == VNCKeyboardLayout.urlQueryValue } == true
 		)
 	}
 }

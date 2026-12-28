@@ -42,6 +42,10 @@ final class VNCRelayTests: XCTestCase {
 		XCTAssertTrue(try endpoint("vnc://:secret@127.0.0.1:5901?keyboard=1").acceptsKeyboardLayout)
 		XCTAssertEqual(try endpoint("vnc://:secret@127.0.0.1:5901?keyboard=1").password, "secret")
 		XCTAssertFalse(try endpoint("vnc://:secret@127.0.0.1:5901").acceptsKeyboardLayout)
+
+		for query in ["keyboard=0", "keyboard=10", "keyboard=", "keyboard"] {
+			XCTAssertFalse(try endpoint("vnc://:secret@127.0.0.1:5901?\(query)").acceptsKeyboardLayout, query)
+		}
 	}
 
 	/// Nothing answers on the service side: the relay must close the VNC client's connection, not leave it hanging.

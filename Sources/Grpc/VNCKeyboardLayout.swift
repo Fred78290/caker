@@ -35,6 +35,7 @@ public enum VNCKeyboardLayout: UInt32, CaseIterable, Sendable {
 
 	/// The query item of a VNC URL saying the server understands the announcement.
 	public static let urlQueryName = "keyboard"
+	public static let urlQueryValue = "1"
 
 	private static let keysymBase: UInt32 = 0x1CAF_0000
 
