@@ -257,11 +257,25 @@ final class LogFileTailTests: XCTestCase {
 		XCTAssertEqual(String(decoding: pieces, as: UTF8.self), expected)
 	}
 
+	/// A real entry always has a tab after its header.
+	func testOSLogFilterKeepsALineThatOnlyStartsLikeAnEntry() {
+		let written = "OSLOG-progress 50%\n\nOSLOG-\n" + "OSLOG-" + String(repeating: "x", count: 20_000) + "\tend\n" + Self.entry + "after\n"
+		let expected = "OSLOG-progress 50%\n\nOSLOG-\n" + "OSLOG-" + String(repeating: "x", count: 20_000) + "\tend\nafter\n"
+		var filter = OSLogFilter()
+
+		XCTAssertEqual(String(decoding: filter.filter(Data(written.utf8)) + filter.flush(), as: UTF8.self), expected)
+	}
+
 	func testOSLogFilterGivesWhatItHeldAtTheEnd() {
 		var filter = OSLogFilter()
 
 		XCTAssertEqual(filter.filter(Data("prompt\n\nOSL".utf8)), Data("prompt\n".utf8))
 		XCTAssertEqual(filter.flush(), Data("\nOSL".utf8))
+
+		var cut = OSLogFilter()
+
+		XCTAssertEqual(cut.filter(Data("\nOSLOG-1234".utf8)), Data())
+		XCTAssertEqual(cut.flush(), Data("\nOSLOG-1234".utf8))
 	}
 
 	/// The log goes without the entries, the original output keeps them for Xcode.

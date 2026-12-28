@@ -10,6 +10,7 @@ import Combine
 
 /// Takes out of a captured stream the entries Xcode's log redirection writes on it, unreadable outside its console:
 /// an empty line, "OSLOG-<id> … {…,lines:N}<tab>message", then the N-1 other lines of the message.
+/// A line without that tab is not an entry, whatever it starts with, and stays.
 struct OSLogFilter {
 	private static let prefix = Array("OSLOG-".utf8)
 	private static let newline = UInt8(ascii: "\n")
@@ -19,13 +20,12 @@ struct OSLogFilter {
 	private enum State {
 		case lineStart  // Nothing of the line yet, but what could be the prefix
 		case keeping
-		case header  // An OSLOG line, before its tab
+		case header  // A line that starts like an entry, before its tab
 		case dropping
 	}
 
 	private var state = State.lineStart
-	private var held: [UInt8] = []  // Start of a line that may still be the prefix
-	private var header: [UInt8] = []
+	private var held: [UInt8] = []  // Start of a line that may still be an entry's
 	private var emptyLine = false  // Held back: an entry starts with one
 	private var messageLines = 0  // Lines of a dropped message still to come
 
@@ -47,8 +47,6 @@ struct OSLogFilter {
 					held.append(byte)
 
 					if held.count == Self.prefix.count {
-						held.removeAll(keepingCapacity: true)
-						emptyLine = false
 						state = .header
 					}
 				} else {
@@ -66,14 +64,16 @@ struct OSLogFilter {
 
 			case .header:
 				if byte == Self.tab {
-					messageLines = Self.lineCount(header) - 1
-					header.removeAll(keepingCapacity: true)
+					messageLines = Self.lineCount(held) - 1
+					held.removeAll(keepingCapacity: true)
+					emptyLine = false
 					state = .dropping
-				} else if byte == Self.newline {
-					header.removeAll(keepingCapacity: true)
-					state = .lineStart
-				} else if header.count < Self.headerLimit {
-					header.append(byte)
+				} else if byte == Self.newline || held.count == Self.headerLimit {
+					kept.append(flush())
+					kept.append(byte)
+					state = byte == Self.newline ? .lineStart : .keeping
+				} else {
+					held.append(byte)
 				}
 
 			case .dropping:
