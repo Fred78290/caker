@@ -8,6 +8,114 @@ import Foundation
 import Synchronization
 import Combine
 
+/// Takes out of a captured stream the entries Xcode's log redirection writes on it, unreadable outside its console:
+/// an empty line, "OSLOG-<id> … {…,lines:N}<tab>message", then the N-1 other lines of the message.
+/// A line without that tab is not an entry, whatever it starts with, and stays.
+struct OSLogFilter {
+	private static let prefix = Array("OSLOG-".utf8)
+	private static let newline = UInt8(ascii: "\n")
+	private static let tab = UInt8(ascii: "\t")
+	private static let headerLimit = 16 * 1024
+
+	private enum State {
+		case lineStart  // Nothing of the line yet, but what could be the prefix
+		case keeping
+		case header  // A line that starts like an entry, before its tab
+		case dropping
+	}
+
+	private var state = State.lineStart
+	private var held: [UInt8] = []  // Start of a line that may still be an entry's
+	private var emptyLine = false  // Held back: an entry starts with one
+	private var messageLines = 0  // Lines of a dropped message still to come
+
+	mutating func filter(_ data: Data) -> Data {
+		var kept = Data()
+
+		kept.reserveCapacity(data.count)
+
+		for byte in data {
+			switch state {
+			case .lineStart:
+				if byte == Self.newline && held.isEmpty {
+					if emptyLine {
+						kept.append(Self.newline)
+					}
+
+					emptyLine = true
+				} else if byte == Self.prefix[held.count] {
+					held.append(byte)
+
+					if held.count == Self.prefix.count {
+						state = .header
+					}
+				} else {
+					kept.append(flush())
+					kept.append(byte)
+					state = byte == Self.newline ? .lineStart : .keeping
+				}
+
+			case .keeping:
+				kept.append(byte)
+
+				if byte == Self.newline {
+					state = .lineStart
+				}
+
+			case .header:
+				if byte == Self.tab {
+					messageLines = Self.lineCount(held) - 1
+					held.removeAll(keepingCapacity: true)
+					emptyLine = false
+					state = .dropping
+				} else if byte == Self.newline || held.count == Self.headerLimit {
+					kept.append(flush())
+					kept.append(byte)
+					state = byte == Self.newline ? .lineStart : .keeping
+				} else {
+					held.append(byte)
+				}
+
+			case .dropping:
+				if byte == Self.newline {
+					if messageLines > 0 {
+						messageLines -= 1
+					} else {
+						state = .lineStart
+					}
+				}
+			}
+		}
+
+		return kept
+	}
+
+	/// What is still held back, for when no more is coming.
+	mutating func flush() -> Data {
+		var rest = Data()
+
+		if emptyLine {
+			rest.append(Self.newline)
+		}
+
+		rest.append(contentsOf: held)
+		held.removeAll(keepingCapacity: true)
+		emptyLine = false
+
+		return rest
+	}
+
+	private static func lineCount(_ header: [UInt8]) -> Int {
+		let text = String(decoding: header, as: UTF8.self)
+
+		guard let key = text.range(of: ",lines:", options: .backwards), let count = Int(text[key.upperBound...].prefix(while: \.isNumber)) else {
+			return 1
+		}
+
+		return max(count, 1)
+	}
+}
+
 public final class TeeStandardIOWrapper: Cancellable {
 	private let outputPipe = Pipe()
 	private let errorPipe = Pipe()
@@ -15,6 +123,8 @@ public final class TeeStandardIOWrapper: Cancellable {
 	private let originalErrorHandle: FileHandle
 	private let logURL: URL
 	private let outputLogHandle: Mutex<FileHandle>
+	private let outputFilter = Mutex(OSLogFilter())
+	private let errorFilter = Mutex(OSLogFilter())
 	private var rotationTimer: DispatchSourceTimer?
 	private let ioQueue = DispatchQueue(label: "caker.vmrun.tee")
 	private let stdoutFD = FileHandle.standardOutput.fileDescriptor
@@ -69,7 +179,7 @@ public final class TeeStandardIOWrapper: Cancellable {
 				return
 			}
 
-			tee(handler, target: self.originalOutputHandle)
+			tee(handler, target: self.originalOutputHandle, filter: self.outputFilter)
 		}
 
 		errorPipe.fileHandleForReading.readabilityHandler = { [weak self] handler in
@@ -77,7 +187,7 @@ public final class TeeStandardIOWrapper: Cancellable {
 				return
 			}
 
-			self.tee(handler, target: self.originalErrorHandle)
+			self.tee(handler, target: self.originalErrorHandle, filter: self.errorFilter)
 		}
 
 		guard dup2(outputPipe.fileHandleForWriting.fileDescriptor, stdoutFD) != -1 else {
@@ -97,15 +207,24 @@ public final class TeeStandardIOWrapper: Cancellable {
 		setupComplete = true
 	}
 
-	private func tee(_ source: FileHandle, target: FileHandle) {
+	private func tee(_ source: FileHandle, target: FileHandle, filter: borrowing Mutex<OSLogFilter>) {
 		let data = source.availableData
 
 		guard data.isEmpty == false else {
 			return
 		}
 
+		// The original output gets everything: Xcode's console makes its log entries out of the OSLOG lines.
 		self.ioQueue.async {
 			try? target.write(contentsOf: data)
+		}
+
+		log(filter.withLock { $0.filter(data) })
+	}
+
+	private func log(_ data: Data) {
+		guard data.isEmpty == false else {
+			return
 		}
 
 		// Under the lock: a rotation can't close the handle between picking it and writing to it.
@@ -252,6 +371,9 @@ public final class TeeStandardIOWrapper: Cancellable {
 			self.rotationTimer = nil
 			try? self.outputPipe.close()
 			try? self.errorPipe.close()
+
+			log(outputFilter.withLock { $0.flush() })
+			log(errorFilter.withLock { $0.flush() })
 
 			outputLogHandle.withLock { outputLogHandle in
 				try? outputLogHandle.synchronize()

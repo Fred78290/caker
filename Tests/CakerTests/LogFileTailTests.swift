@@ -234,4 +234,72 @@ final class LogFileTailTests: XCTestCase {
 		XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path(percentEncoded: false)))
 		XCTAssertTrue(try String(contentsOf: logURL, encoding: .utf8).contains("captured\n"))
 	}
+
+	private static let entry = "\nOSLOG-1234ABCD 7 0 L 0 {t:1.5,type:\"Error\"}\tone line message\n"
+	private static let longEntry = "\nOSLOG-1234ABCD 7 0 L 1 {t:1.6,offset:0x116c,lines:3}\tfirst\twith a tab\n\nthird\n"
+
+	func testOSLogEntriesAreLeftOutOfTheLog() {
+		let written = "before\n" + Self.entry + Self.longEntry + "between\n\n" + Self.entry + "OSLOG without a dash\nOSL\n\n\nsay OSLOG-x\n"
+		let expected = "before\nbetween\n\nOSLOG without a dash\nOSL\n\n\nsay OSLOG-x\n"
+		var whole = OSLogFilter()
+		var split = OSLogFilter()
+		var pieces = Data()
+
+		XCTAssertEqual(String(decoding: whole.filter(Data(written.utf8)) + whole.flush(), as: UTF8.self), expected)
+
+		// The pipe can cut anywhere
+		for byte in written.utf8 {
+			pieces.append(split.filter(Data([byte])))
+		}
+
+		pieces.append(split.flush())
+
+		XCTAssertEqual(String(decoding: pieces, as: UTF8.self), expected)
+	}
+
+	/// A real entry always has a tab after its header.
+	func testOSLogFilterKeepsALineThatOnlyStartsLikeAnEntry() {
+		let written = "OSLOG-progress 50%\n\nOSLOG-\n" + "OSLOG-" + String(repeating: "x", count: 20_000) + "\tend\n" + Self.entry + "after\n"
+		let expected = "OSLOG-progress 50%\n\nOSLOG-\n" + "OSLOG-" + String(repeating: "x", count: 20_000) + "\tend\nafter\n"
+		var filter = OSLogFilter()
+
+		XCTAssertEqual(String(decoding: filter.filter(Data(written.utf8)) + filter.flush(), as: UTF8.self), expected)
+	}
+
+	func testOSLogFilterGivesWhatItHeldAtTheEnd() {
+		var filter = OSLogFilter()
+
+		XCTAssertEqual(filter.filter(Data("prompt\n\nOSL".utf8)), Data("prompt\n".utf8))
+		XCTAssertEqual(filter.flush(), Data("\nOSL".utf8))
+
+		var cut = OSLogFilter()
+
+		XCTAssertEqual(cut.filter(Data("\nOSLOG-1234".utf8)), Data())
+		XCTAssertEqual(cut.flush(), Data("\nOSLOG-1234".utf8))
+	}
+
+	/// The log goes without the entries, the original output keeps them for Xcode.
+	func testTheCaptureLeavesOSLogEntriesOutOfTheLogOnly() throws {
+		let original = Pipe()
+		let saved = dup(STDERR_FILENO)
+
+		dup2(original.fileHandleForWriting.fileDescriptor, STDERR_FILENO)
+
+		defer {
+			dup2(saved, STDERR_FILENO)
+			close(saved)
+		}
+
+		let tee = try TeeStandardIOWrapper(logURL: logURL)
+
+		_ = Data((Self.entry + "kept\n").utf8).withUnsafeBytes { Darwin.write(STDERR_FILENO, $0.baseAddress, $0.count) }
+		usleep(200_000)
+		tee.stop()
+
+		let logged = try String(contentsOf: logURL, encoding: .utf8)
+
+		XCTAssertTrue(logged.contains("kept\n"), logged)
+		XCTAssertFalse(logged.contains("OSLOG-"), logged)
+		XCTAssertTrue(String(decoding: original.fileHandleForReading.availableData, as: UTF8.self).contains("OSLOG-1234ABCD"))
+	}
 }
