@@ -15,6 +15,7 @@ struct ServerEditorRequest: Identifiable {
 
 struct ServerListView: View {
 	@Environment(AppModel.self) private var model
+	@Environment(\.scenePhase) private var scenePhase
 	@State private var browser = BonjourBrowser()
 	@State private var editor: ServerEditorRequest?
 	@State private var pendingRemoval: ServerProfile?
@@ -167,6 +168,11 @@ struct ServerListView: View {
 		}
 		.onAppear { browser.start() }
 		.onDisappear { browser.stop() }
+		.onChange(of: scenePhase) { _, phase in
+			if phase == .active {
+				browser.restart()
+			}
+		}
 	}
 
 	private func edit(_ server: ServerProfile) {

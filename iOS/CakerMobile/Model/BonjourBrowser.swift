@@ -27,13 +27,22 @@ final class BonjourBrowser {
 	@ObservationIgnored
 	private var delegate: Delegate?
 
+	/// Advanced by `stop()`, so an update still queued by a stopped search is ignored.
+	@ObservationIgnored
+	private var generation = 0
+
 	func start() {
 		guard delegate == nil else {
 			return
 		}
 
+		let search = generation
 		let delegate = Delegate { [weak self] servers in
-			self?.servers = servers.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+			guard let self, self.generation == search else {
+				return
+			}
+
+			self.servers = servers.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 		}
 
 		self.delegate = delegate
@@ -42,9 +51,23 @@ final class BonjourBrowser {
 	}
 
 	func stop() {
+		generation += 1
 		delegate?.stop()
 		delegate = nil
 		isSearching = false
+	}
+
+	/// Searches again from scratch, if a search is running: one doesn't always survive the app being suspended (the Apple TV
+	/// going to sleep), and says nothing when it dies.
+	func restart() {
+		guard delegate != nil else {
+			return
+		}
+
+		stop()
+		// The new search only reports what it finds: a service that went away meanwhile would stay listed.
+		servers = []
+		start()
 	}
 
 	/// NetService is what the Mac side publishes with, and it resolves a service to a host name and port.
