@@ -38,6 +38,14 @@ final class VNCSession {
 	private var connection: VNCConnection?
 	@ObservationIgnored
 	private var proxy: VNCDelegateProxy?
+	/// The language of the keyboard being typed on (`en-US`), so the VM gets the characters of that layout. Set by the view.
+	@ObservationIgnored
+	var keyboardLanguage: (@MainActor () -> String?)?
+	@ObservationIgnored
+	private var acceptsKeyboardLayout = false
+	/// The layout the server was last told; nil until it is told one.
+	@ObservationIgnored
+	private var announcedLayout: VNCKeyboardLayout?
 	/// Which connection attempt is current. `stop()` moves it on, so a start still waiting leaves the state alone.
 	@ObservationIgnored
 	private var attempt = 0
@@ -84,6 +92,7 @@ final class VNCSession {
 			}
 
 			self.relay = relay
+			acceptsKeyboardLayout = endpoint.acceptsKeyboardLayout
 			// The console may have been closed meanwhile: nothing would stop this connection.
 			try Task.checkCancellation()
 
@@ -201,6 +210,8 @@ final class VNCSession {
 		connection?.disconnect()
 		connection = nil
 		proxy = nil
+		acceptsKeyboardLayout = false
+		announcedLayout = nil
 
 		if let relay {
 			Task {
@@ -282,7 +293,21 @@ final class VNCSession {
 	}
 
 	func keyDown(_ key: VNCKeyCode) {
+		announceKeyboardLayout()
 		connection?.keyDown(key)
+	}
+
+	/// Tells the server which layout the keys come from, when it changed since the last key.
+	private func announceKeyboardLayout() {
+		guard acceptsKeyboardLayout, state == .connected, let connection,
+			let layout = VNCKeyboardLayout(language: keyboardLanguage?()), layout != announcedLayout
+		else {
+			return
+		}
+
+		connection.keyDown(VNCKeyCode(layout.keysym))
+		connection.keyUp(VNCKeyCode(layout.keysym))
+		announcedLayout = layout
 	}
 
 	func keyUp(_ key: VNCKeyCode) {

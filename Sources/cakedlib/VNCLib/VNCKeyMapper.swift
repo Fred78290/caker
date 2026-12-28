@@ -3,6 +3,7 @@ import Carbon
 import Foundation
 import RoyalVNCKit
 import CakeAgentLib
+import GRPCLib
 
 let kVK_ANSI_Exclam = kVK_ANSI_1
 let kVK_ANSI_Number = kVK_ANSI_3
@@ -31,10 +32,124 @@ typealias HandleKeyMapping = (_ keyCode: CGKeyCode, _ event: NSEvent.ModifierFla
 protocol Keymapper {
 	func setupKeyMapper() throws
 	func mapVNCKey(_ vncKey: UInt32, isDown: Bool, sendKeyEvent: HandleKeyMapping)
+	/// Maps the characters received from now on for this layout.
+	func useKeyboardLayout(_ layout: VNCKeyboardLayout)
+}
+
+extension Keymapper {
+	func useKeyboardLayout(_ layout: VNCKeyboardLayout) {}
 }
 
 func newKeyMapper() -> Keymapper {
 	VNCKeyMapper()
+}
+
+extension VNCKeyboardLayout {
+	/// Apple's layout with these characters; nil for the Mac's own.
+	var inputSourceID: String? {
+		let name: String
+
+		switch self {
+		case .system: return nil
+		case .us: name = "US"
+		case .british: name = "British"
+		case .irish: name = "Irish"
+		case .french: name = "French"
+		case .belgian: name = "Belgian"
+		case .swissFrench: name = "SwissFrench"
+		case .canadianFrench: name = "Canadian-CSA"
+		case .german: name = "German"
+		case .austrian: name = "Austrian"
+		case .swissGerman: name = "SwissGerman"
+		case .spanish: name = "Spanish-ISO"
+		case .latinAmerican: name = "LatinAmerican"
+		case .italian: name = "Italian-Pro"
+		case .portuguese: name = "Portuguese"
+		case .brazilian: name = "Brazilian-ABNT2"
+		case .dutch: name = "Dutch"
+		case .danish: name = "Danish"
+		case .norwegian: name = "Norwegian"
+		case .swedish: name = "Swedish-Pro"
+		case .finnish: name = "Finnish"
+		case .polish: name = "PolishPro"
+		}
+
+		return "com.apple.keylayout." + name
+	}
+}
+
+/// The key and modifiers that type each character of one of macOS's keyboard layouts, installed or not. Call on the main
+/// thread (Text Input Sources).
+struct KeyboardLayoutKeys {
+	struct Key: Equatable {
+		let keyCode: CGKeyCode
+		let modifiers: NSEvent.ModifierFlags
+	}
+
+	/// Apple's ANSI keyboard, so the result doesn't depend on the keyboard plugged into the Mac.
+	private static let keyboardType: UInt32 = 40
+
+	/// The keypad's digits and operators: a guest may read them as arrows (Num Lock off), so they are never used.
+	private static let keypad: Set<Int> = [
+		kVK_ANSI_KeypadDecimal, kVK_ANSI_KeypadMultiply, kVK_ANSI_KeypadPlus, kVK_ANSI_KeypadClear, kVK_ANSI_KeypadDivide, kVK_ANSI_KeypadEnter,
+		kVK_ANSI_KeypadMinus, kVK_ANSI_KeypadEquals, kVK_ANSI_Keypad0, kVK_ANSI_Keypad1, kVK_ANSI_Keypad2, kVK_ANSI_Keypad3, kVK_ANSI_Keypad4,
+		kVK_ANSI_Keypad5, kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8, kVK_ANSI_Keypad9, kVK_JIS_KeypadComma,
+	]
+
+	private let keys: [String: Key]
+
+	init?(inputSourceID: String) {
+		let filter = [kTISPropertyInputSourceID as String: inputSourceID] as CFDictionary
+
+		guard let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
+			let source = sources.first,
+			let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+		else {
+			return nil
+		}
+
+		let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+		// Fewest modifiers first: a character keeps the simplest way to type it.
+		let levels: [(NSEvent.ModifierFlags, Int)] = [([], 0), (.shift, shiftKey), (.option, optionKey), (NSEvent.ModifierFlags.shift.union(.option), shiftKey | optionKey)]
+		var keys: [String: Key] = [:]
+
+		data.withUnsafeBytes { buffer in
+			guard let layout = buffer.bindMemory(to: UCKeyboardLayout.self).baseAddress else {
+				return
+			}
+
+			for (modifiers, carbonModifiers) in levels {
+				for keyCode in 0..<128 where Self.keypad.contains(keyCode) == false {
+					var deadKeyState: UInt32 = 0
+					var length = 0
+					var characters = [UniChar](repeating: 0, count: 4)
+					let status = UCKeyTranslate(
+						layout, UInt16(keyCode), UInt16(kUCKeyActionDown), UInt32(carbonModifiers >> 8) & 0xFF, Self.keyboardType,
+						OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeyState, characters.count, &length, &characters)
+
+					guard status == noErr, length > 0 else {
+						continue
+					}
+
+					let text = String(utf16CodeUnits: characters, count: length)
+
+					if keys[text] == nil, text.unicodeScalars.allSatisfy({ $0.properties.generalCategory != .control }) {
+						keys[text] = Key(keyCode: CGKeyCode(keyCode), modifiers: modifiers)
+					}
+				}
+			}
+		}
+
+		guard keys.isEmpty == false else {
+			return nil
+		}
+
+		self.keys = keys
+	}
+
+	subscript(character: String) -> Key? {
+		keys[character]
+	}
 }
 
 extension CGEventFlags {
@@ -504,6 +619,12 @@ extension VNCKeyCode {
 
 public class VNCKeyMapper: Keymapper {
 	private var currentModifiers: NSEvent.ModifierFlags = NSEvent.ModifierFlags(rawValue: 0x100)
+	/// The layout the client says it types with; nil: the Mac's.
+	private var layoutKeys: KeyboardLayoutKeys?
+
+	func useKeyboardLayout(_ layout: VNCKeyboardLayout) {
+		layoutKeys = layout.inputSourceID.flatMap { KeyboardLayoutKeys(inputSourceID: $0) }
+	}
 
 	static func setupKeyMapper() throws {
 		if CGKeyCode.Initializers.shared == nil {
@@ -515,7 +636,8 @@ public class VNCKeyMapper: Keymapper {
 		try Self.setupKeyMapper()
 	}
 
-	private func vncKeyCodeTo(vncKeyCode: UInt32) -> (keyCode: CGKeyCode, modifier: Bool, characters: String?, modifiersForCharacter: NSEvent.ModifierFlags?) {
+	/// Nil for a key there is no way to send.
+	private func vncKeyCodeTo(vncKeyCode: UInt32) -> (keyCode: CGKeyCode, modifier: Bool, characters: String?, modifiersForCharacter: NSEvent.ModifierFlags?)? {
 		if let keyCode = CGKeyCode(modifierKey: vncKeyCode) {
 			return (keyCode, true, CGKeyCode.characterForKeysym(vncKeyCode), nil)
 		}
@@ -532,12 +654,22 @@ public class VNCKeyMapper: Keymapper {
 		if let scalar = UnicodeScalar(vncKeyCode) {
 			let characters = String(scalar)
 
+			if let layoutKeys {
+				// A character the layout doesn't have is left out: the Mac's key for it would type something else.
+				guard let key = layoutKeys[characters] else {
+					return nil
+				}
+
+				return (key.keyCode, false, characters, key.modifiers)
+			}
+
 			guard let keyCode = CGKeyCode(character: characters) else {
 				#if DEBUG
 					Logger(self).debug("Not found: key=\(vncKeyCode.hexa)")
 				#endif
 
-				return (CGKeyCode(vncKeyCode), false, String(scalar), nil)
+				// An emoji's number is no key code (16 bits).
+				return CGKeyCode(exactly: vncKeyCode).map { ($0, false, characters, nil) }
 			}
 
 			return (keyCode, false, String(scalar), CGKeyCode.modifiersForCharacter(characters))
@@ -549,11 +681,14 @@ public class VNCKeyMapper: Keymapper {
 
 		let characters = CGKeyCode.characterForKeysym(vncKeyCode)
 
-		return (CGKeyCode(vncKeyCode), false, characters, CGKeyCode.modifiersForCharacter(characters))
+		return CGKeyCode(exactly: vncKeyCode).map { ($0, false, characters, CGKeyCode.modifiersForCharacter(characters)) }
 	}
 
 	func mapVNCKey(_ vncKey: UInt32, isDown: Bool, sendKeyEvent: HandleKeyMapping) {
-		let result = self.vncKeyCodeTo(vncKeyCode: vncKey)
+		guard let result = self.vncKeyCodeTo(vncKeyCode: vncKey) else {
+			return
+		}
+
 		var currentModifiers = self.currentModifiers
 
 		if result.modifier {
