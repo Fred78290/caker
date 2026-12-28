@@ -47,6 +47,19 @@ final class BonjourBrowser {
 		isSearching = false
 	}
 
+	/// Searches again from scratch, if a search is running: one doesn't always survive the app being suspended (the Apple TV
+	/// going to sleep), and says nothing when it dies.
+	func restart() {
+		guard delegate != nil else {
+			return
+		}
+
+		stop()
+		// The new search only reports what it finds: a service that went away meanwhile would stay listed.
+		servers = []
+		start()
+	}
+
 	/// NetService is what the Mac side publishes with, and it resolves a service to a host name and port.
 	private final class Delegate: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
 		private let browser = NetServiceBrowser()
