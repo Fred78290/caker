@@ -90,16 +90,20 @@ while IFS= read -r line; do
 		number=$(printf '%s' "${line}" | LC_ALL=C sed -E 's/^> [^ ]+ \*\*Screenshot ([0-9]+) .*$/\1/')
 		title=$(printf '%s' "${line}" | LC_ALL=C sed -E 's/^> [^ ]+ \*\*Screenshot [0-9]+ [^ ]+ (.*)\.\*\* \*.*$/\1/')
 		description=$(printf '%s' "${line}" | LC_ALL=C sed -E 's/^.*\.\*\* \*(.*)\*$/\1/')
+		name="$(printf '%02d' "${number}")-$(slugify "${title}").png"
 	else
 		number=$(printf '%s' "${line}" | LC_ALL=C sed -E 's/^.*\/0*([0-9]+)-[^/]*\.png\)$/\1/')
 		title=$(printf '%s' "${line}" | LC_ALL=C sed -E 's/^!\[(.*)\]\(.*$/\1/')
 		description="Already in the article; see the placeholder in git history for what it shows."
+		# The file the article names: a caption edited by hand no longer gives its name.
+		name="${line##*/}"
+		name="${name%)}"
 	fi
 
 	NUMBERS+=("${number}")
 	TITLES+=("${title}")
 	DESCRIPTIONS+=("${description}")
-	FILES+=("${OUTPUT_DIR}/$(printf '%02d' "${number}")-$(slugify "${title}").png")
+	FILES+=("${OUTPUT_DIR}/${name}")
 done < <(LC_ALL=C grep -E "${PLACEHOLDER}|${IMAGE}" "${ARTICLE}")
 
 if [ ${#NUMBERS[@]} -eq 0 ]; then
