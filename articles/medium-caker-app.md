@@ -294,9 +294,9 @@ In Caker.app, the **Connect to a server…** sheet and the password prompt of a 
 
 Caker checks the files before connecting: the key must match the certificate, the certificate must come from the CA, and its dates are shown (green, orange when it expires within a few weeks, red once expired). The certificate is saved for that server address only, so each server can have its own, and **Connect** becomes available as soon as the certificate is usable, with or without a password. The server's context menu in the list has **Client Certificate…** to change it later.
 
-> 📸 **Screenshot 27 — Client certificate section.** *The password prompt of a discovered server with the "Client certificate" section showing an imported certificate (green dot, "Valid until …", "Will be saved when you connect"), the Import Files… and Import from iCloud… buttons, and the Connect button enabled.*
+![Client certificate section](images/caker-app/27-client-certificate-section.png)
 
-> 📸 **Screenshot 28 — iCloud certificates sheet.** *The "iCloud certificates" sheet with two bundles listed (one tagged "This service"), the pairing code field, the "Delete the bundle from iCloud after use" checkbox unchecked, and the Refresh, Cancel and Use buttons.*
+![iCloud certificates sheet](images/caker-app/28-icloud-certificates-sheet.png)
 
 ---
 
