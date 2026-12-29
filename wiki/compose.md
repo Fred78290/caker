@@ -42,6 +42,7 @@ Lorsque `-f` n'est pas spécifié, Caker recherche un fichier compose dans le r�
 
 ```yaml
 name: myproject          # nom du projet — également utilisé comme préfixe du nom de VM
+autostart: true          # extension Caker : les VM du projet démarrent avec caked (défaut true)
 
 services:
   app:
@@ -74,7 +75,7 @@ services:
     user: ubuntu         # nom d'utilisateur invité pour exec/sh
     password: ubuntu     # mot de passe invité
     nested: false         # activer la virtualisation imbriquée
-    autostart: false      # démarrer cette VM au démarrage de caked
+    autostart: false      # ne pas démarrer cette VM avec caked (l'emporte sur `autostart` à la racine)
     disk_format: raw      # format du disque (défaut : format par défaut de Caker)
     ifnames: true         # noms d'interfaces réseau prévisibles (défaut true)
     dynamic_port_forwarding: false  # redirection de ports dynamique (défaut false)
@@ -213,6 +214,12 @@ post_commands:
 ```
 
 `packages`, `write_files`, `post_commands` et `environment` partagent le même document cloud-init `user-data` — tous sont combinés en un seul fichier lors de la construction (y compris le fichier `/etc/environment` généré par `environment`, fusionné dans la même clé `write_files:` que vos propres entrées), vous pouvez donc les utiliser ensemble sans conflit.
+
+### Démarrage automatique (`autostart`)
+
+Les VM créées par compose démarrent avec `caked`. Le champ `autostart: false` à la racine du fichier le désactive pour tout le projet ; le champ `autostart` d'un service l'emporte sur celui de la racine.
+
+Le réglage est appliqué à la construction de la VM : une VM existante le garde, on le change avec `cakectl configure <vm> --autostart false`. `compose down` ne le modifie pas, la VM redémarre donc au prochain lancement de `caked`.
 
 ### Autres extensions VM
 
@@ -547,6 +554,7 @@ When `-f` is not specified, Caker looks for a compose file in the current direct
 
 ```yaml
 name: myproject          # project name — also used as VM name prefix
+autostart: true          # Caker extension: the project's VMs start with caked (default true)
 
 services:
   app:
@@ -579,7 +587,7 @@ services:
     user: ubuntu         # guest username for exec/sh
     password: ubuntu     # guest password
     nested: false        # enable nested virtualisation
-    autostart: false     # start this VM when caked starts
+    autostart: false     # don't start this VM with caked (wins over the root `autostart`)
     disk_format: raw     # disk format (default: Caker's default format)
     ifnames: true        # predictable network interface names (default true)
     dynamic_port_forwarding: false  # dynamic port forwarding (default false)
@@ -718,6 +726,12 @@ post_commands:
 ```
 
 `packages`, `write_files`, `post_commands`, and `environment` all share the same cloud-init `user-data` document — they're combined into one file at build time (including the `/etc/environment` file `environment` itself generates, merged into the same `write_files:` key as your own entries), so you can use them together without conflict.
+
+### Autostart (`autostart`)
+
+VMs created by compose start with `caked`. `autostart: false` at the root of the file turns that off for the whole project; a service's own `autostart` wins over the root one.
+
+It is applied when the VM is built: an existing VM keeps its setting, change it with `cakectl configure <vm> --autostart false`. `compose down` doesn't change it, so the VM starts again the next time `caked` starts.
 
 ### Other VM extensions
 

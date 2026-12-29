@@ -94,7 +94,7 @@ public struct ComposeHandler {
 					}
 				}
 
-				var buildOpts = try serviceSpec.toBuildOptions(name: vmName, composeNetworks: compose.composeFile.networks)
+				var buildOpts = try serviceSpec.toBuildOptions(name: vmName, composeNetworks: compose.composeFile.networks, defaultAutostart: compose.composeFile.defaultAutostart)
 
 				// Registered before `validate(remote:)` can throw: `toBuildOptions` has already written the
 				// cloud-init user-data file by now (which can carry `environment:` secrets), and a `defer`
@@ -260,7 +260,8 @@ public struct ComposeHandler {
 					return false
 				}
 
-				return lhs != rhs
+				// The root `autostart` is part of the definition of a service that has none of its own.
+				return lhs != rhs || (after.autostart == nil && previous.defaultAutostart != current.defaultAutostart)
 			})
 	}
 

@@ -7,6 +7,7 @@ import Foundation
 import GRPCLib
 import os
 import XCTest
+import Yams
 
 @testable import CakedLib
 @testable import caker
@@ -62,6 +63,7 @@ final class ComposeUpTests: XCTestCase {
 	/// Records what `up` does, and makes the files of a built VM instead of building one.
 	private final class Recorder: @unchecked Sendable {
 		var events: [String] = []
+		var autostart: [String: Bool] = [:]
 		var failingBuild: String? = nil
 		var failingStart: String? = nil
 		/// What someone else does while a VM builds.
@@ -71,6 +73,7 @@ final class ComposeUpTests: XCTestCase {
 			ComposeHandler.VirtualMachineOperations(
 				build: { options, runMode, _ in
 					self.events.append("build \(options.name)")
+					self.autostart[options.name] = options.autostart
 					self.whileBuilding?(options.name)
 
 					if options.name == self.failingBuild {
@@ -126,6 +129,53 @@ final class ComposeUpTests: XCTestCase {
 				"start compose-order-cache new", "start compose-order-db new", "start compose-order-web new",
 			])
 		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
+	}
+
+	func testVirtualMachinesStartWithCakedUnlessTheFileSaysNo() async throws {
+		func built(root: Bool?, web: Bool?) async -> [String: Bool] {
+			var compose = stack()
+
+			compose.name = "auto-\(UUID().uuidString.prefix(6))"
+			compose.autostart = root
+			compose.services["web"]?.autostart = web
+
+			var status = ComposeFileDatabase.ComposeFileStatus(composeFile: compose)
+			let recorder = Recorder()
+
+			_ = await up(&status, recorder)
+
+			return Dictionary(uniqueKeysWithValues: recorder.autostart.map { (String($0.key.split(separator: "-").last ?? ""), $0.value) })
+		}
+
+		let unset = await built(root: nil, web: nil)
+		let off = await built(root: false, web: nil)
+		let offButOne = await built(root: false, web: true)
+		let onButOne = await built(root: nil, web: false)
+
+		XCTAssertEqual(unset, ["cache": true, "db": true, "web": true])
+		XCTAssertEqual(off, ["cache": false, "db": false, "web": false])
+		XCTAssertEqual(offButOne, ["cache": false, "db": false, "web": true])
+		XCTAssertEqual(onButOne, ["cache": true, "db": true, "web": false])
+
+		let decoded = try YAMLDecoder().decode(ComposeFile.self, from: "name: p\nautostart: false\nservices: {}\n")
+
+		XCTAssertEqual(decoded.autostart, false)
+		XCTAssertFalse(decoded.defaultAutostart)
+	}
+
+	func testAChangedRootAutostartIsReportedForTheServicesThatFollowIt() {
+		let previous = stack()
+		var current = previous
+
+		current.autostart = false
+		current.services["web"]?.autostart = true
+
+		var before = previous
+		before.services["web"]?.autostart = true
+
+		let installed = Dictionary(uniqueKeysWithValues: previous.services.keys.map { ($0, ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: $0)) })
+
+		XCTAssertEqual(ComposeHandler.changedServices(previous: before, current: current, installed: installed), ["cache", "db"])
 	}
 
 	func testUpReportsItsSteps() async {
