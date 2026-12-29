@@ -4,11 +4,30 @@
 //
 //  `auth create`: puts the new client certificate in iCloud, when it is available (`--no-icloud` opts out), as a `<name>.cakerauth` bundle
 //  (see `ClientAuthBundle`) that the iOS app lists and imports, instead of (or besides) the three PEM files. One implementation for `caked auth` and `cakectl auth`.
+//  The bundle also goes to iCloud key-value storage, for the Apple TV app.
 //
 import ArgumentParser
 import CakeAgentLib
 import Foundation
 import GRPCLib
+import Security
+
+/// iCloud key-value storage of this process: where a bundle also goes, since an Apple TV has no iCloud Drive.
+public enum ICloudKeyValue {
+	public static let entitlement = "com.apple.developer.ubiquity-kvstore-identifier"
+
+	/// `nil` when a directory was chosen for the bundle (`--icloud-dir`, `CAKER_ICLOUD_AUTH_DIR`: it goes there only), or when
+	/// this process isn't signed with the key-value storage entitlement (a plain `swift build`).
+	public static func storage(override: String?) -> ClientAuthKeyValueStorage? {
+		let chosen = override ?? ProcessInfo.processInfo.environment[ICloudAuthLocation.environmentOverride] ?? ""
+
+		guard chosen.isEmpty, let task = SecTaskCreateFromSelf(nil), SecTaskCopyValueForEntitlement(task, entitlement as CFString, nil) != nil else {
+			return nil
+		}
+
+		return NSUbiquitousKeyValueStore.default
+	}
+}
 
 /// Where the `.cakerauth` bundles go: the app's iCloud container when this process may use it, else the iCloud Drive folder.
 public struct ICloudAuthLocation: Sendable {
@@ -127,10 +146,19 @@ public struct ICloudAuthLocation: Sendable {
 	}
 
 	/// Deletes the bundle `auth create` left for the certificate `name` (`fingerprint` tells it from another service's certificate of
-	/// the same name), when there is one. Never throws: a Mac without iCloud simply has nothing to remove. Returns the file that was removed.
+	/// the same name), when there is one, and its copy in key-value storage. Never throws: a Mac without iCloud simply has nothing
+	/// to remove. Returns the file that was removed.
 	@discardableResult
-	public static func removeBundle(name: String, fingerprint: String? = nil, override: String? = nil) -> URL? {
-		guard ClientCertificateStore.isValid(name: name), let location = try? resolve(override: override, create: false) else {
+	public static func removeBundle(name: String, fingerprint: String? = nil, override: String? = nil, keyValueStorage: (String?) -> ClientAuthKeyValueStorage? = ICloudKeyValue.storage(override:)) -> URL? {
+		guard ClientCertificateStore.isValid(name: name) else {
+			return nil
+		}
+
+		if let fingerprint, let storage = keyValueStorage(override) {
+			ClientAuthKeyValue.remove(certificateFingerprint: fingerprint, from: storage)
+		}
+
+		guard let location = try? resolve(override: override, create: false) else {
 			return nil
 		}
 
@@ -210,6 +238,8 @@ public struct ClientAuthCreated: Codable, Sendable {
 		public let encrypted: Bool
 		/// Shown once. Absent when the bundle isn't encrypted or when you chose the pass phrase yourself.
 		public let pairingCode: String?
+		/// Whether the bundle also went to iCloud key-value storage, where the Apple TV app finds it.
+		public let appleTV: Bool
 	}
 
 	public let name: String
@@ -282,9 +312,10 @@ public enum ClientAuthDelivery {
 	}
 
 	/// Writes what was asked for. The caller deletes the certificate if this throws (its private key would be lost).
-	public static func deliver(_ issued: IssuedClientCertificate, output: URL?, options: ClientAuthDeliveryOptions, force: Bool, address: String? = nil) throws -> ClientAuthCreated {
+	public static func deliver(_ issued: IssuedClientCertificate, output: URL?, options: ClientAuthDeliveryOptions, force: Bool, address: String? = nil, keyValueStorage: (String?) -> ClientAuthKeyValueStorage? = ICloudKeyValue.storage(override:)) throws -> ClientAuthCreated {
 		var icloud: ClientAuthCreated.ICloud?
 		var bundleURL: URL?
+		var appleTVStorage: ClientAuthKeyValueStorage?
 
 		if options.deliversToICloud {
 			let location = try ICloudAuthLocation.resolve(override: options.icloudDirectory)
@@ -304,7 +335,13 @@ public enum ClientAuthDelivery {
 			try ICloudAuthLocation.writeCoordinated(bundle.encoded(), to: url)
 
 			bundleURL = url
-			icloud = .init(bundle: url.path(percentEncoded: false), location: location.kind, encrypted: code != nil, pairingCode: options.passphrase == nil ? code : nil)
+
+			// The file is the delivery; the copy for the Apple TV is an extra, so it never fails the command.
+			if let storage = keyValueStorage(options.icloudDirectory), ClientAuthKeyValue.save(bundle, to: storage) {
+				appleTVStorage = storage
+			}
+
+			icloud = .init(bundle: url.path(percentEncoded: false), location: location.kind, encrypted: code != nil, pairingCode: options.passphrase == nil ? code : nil, appleTV: appleTVStorage != nil)
 		}
 
 		var files: IssuedClientCertificate.Files?
@@ -316,6 +353,10 @@ public enum ClientAuthDelivery {
 				// Only the bundle was written and the certificate is about to be deleted: don't leave it in iCloud.
 				if let bundleURL {
 					try? FileManager.default.removeItem(at: bundleURL)
+				}
+
+				if let appleTVStorage {
+					ClientAuthKeyValue.remove(certificateFingerprint: issued.record.fingerprint, from: appleTVStorage)
 				}
 
 				throw error
@@ -372,6 +413,10 @@ extension CakeAgentLib.Format {
 				}
 
 				lines.append(String(localized: "In the Caker app, edit the server, choose TLS + client certificate and import it from iCloud."))
+
+				if icloud.appleTV {
+					lines.append(String(localized: "An Apple TV signed in to the same iCloud account can import it too."))
+				}
 			}
 
 			return lines.joined(separator: "\n")

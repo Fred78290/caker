@@ -3,7 +3,9 @@
 //  CakerMobileKit
 //
 //  The `<name>.cakerauth` bundles `caked auth create` leaves in iCloud: where they are, what is listed without opening
-//  them, and how to open and remove one. The bundle format itself is `ClientAuthBundle`.
+//  them, and how to open and remove one. The bundle format itself is `ClientAuthBundle`. Every device also lists the
+//  copies in iCloud key-value storage (`ClientAuthKeyValue`), made by `auth create` and by iPhone and iPad, which copy
+//  there the files they list: Apple TV has no iCloud Drive, and elsewhere a file can be slow to be sent or received.
 //
 import Foundation
 import Observation
@@ -18,6 +20,8 @@ public struct AuthBundleEntry: Identifiable, Equatable, Sendable {
 		case folder
 		/// A directory named by `CAKER_ICLOUD_AUTH_DIR` (debug builds only: tests and the simulator).
 		case override
+		/// iCloud key-value storage, where Apple TV looks. There is no file: `url` only holds the key, as its last component.
+		case keyValue
 	}
 
 	public enum ExpiryState: Equatable, Sendable {
@@ -78,6 +82,14 @@ public struct AuthBundleEntry: Identifiable, Equatable, Sendable {
 		return relevance(host: host, caFingerprint: caFingerprint) > 0
 	}
 
+	/// The CA of the service at `host`, for a server that has none imported yet: the one of the newest certificate naming that
+	/// host. A service goes by several names (`.local`, the name the router gives), and its CA tells they are the same.
+	public static func authority(of entries: [AuthBundleEntry], host: String) -> String? {
+		entries.filter { $0.relevance(host: host, caFingerprint: nil) > 0 && $0.service?.caFingerprint != nil }
+			.max { ($0.header?.createdAt ?? .distantPast) < ($1.header?.createdAt ?? .distantPast) }?
+			.service?.caFingerprint
+	}
+
 	/// The same for a bundle's service hint, whether it was listed or opened from a file.
 	public static func relevance(of service: ClientAuthBundle.ServiceHint?, host: String, caFingerprint: String?) -> Int {
 		if let wanted = caFingerprint, let hint = service?.caFingerprint, wanted.caseInsensitiveCompare(hint) == .orderedSame {
@@ -98,6 +110,7 @@ public final class ICloudAuthLibrary {
 	public nonisolated static let containerIdentifier = "iCloud.com.aldunelabs.caker"
 	public nonisolated static let overrideVariable = "CAKER_ICLOUD_AUTH_DIR"
 	nonisolated static let folderBookmarkKey = "ICloudAuthFolderBookmark"
+	nonisolated static let importedKeysKey = "ICloudAuthImportedKeys"
 
 	public enum LibraryError: Error, LocalizedError, Equatable {
 		case notDownloaded
@@ -119,10 +132,32 @@ public final class ICloudAuthLibrary {
 	public private(set) var folderName: String?
 
 	private let defaults: UserDefaults
+	private let keyValueStorage: ClientAuthKeyValueStorage?
+	private let hasICloudDrive: Bool
 
-	public init(defaults: UserDefaults = .standard) {
+	public init(defaults: UserDefaults = .standard, keyValueStorage: ClientAuthKeyValueStorage? = ICloudAuthLibrary.deviceKeyValueStorage, hasICloudDrive: Bool = ICloudAuthLibrary.thisDeviceHasICloudDrive) {
 		self.defaults = defaults
+		self.keyValueStorage = keyValueStorage
+		self.hasICloudDrive = hasICloudDrive
 		self.folderName = Self.bookmarkedFolder(defaults)?.lastPathComponent
+	}
+
+	/// iCloud key-value storage, `nil` on the Mac (where this package is only built for its tests).
+	public nonisolated static var deviceKeyValueStorage: ClientAuthKeyValueStorage? {
+		#if os(macOS)
+			nil
+		#else
+			NSUbiquitousKeyValueStore.default
+		#endif
+	}
+
+	/// iPhone and iPad have the files of iCloud Drive; Apple TV has none.
+	public nonisolated static var thisDeviceHasICloudDrive: Bool {
+		#if os(tvOS)
+			false
+		#else
+			true
+		#endif
 	}
 
 	// MARK: Folder chosen by the user (the fallback when the app has no iCloud container)
@@ -166,13 +201,92 @@ public final class ICloudAuthLibrary {
 
 		isRefreshing = true
 
-		let defaults = self.defaults
-		let result = await Task.detached(priority: .userInitiated) { Self.gather(defaults: defaults) }.value
+		keyValueStorage?.synchronize()
 
-		entries = result.entries
-		notice = result.notice
+		let defaults = self.defaults
+		// Without iCloud Drive the storage is the place to look in, and there is no folder to ask for.
+		let listsKeyValue = keyValueStorage != nil && hasICloudDrive == false
+		let result = await Task.detached(priority: .userInitiated) { Self.gather(defaults: defaults, listsKeyValue: listsKeyValue) }.value
+		let files = await removingImported(result.entries)
+
+		shareWithAppleTV(files)
+
+		// Read once the files are gathered, so what arrived meanwhile is included. A file that is here stands for its copy.
+		let stored = keyValueStorage.map { Self.entries(inKeyValue: $0) } ?? []
+
+		entries = Self.sorted(files + stored.filter { copy in files.contains { Self.isFile($0, of: copy) } == false })
+		notice = entries.isEmpty ? result.notice : nil
 		needsFolder = result.needsFolder
 		isRefreshing = false
+	}
+
+	/// Apple TV can't read the files, so iPhone and iPad copy the ones they list to key-value storage. A copy removed since
+	/// (by Apple TV after an import, or by `auth delete`) is marked there, and no device puts it back.
+	private func shareWithAppleTV(_ listed: [AuthBundleEntry]) {
+		guard hasICloudDrive, let keyValueStorage else {
+			return
+		}
+
+		ClientAuthKeyValue.prune(keyValueStorage)
+
+		let stored = Set(ClientAuthKeyValue.entries(in: keyValueStorage).map(\.key))
+
+		for entry in listed where entry.expiry() != .expired {
+			guard let bundle = entry.header, let key = bundle.certificateFingerprint.flatMap(ClientAuthKeyValue.key(certificateFingerprint:)) else {
+				continue
+			}
+
+			if stored.contains(key) == false {
+				ClientAuthKeyValue.save(bundle, to: keyValueStorage)
+			}
+		}
+	}
+
+	/// Deletes the files of certificates that were imported from their copy with removal on, now that they are here.
+	private func removingImported(_ files: [AuthBundleEntry]) async -> [AuthBundleEntry] {
+		let imported = Set(defaults.stringArray(forKey: Self.importedKeysKey) ?? [])
+		var kept: [AuthBundleEntry] = []
+
+		for file in files {
+			guard let key = Self.key(of: file), imported.contains(key) else {
+				kept.append(file)
+				continue
+			}
+
+			do {
+				try await remove(file)
+			} catch {
+				kept.append(file)
+			}
+		}
+
+		return kept
+	}
+
+	/// The key of an entry's certificate in the storage, when its header is known.
+	private nonisolated static func key(of entry: AuthBundleEntry) -> String? {
+		entry.header?.certificateFingerprint.flatMap(ClientAuthKeyValue.key(certificateFingerprint:))
+	}
+
+	/// Whether `file` is the certificate of this copy: by its fingerprint, or, while it is still in the cloud, by the digits of
+	/// the fingerprint `auth create` ends its name with.
+	nonisolated static func isFile(_ file: AuthBundleEntry, of copy: AuthBundleEntry) -> Bool {
+		if let own = key(of: file) {
+			return own == key(of: copy)
+		}
+
+		let digits = copy.url.lastPathComponent.dropFirst(ClientAuthKeyValue.keyPrefix.count).prefix(16)
+
+		return file.url.deletingPathExtension().lastPathComponent.hasSuffix("-\(digits)")
+	}
+
+	/// The bundles of the key-value storage. They are whole, so there is nothing to download.
+	nonisolated static func entries(inKeyValue storage: ClientAuthKeyValueStorage) -> [AuthBundleEntry] {
+		ClientAuthKeyValue.entries(in: storage).compactMap { key, bundle in
+			URL(string: "icloud-key-value:///\(key)").map {
+				AuthBundleEntry(url: $0, source: .keyValue, header: bundle, isDownloaded: true, problem: nil)
+			}
+		}
 	}
 
 	struct Gathered {
@@ -183,9 +297,10 @@ public final class ICloudAuthLibrary {
 
 	/// Everything `refresh` does, off the main thread: the container (which may need to be created or waited for), the chosen
 	/// folder, and the override directory of debug builds.
-	nonisolated static func gather(defaults: UserDefaults) -> Gathered {
+	nonisolated static func gather(defaults: UserDefaults, listsKeyValue: Bool = false) -> Gathered {
 		var found: [AuthBundleEntry] = []
-		var sawLocation = false
+		// The key-value storage is a place to look in: with it there is no folder to ask for.
+		var sawLocation = listsKeyValue
 		var result = Gathered()
 
 		#if DEBUG
@@ -331,6 +446,10 @@ public final class ICloudAuthLibrary {
 
 	/// Decrypts a bundle. A file still in the cloud is downloaded first (the coordinated read waits for it).
 	public func open(_ entry: AuthBundleEntry, code: String?) async throws -> ClientAuthBundle.Contents {
+		if entry.source == .keyValue, let bundle = entry.header {
+			return try await Task.detached(priority: .userInitiated) { try bundle.open(code: code) }.value
+		}
+
 		let url = entry.url
 		let folder = entry.source == .folder ? Self.bookmarkedFolder(defaults) : nil
 
@@ -375,10 +494,30 @@ public final class ICloudAuthLibrary {
 		return try ClientAuthBundle.decode(try coordinatedRead(url))
 	}
 
-	/// Deletes the file, so a private key doesn't stay in the cloud once it is in the keychain.
+	/// Deletes the file, so a private key doesn't stay in the cloud once it is in the keychain, and the copy in key-value
+	/// storage with it. An entry of that storage removes the copy, and on iPhone and iPad its file once it arrives; Apple TV
+	/// can't reach the file.
 	public func remove(_ entry: AuthBundleEntry) async throws {
+		if entry.source == .keyValue {
+			let key = entry.url.lastPathComponent
+
+			// The file isn't here: it goes when it arrives (`removingImported`).
+			if hasICloudDrive {
+				defaults.set(Set(defaults.stringArray(forKey: Self.importedKeysKey) ?? []).union([key]).sorted(), forKey: Self.importedKeysKey)
+			}
+
+			if let keyValueStorage {
+				ClientAuthKeyValue.remove(key: key, from: keyValueStorage)
+			}
+			entries.removeAll { $0.id == entry.id }
+
+			return
+		}
+
 		let url = entry.url
 		let folder = entry.source == .folder ? Self.bookmarkedFolder(defaults) : nil
+		// Read before the file goes, for an entry that was listed while still in the cloud.
+		let fingerprint = entry.header?.certificateFingerprint ?? (keyValueStorage == nil ? nil : (try? Self.header(ofFileAt: url))?.certificateFingerprint)
 
 		try await Task.detached(priority: .userInitiated) {
 			let accessing = folder?.startAccessingSecurityScopedResource() ?? false
@@ -391,6 +530,10 @@ public final class ICloudAuthLibrary {
 
 			try Self.coordinatedDelete(url)
 		}.value
+
+		if let fingerprint, let keyValueStorage {
+			ClientAuthKeyValue.remove(certificateFingerprint: fingerprint, from: keyValueStorage)
+		}
 
 		entries.removeAll { $0.id == entry.id }
 	}

@@ -17,8 +17,9 @@
 #   com.aldunelabs.caker if needed and creates its App Store profile for the platform on the developer account. With
 #   APP_STORE_CONNECT_API_KEY_ID and APP_STORE_CONNECT_API_KEY_ISSUER_ID set (key in
 #   ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, as for the macOS upload), xcodebuild uses that key instead
-#   of an account signed in to Xcode, which is what a CI runner needs. For tvos the archive is left unsigned and only
-#   the export signs it, so that no Apple TV has to be registered on the account.
+#   of an account signed in to Xcode, which is what a CI runner needs. For tvos the archive is left unsigned (then
+#   given an ad-hoc signature that holds the entitlements) and only the export signs it for good, so that no Apple TV
+#   has to be registered on the account.
 # - IOS_PROVISIONING_PROFILE (TVOS_PROVISIONING_PROFILE for tvos)=<profile name>: manual signing with that installed
 #   App Store profile and the "Apple Distribution" identity.
 # - NO_SIGN=1: archive without signing, to check the release build; nothing is exported.
@@ -115,8 +116,7 @@ else
 
 	if [ "${APPSTORE_PLATFORM}" = "tvos" ]; then
 		# Signing the archive needs a development profile, which Apple only creates for a team with a registered Apple
-		# TV. So the archive is unsigned and the export below signs it for the App Store, which needs no device. The tvOS
-		# app has no entitlements file, so none are lost.
+		# TV. So the archive is unsigned and the export below signs it for the App Store, which needs no device.
 		ARCHIVE_ARGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
 	else
 		ARCHIVE_ARGS+=(-allowProvisioningUpdates CODE_SIGN_STYLE=Automatic ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"})
@@ -126,6 +126,12 @@ fi
 echo "Archiving ${BUNDLE_ID} for ${APPSTORE_PLATFORM}, version ${VERSION} (team ${TEAM_ID}, signing: ${SIGNING})"
 
 xcodebuild archive "${ARCHIVE_ARGS[@]}"
+
+# An unsigned archive carries no entitlements, and the export keeps those of the archived signature only: give the tvOS
+# app an ad-hoc signature that holds them. A manually signed archive already has them, and NO_SIGN=1 exports nothing.
+if [ "${APPSTORE_PLATFORM}" = "tvos" ] && [ "${SIGNING}" = "automatic" ]; then
+	codesign --force --sign - --entitlements "${PROJECT_ROOT}/iOS/CakerMobile/CakerMobile-tvOS.entitlements" "${ARCHIVE}"/Products/Applications/*.app
+fi
 
 if [ "${NO_SIGN}" = "1" ]; then
 	echo "Unsigned archive: ${ARCHIVE} (NO_SIGN=1, nothing exported)"
@@ -180,5 +186,21 @@ if [ "${SIGNING}" = "automatic" ]; then
 fi
 
 xcodebuild "${EXPORT_ARGS[@]}"
+
+# Without the key-value storage entitlement the Apple TV app finds no certificate in iCloud, and nothing else says so.
+if [ "${APPSTORE_PLATFORM}" = "tvos" ]; then
+	CHECK_DIR="$(mktemp -d)"
+	unzip -q "${OUTDIR}/Caker.ipa" -d "${CHECK_DIR}"
+	SIGNED_ENTITLEMENTS="$(codesign -d --entitlements - --xml "${CHECK_DIR}"/Payload/*.app 2>/dev/null)"
+	rm -rf "${CHECK_DIR}"
+
+	case "${SIGNED_ENTITLEMENTS}" in
+	*com.apple.developer.ubiquity-kvstore-identifier*) ;;
+	*)
+		echo "Error: ${OUTDIR}/Caker.ipa lacks the iCloud key-value storage entitlement"
+		exit 1
+		;;
+	esac
+fi
 
 echo "App Store package: ${OUTDIR}/Caker.ipa (version ${VERSION})"

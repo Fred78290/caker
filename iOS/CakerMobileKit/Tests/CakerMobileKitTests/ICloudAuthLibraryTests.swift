@@ -212,3 +212,201 @@ struct ICloudAuthLibraryTests {
 		#expect(ICloudAuthLibrary(defaults: defaults).folderName == nil)
 	}
 }
+
+/// iCloud key-value storage, as a dictionary.
+private final class MemoryKeyValueStorage: ClientAuthKeyValueStorage {
+	var values: [String: Any] = [:]
+	var dictionaryRepresentation: [String: Any] { values }
+
+	func set(_ data: Data?, forKey key: String) { values[key] = data }
+	func removeObject(forKey key: String) { values[key] = nil }
+	func synchronize() -> Bool { true }
+}
+
+/// Apple TV has no iCloud Drive: it finds the bundles in key-value storage.
+@Suite("iCloud key-value bundles", .serialized)
+struct ICloudKeyValueLibraryTests {
+	static let fingerprint = String(repeating: "0123456789abcdef", count: 4)
+	static let code = "4F7K-9QX2-M8TD"
+
+	private func bundle(_ name: String = "tv", fingerprint: String = fingerprint, expiresIn: TimeInterval = 90 * 86400) throws -> ClientAuthBundle {
+		try ClientAuthBundle.seal(ICloudAuthLibraryTests.contents, name: name, expiresAt: Date().addingTimeInterval(expiresIn), certificateFingerprint: fingerprint, code: Self.code, iterations: 1_000)
+	}
+
+	private func defaults() -> UserDefaults {
+		UserDefaults(suiteName: "icloud-kvs-tests-\(UUID().uuidString)")!
+	}
+
+	@Test("A saved bundle has a key within the 64 bytes the storage allows, and what isn't a bundle is skipped")
+	func storedEntries() throws {
+		let storage = MemoryKeyValueStorage()
+
+		#expect(ClientAuthKeyValue.save(try bundle(), to: storage))
+		storage.set(Data("junk".utf8), forKey: ClientAuthKeyValue.keyPrefix + "junk")
+		storage.set(Data("junk".utf8), forKey: "other")
+
+		let key = try #require(ClientAuthKeyValue.key(certificateFingerprint: Self.fingerprint))
+
+		#expect(key.utf8.count <= 64)
+		#expect(ClientAuthKeyValue.entries(in: storage).map(\.key) == [key])
+		#expect(ICloudAuthLibrary.entries(inKeyValue: storage).map(\.name) == ["tv"])
+		#expect(ICloudAuthLibrary.entries(inKeyValue: storage).first?.url.lastPathComponent == key)
+	}
+
+	@Test("Apple TV lists, opens and removes a stored bundle")
+	@MainActor
+	func listOpenRemove() async throws {
+		let storage = MemoryKeyValueStorage()
+
+		ClientAuthKeyValue.save(try bundle(), to: storage)
+
+		let library = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: false)
+
+		await library.refresh()
+
+		let entry = try #require(library.entries.first { $0.source == .keyValue })
+
+		#expect(entry.name == "tv" && entry.isEncrypted && entry.isDownloaded)
+		#expect(library.needsFolder == false && library.notice == nil)
+		#expect(try await library.open(entry, code: Self.code) == ICloudAuthLibraryTests.contents)
+		await #expect(throws: ClientAuthBundle.BundleError.wrongCodeOrModified) { try await library.open(entry, code: "0000-0000-0000") }
+
+		try await library.remove(entry)
+
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
+		#expect(library.entries.contains { $0.id == entry.id } == false)
+	}
+
+	@Test("On iPhone a file stands for its copy, and removing it removes the copy")
+	@MainActor
+	func removingAFileRemovesTheCopy() async throws {
+		let storage = MemoryKeyValueStorage()
+		let directory = FileManager.default.temporaryDirectory.appending(path: "icloud-kvs-\(UUID().uuidString)", directoryHint: .isDirectory)
+		let sealed = try bundle()
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		defer { try? FileManager.default.removeItem(at: directory) }
+
+		try sealed.encoded().write(to: directory.appending(path: sealed.fileName))
+		ClientAuthKeyValue.save(sealed, to: storage)
+
+		let library = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: true)
+
+		try library.chooseFolder(directory)
+		await library.refresh()
+
+		#expect(library.entries.map(\.source) == [.folder])
+
+		let entry = try #require(library.entries.first)
+
+		try await library.remove(entry)
+
+		#expect(FileManager.default.fileExists(atPath: entry.url.path(percentEncoded: false)) == false)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
+	}
+
+	@Test("iPhone copies the files it lists for Apple TV, once each, the unencrypted ones too")
+	@MainActor
+	func sharingListedFiles() async throws {
+		let storage = MemoryKeyValueStorage()
+		let directory = FileManager.default.temporaryDirectory.appending(path: "icloud-kvs-\(UUID().uuidString)", directoryHint: .isDirectory)
+		let sealed = try bundle()
+		let clear = try ClientAuthBundle.seal(ICloudAuthLibraryTests.contents, name: "clear", certificateFingerprint: String(repeating: "a", count: 64), code: nil)
+		let expired = try bundle("old", fingerprint: String(repeating: "b", count: 64), expiresIn: -60)
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		defer { try? FileManager.default.removeItem(at: directory) }
+
+		for bundle in [sealed, clear, expired] {
+			try bundle.encoded().write(to: directory.appending(path: bundle.fileName))
+		}
+
+		let library = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: true)
+
+		try library.chooseFolder(directory)
+		await library.refresh()
+
+		#expect(library.entries.count == 3)
+		#expect(ClientAuthKeyValue.entries(in: storage).map(\.bundle.name).sorted() == ["clear", "tv"])
+
+		// What Apple TV does after an import: the file is still listed here, and its copy stays removed.
+		ClientAuthKeyValue.remove(certificateFingerprint: Self.fingerprint, from: storage)
+		await library.refresh()
+
+		#expect(ClientAuthKeyValue.entries(in: storage).map(\.bundle.name) == ["clear"])
+
+		// Another iPhone, which never listed this file, doesn't put it back either.
+		let other = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: true)
+
+		try other.chooseFolder(directory)
+		await other.refresh()
+
+		#expect(ClientAuthKeyValue.entries(in: storage).map(\.bundle.name) == ["clear"])
+		#expect(storage.values[ClientAuthKeyValue.key(certificateFingerprint: Self.fingerprint)!] == nil)
+	}
+
+	@Test("A certificate of the same CA is for this server, whatever name it gives the host")
+	func sameServiceUnderAnotherName() throws {
+		func entry(_ name: String, host: String, ca: String) throws -> AuthBundleEntry {
+			let service = ClientAuthBundle.ServiceHint(host: host, port: 5101, caFingerprint: ca)
+			let header = try ClientAuthBundle.seal(ICloudAuthLibraryTests.contents, name: name, service: service, code: Self.code, iterations: 1_000)
+
+			return AuthBundleEntry(url: URL(fileURLWithPath: "/\(name).cakerauth"), source: .folder, header: header, isDownloaded: true, problem: nil)
+		}
+
+		let entries = [
+			try entry("bonjour", host: "mac.local", ca: "sha256:aa"),
+			try entry("router", host: "mac-1.home", ca: "sha256:aa"),
+			try entry("elsewhere", host: "other.local", ca: "sha256:bb"),
+		]
+		let authority = AuthBundleEntry.authority(of: entries, host: "mac.local")
+
+		#expect(authority == "sha256:aa")
+		#expect(entries.filter { $0.isEligible(host: "mac.local", caFingerprint: authority) }.map(\.name) == ["bonjour", "router"])
+		#expect(AuthBundleEntry.authority(of: entries, host: "") == nil)
+		#expect(AuthBundleEntry.authority(of: entries, host: "192.168.1.10") == nil)
+	}
+
+	@Test("iPhone lists a copy whose file isn't there, and deletes that file once it arrives after an import")
+	@MainActor
+	func copyBeforeItsFile() async throws {
+		let storage = MemoryKeyValueStorage()
+		let directory = FileManager.default.temporaryDirectory.appending(path: "icloud-kvs-\(UUID().uuidString)", directoryHint: .isDirectory)
+		let sealed = try bundle()
+		let file = directory.appending(path: "tv-0123456789abcdef.cakerauth")
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		defer { try? FileManager.default.removeItem(at: directory) }
+
+		ClientAuthKeyValue.save(sealed, to: storage)
+
+		let library = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: true)
+
+		try library.chooseFolder(directory)
+		await library.refresh()
+
+		let copy = try #require(library.entries.first)
+
+		#expect(library.entries.count == 1 && copy.source == .keyValue)
+		#expect(try await library.open(copy, code: Self.code) == ICloudAuthLibraryTests.contents)
+
+		// A placeholder of the file, not yet downloaded, is the same certificate.
+		let placeholder = AuthBundleEntry(url: file, source: .folder, header: nil, isDownloaded: false, problem: nil)
+
+		#expect(ICloudAuthLibrary.isFile(placeholder, of: copy))
+
+		try await library.remove(copy)
+
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
+
+		try sealed.encoded().write(to: file)
+		await library.refresh()
+
+		#expect(library.entries.isEmpty)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
+		#expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) == false)
+	}
+}

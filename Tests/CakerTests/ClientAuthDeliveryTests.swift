@@ -271,3 +271,106 @@ extension ClientAuthDeliveryTests {
 		XCTAssertNotNil(ICloudAuthLocation.removeBundle(name: "old", fingerprint: "anything", override: options.icloudDirectory))
 	}
 }
+
+/// iCloud key-value storage, as a dictionary.
+private final class MemoryKeyValueStorage: ClientAuthKeyValueStorage {
+	var values: [String: Any] = [:]
+	var dictionaryRepresentation: [String: Any] { self.values }
+
+	func set(_ data: Data?, forKey key: String) { self.values[key] = data }
+	func removeObject(forKey key: String) { self.values[key] = nil }
+	var synchronizes = true
+	func synchronize() -> Bool { self.synchronizes }
+}
+
+/// The copy of the bundle in iCloud key-value storage, where an Apple TV finds it.
+extension ClientAuthDeliveryTests {
+	func testEncryptedBundleAlsoGoesToKeyValueStorageUntilTheCertificateIsDeleted() throws {
+		let storage = MemoryKeyValueStorage()
+		let options = try self.options([])
+		let created = try ClientAuthDelivery.deliver(self.issued(), output: nil, options: options, force: false, keyValueStorage: { _ in storage })
+		let icloud = try XCTUnwrap(created.icloud)
+
+		XCTAssertTrue(icloud.appleTV)
+		XCTAssertEqual(storage.values.keys.sorted(), ["cakerauth.abcd"])
+		XCTAssertEqual(storage.values["cakerauth.abcd"] as? Data, try Data(contentsOf: URL(fileURLWithPath: icloud.bundle)))
+		XCTAssertTrue(Format.text.render(created).contains("Apple TV"))
+
+		ICloudAuthLocation.removeBundle(name: "phone", fingerprint: "ab:cd", override: options.icloudDirectory, keyValueStorage: { _ in storage })
+
+		XCTAssertEqual(storage.values.keys.sorted(), ["cakerauth-removed.abcd"])
+		XCTAssertFalse(FileManager.default.fileExists(atPath: icloud.bundle))
+	}
+
+	func testUnencryptedBundleGoesToKeyValueStorageToo() throws {
+		let storage = MemoryKeyValueStorage()
+		let created = try ClientAuthDelivery.deliver(self.issued(), output: nil, options: self.options(["--no-encryption"]), force: false, keyValueStorage: { _ in storage })
+		let icloud = try XCTUnwrap(created.icloud)
+
+		XCTAssertTrue(icloud.appleTV)
+		XCTAssertFalse(icloud.encrypted)
+		XCTAssertEqual(storage.values["cakerauth.abcd"] as? Data, try Data(contentsOf: URL(fileURLWithPath: icloud.bundle)))
+		XCTAssertTrue(Format.text.render(created).contains("Apple TV"))
+	}
+
+	func testExpiredCopiesAreDroppedWhenAnotherIsStored() throws {
+		let storage = MemoryKeyValueStorage()
+		let contents = ClientAuthBundle.Contents(caCertificatePEM: "ca", clientCertificatePEM: "c", clientKeyPEM: "k")
+		let old = try ClientAuthBundle.seal(contents, name: "old", expiresAt: Date(timeIntervalSince1970: 1_000), certificateFingerprint: "aaaa", code: "long enough", iterations: 1_000)
+		let new = try ClientAuthBundle.seal(contents, name: "new", certificateFingerprint: "bbbb", code: "long enough", iterations: 1_000)
+
+		XCTAssertTrue(ClientAuthKeyValue.save(old, to: storage, now: Date(timeIntervalSince1970: 0)))
+		XCTAssertTrue(ClientAuthKeyValue.save(new, to: storage))
+		XCTAssertEqual(storage.values.keys.sorted(), ["cakerauth.bbbb"])
+	}
+
+	func testKeyValueCopyIsRemovedWhenThePEMFilesCannotBeWritten() throws {
+		let storage = MemoryKeyValueStorage()
+		let blocker = self.directory.appending(path: "blocker")
+
+		try Data("file".utf8).write(to: blocker)
+
+		let options = try self.options([])
+
+		XCTAssertThrowsError(try ClientAuthDelivery.deliver(self.issued(), output: blocker.appending(path: "sub"), options: options, force: false, keyValueStorage: { _ in storage }))
+		XCTAssertTrue(ClientAuthKeyValue.entries(in: storage).isEmpty)
+	}
+
+	func testAStorageThatFailsToSynchronizeKeepsNothing() throws {
+		let storage = MemoryKeyValueStorage()
+
+		storage.synchronizes = false
+
+		let created = try ClientAuthDelivery.deliver(self.issued(), output: nil, options: self.options([]), force: false, keyValueStorage: { _ in storage })
+
+		XCTAssertFalse(try XCTUnwrap(created.icloud).appleTV)
+		XCTAssertTrue(storage.values.isEmpty)
+	}
+
+	func testARemovedCopyIsNotStoredAgain() throws {
+		let storage = MemoryKeyValueStorage()
+		let contents = ClientAuthBundle.Contents(caCertificatePEM: "ca", clientCertificatePEM: "c", clientKeyPEM: "k")
+		let bundle = try ClientAuthBundle.seal(contents, name: "tv", expiresAt: Date(timeIntervalSince1970: 2_000), certificateFingerprint: "cccc", code: "long enough", iterations: 1_000)
+		let before = Date(timeIntervalSince1970: 1_000)
+
+		XCTAssertTrue(ClientAuthKeyValue.save(bundle, to: storage, now: before))
+		ClientAuthKeyValue.remove(certificateFingerprint: "cccc", from: storage, now: before)
+		XCTAssertFalse(ClientAuthKeyValue.save(bundle, to: storage, now: before))
+
+		// Put back by a device that hadn't heard of the removal: hidden at once, dropped by the next pruning.
+		storage.set(try bundle.encoded(), forKey: "cakerauth.cccc")
+		XCTAssertTrue(ClientAuthKeyValue.entries(in: storage).isEmpty)
+		ClientAuthKeyValue.prune(storage, now: before)
+		XCTAssertEqual(storage.values.keys.sorted(), ["cakerauth-removed.cccc"])
+
+		// The mark goes once the certificate has expired.
+		ClientAuthKeyValue.prune(storage, now: Date(timeIntervalSince1970: 3_000))
+		XCTAssertTrue(storage.values.isEmpty)
+	}
+
+	func testAChosenDirectoryOrAnUnsignedProcessHasNoKeyValueStorage() {
+		XCTAssertNil(ICloudKeyValue.storage(override: self.directory.path(percentEncoded: false)))
+		// The test runner isn't signed with the entitlement.
+		XCTAssertNil(ICloudKeyValue.storage(override: nil))
+	}
+}
