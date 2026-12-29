@@ -95,6 +95,16 @@
         }
       }
     },
+    "\"%@\" is already starting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » est déjà en cours de démarrage"
+          }
+        }
+      }
+    },
     "--all and --library can't be used together" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -203,6 +213,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "Building service %@ (%ld of %ld)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Construction du service %@ (%ld sur %ld)"
+          }
+        }
+      }
+    },
+    "Starting compose project…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrage du projet compose…"
+          }
+        }
+      }
+    },
+    "Starting service %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrage du service %@"
           }
         }
       }

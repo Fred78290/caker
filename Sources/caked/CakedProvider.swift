@@ -878,6 +878,34 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		return try self.execute(command: request)
 	}
 
+	func composeUp(request: Caked_ComposeRequest.ComposeRequestUp, responseStream: GRPCAsyncResponseStreamWriter<Caked_ComposeUpStreamReply>, context: GRPCAsyncServerCallContext) async throws {
+		guard self.shutdown.withLock({ !$0 }) else {
+			throw ServiceError(String(localized: "Service is shutting down"))
+		}
+
+		let (stream, continuation) = AsyncStream.makeStream(of: Caked_ComposeUpStreamReply.self)
+
+		// A client that went away doesn't stop `up`, as with the `Compose` call: what it can't receive is dropped.
+		async let sent: Void = {
+			for await message in stream {
+				try? await responseStream.send(message)
+			}
+		}()
+
+		let reporter = ComposeProgressReporter { continuation.yield($0.caked) }
+		var command = ComposeHandler.Up(request: request) { value in
+			ProgressObserver.progressHandler(value)
+			reporter.report(value)
+		}
+
+		let reply = await command.run(on: self.group.next(), runMode: self.runMode)
+
+		continuation.yield(.with { $0.up = reply.compose.up })
+		continuation.finish()
+
+		await sent
+	}
+
 	func provision(request: Caked_ProvisionRequest, responseStream: Caked_ResponseProvisionStreamReply, context: GRPCAsyncServerCallContext) async throws {
 		guard let taskID = UUID(uuidString: request.taskID) else {
 			throw ServiceError(String(format: String(localized: "'%@' is not a valid task id"), request.taskID))

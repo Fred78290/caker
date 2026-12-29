@@ -221,6 +221,12 @@ public protocol Caked_ServiceClientProtocol: GRPCClient {
     callOptions: CallOptions?
   ) -> UnaryCall<Caked_Caked.ComposeRequest, Caked_Caked.Reply>
 
+  func composeUp(
+    _ request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    callOptions: CallOptions?,
+    handler: @escaping (Caked_Caked.ComposeReply.ComposeUpStreamReply) -> Void
+  ) -> ServerStreamingCall<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply>
+
   func provision(
     _ request: Caked_Caked.VMRequest.ProvisionRequest,
     callOptions: CallOptions?,
@@ -995,6 +1001,27 @@ extension Caked_ServiceClientProtocol {
     )
   }
 
+  /// ComposeUp is `compose up` with its progress: build and start steps, download fraction, then the result.
+  ///
+  /// - Parameters:
+  ///   - request: Request to send to ComposeUp.
+  ///   - callOptions: Call options.
+  ///   - handler: A closure called when each response is received from the server.
+  /// - Returns: A `ServerStreamingCall` with futures for the metadata and status.
+  public func composeUp(
+    _ request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    callOptions: CallOptions? = nil,
+    handler: @escaping (Caked_Caked.ComposeReply.ComposeUpStreamReply) -> Void
+  ) -> ServerStreamingCall<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply> {
+    return self.makeServerStreamingCall(
+      path: Caked_ServiceClientMetadata.Methods.composeUp.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeComposeUpInterceptors() ?? [],
+      handler: handler
+    )
+  }
+
   /// Provision a stopped virtual machine.
   ///
   /// - Parameters:
@@ -1348,6 +1375,11 @@ public protocol Caked_ServiceAsyncClientProtocol: GRPCClient {
     _ request: Caked_Caked.ComposeRequest,
     callOptions: CallOptions?
   ) -> GRPCAsyncUnaryCall<Caked_Caked.ComposeRequest, Caked_Caked.Reply>
+
+  func makeComposeUpCall(
+    _ request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    callOptions: CallOptions?
+  ) -> GRPCAsyncServerStreamingCall<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply>
 
   func makeProvisionCall(
     _ request: Caked_Caked.VMRequest.ProvisionRequest,
@@ -1864,6 +1896,18 @@ extension Caked_ServiceAsyncClientProtocol {
       request: request,
       callOptions: callOptions ?? self.defaultCallOptions,
       interceptors: self.interceptors?.makeComposeInterceptors() ?? []
+    )
+  }
+
+  public func makeComposeUpCall(
+    _ request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    callOptions: CallOptions? = nil
+  ) -> GRPCAsyncServerStreamingCall<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply> {
+    return self.makeAsyncServerStreamingCall(
+      path: Caked_ServiceClientMetadata.Methods.composeUp.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeComposeUpInterceptors() ?? []
     )
   }
 
@@ -2458,6 +2502,18 @@ extension Caked_ServiceAsyncClientProtocol {
     )
   }
 
+  public func composeUp(
+    _ request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    callOptions: CallOptions? = nil
+  ) -> GRPCAsyncResponseStream<Caked_Caked.ComposeReply.ComposeUpStreamReply> {
+    return self.performAsyncServerStreamingCall(
+      path: Caked_ServiceClientMetadata.Methods.composeUp.path,
+      request: request,
+      callOptions: callOptions ?? self.defaultCallOptions,
+      interceptors: self.interceptors?.makeComposeUpInterceptors() ?? []
+    )
+  }
+
   public func provision(
     _ request: Caked_Caked.VMRequest.ProvisionRequest,
     callOptions: CallOptions? = nil
@@ -2658,6 +2714,9 @@ public protocol Caked_ServiceClientInterceptorFactoryProtocol: Sendable {
   /// - Returns: Interceptors to use when invoking 'compose'.
   func makeComposeInterceptors() -> [ClientInterceptor<Caked_Caked.ComposeRequest, Caked_Caked.Reply>]
 
+  /// - Returns: Interceptors to use when invoking 'composeUp'.
+  func makeComposeUpInterceptors() -> [ClientInterceptor<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply>]
+
   /// - Returns: Interceptors to use when invoking 'provision'.
   func makeProvisionInterceptors() -> [ClientInterceptor<Caked_Caked.VMRequest.ProvisionRequest, Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply>]
 
@@ -2719,6 +2778,7 @@ public enum Caked_ServiceClientMetadata {
       Caked_ServiceClientMetadata.Methods.certificate,
       Caked_ServiceClientMetadata.Methods.stopService,
       Caked_ServiceClientMetadata.Methods.compose,
+      Caked_ServiceClientMetadata.Methods.composeUp,
       Caked_ServiceClientMetadata.Methods.provision,
       Caked_ServiceClientMetadata.Methods.listTasks,
       Caked_ServiceClientMetadata.Methods.cancelTask,
@@ -2968,6 +3028,12 @@ public enum Caked_ServiceClientMetadata {
       type: GRPCCallType.unary
     )
 
+    public static let composeUp = GRPCMethodDescriptor(
+      name: "ComposeUp",
+      path: "/caked.Service/ComposeUp",
+      type: GRPCCallType.serverStreaming
+    )
+
     public static let provision = GRPCMethodDescriptor(
       name: "Provision",
       path: "/caked.Service/Provision",
@@ -3125,6 +3191,9 @@ public protocol Caked_ServiceProvider: CallHandlerProvider {
 
   /// Compose allows for the orchestration of multiple virtual machines and services defined in a compose file.
   func compose(request: Caked_Caked.ComposeRequest, context: StatusOnlyCallContext) -> EventLoopFuture<Caked_Caked.Reply>
+
+  /// ComposeUp is `compose up` with its progress: build and start steps, download fraction, then the result.
+  func composeUp(request: Caked_Caked.ComposeRequest.ComposeRequestUp, context: StreamingResponseCallContext<Caked_Caked.ComposeReply.ComposeUpStreamReply>) -> EventLoopFuture<GRPCStatus>
 
   /// Provision a stopped virtual machine.
   func provision(request: Caked_Caked.VMRequest.ProvisionRequest, context: StreamingResponseCallContext<Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply>) -> EventLoopFuture<GRPCStatus>
@@ -3515,6 +3584,15 @@ extension Caked_ServiceProvider {
         userFunction: self.compose(request:context:)
       )
 
+    case "ComposeUp":
+      return ServerStreamingServerHandler(
+        context: context,
+        requestDeserializer: ProtobufDeserializer<Caked_Caked.ComposeRequest.ComposeRequestUp>(),
+        responseSerializer: ProtobufSerializer<Caked_Caked.ComposeReply.ComposeUpStreamReply>(),
+        interceptors: self.interceptors?.makeComposeUpInterceptors() ?? [],
+        userFunction: self.composeUp(request:context:)
+      )
+
     case "Provision":
       return ServerStreamingServerHandler(
         context: context,
@@ -3820,6 +3898,13 @@ public protocol Caked_ServiceAsyncProvider: CallHandlerProvider, Sendable {
     request: Caked_Caked.ComposeRequest,
     context: GRPCAsyncServerCallContext
   ) async throws -> Caked_Caked.Reply
+
+  /// ComposeUp is `compose up` with its progress: build and start steps, download fraction, then the result.
+  func composeUp(
+    request: Caked_Caked.ComposeRequest.ComposeRequestUp,
+    responseStream: GRPCAsyncResponseStreamWriter<Caked_Caked.ComposeReply.ComposeUpStreamReply>,
+    context: GRPCAsyncServerCallContext
+  ) async throws
 
   /// Provision a stopped virtual machine.
   func provision(
@@ -4233,6 +4318,15 @@ extension Caked_ServiceAsyncProvider {
         wrapping: { try await self.compose(request: $0, context: $1) }
       )
 
+    case "ComposeUp":
+      return GRPCAsyncServerHandler(
+        context: context,
+        requestDeserializer: ProtobufDeserializer<Caked_Caked.ComposeRequest.ComposeRequestUp>(),
+        responseSerializer: ProtobufSerializer<Caked_Caked.ComposeReply.ComposeUpStreamReply>(),
+        interceptors: self.interceptors?.makeComposeUpInterceptors() ?? [],
+        wrapping: { try await self.composeUp(request: $0, responseStream: $1, context: $2) }
+      )
+
     case "Provision":
       return GRPCAsyncServerHandler(
         context: context,
@@ -4446,6 +4540,10 @@ public protocol Caked_ServiceServerInterceptorFactoryProtocol: Sendable {
   ///   Defaults to calling `self.makeInterceptors()`.
   func makeComposeInterceptors() -> [ServerInterceptor<Caked_Caked.ComposeRequest, Caked_Caked.Reply>]
 
+  /// - Returns: Interceptors to use when handling 'composeUp'.
+  ///   Defaults to calling `self.makeInterceptors()`.
+  func makeComposeUpInterceptors() -> [ServerInterceptor<Caked_Caked.ComposeRequest.ComposeRequestUp, Caked_Caked.ComposeReply.ComposeUpStreamReply>]
+
   /// - Returns: Interceptors to use when handling 'provision'.
   ///   Defaults to calling `self.makeInterceptors()`.
   func makeProvisionInterceptors() -> [ServerInterceptor<Caked_Caked.VMRequest.ProvisionRequest, Caked_Caked.Reply.VirtualMachineReply.ProvisionStreamReply>]
@@ -4512,6 +4610,7 @@ public enum Caked_ServiceServerMetadata {
       Caked_ServiceServerMetadata.Methods.certificate,
       Caked_ServiceServerMetadata.Methods.stopService,
       Caked_ServiceServerMetadata.Methods.compose,
+      Caked_ServiceServerMetadata.Methods.composeUp,
       Caked_ServiceServerMetadata.Methods.provision,
       Caked_ServiceServerMetadata.Methods.listTasks,
       Caked_ServiceServerMetadata.Methods.cancelTask,
@@ -4759,6 +4858,12 @@ public enum Caked_ServiceServerMetadata {
       name: "Compose",
       path: "/caked.Service/Compose",
       type: GRPCCallType.unary
+    )
+
+    public static let composeUp = GRPCMethodDescriptor(
+      name: "ComposeUp",
+      path: "/caked.Service/ComposeUp",
+      type: GRPCCallType.serverStreaming
     )
 
     public static let provision = GRPCMethodDescriptor(

@@ -5,6 +5,7 @@
 
 import Foundation
 import GRPCLib
+import os
 import XCTest
 
 @testable import CakedLib
@@ -68,7 +69,7 @@ final class ComposeUpTests: XCTestCase {
 
 		var operations: ComposeHandler.VirtualMachineOperations {
 			ComposeHandler.VirtualMachineOperations(
-				build: { options, runMode in
+				build: { options, runMode, _ in
 					self.events.append("build \(options.name)")
 					self.whileBuilding?(options.name)
 
@@ -125,6 +126,68 @@ final class ComposeUpTests: XCTestCase {
 				"start compose-order-cache new", "start compose-order-db new", "start compose-order-web new",
 			])
 		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
+	}
+
+	func testUpReportsItsSteps() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+		var steps: [String] = []
+
+		_ = await ComposeHandler.up(compose: &status, services: [], waitIPTimeout: 1, runMode: .user, operations: recorder.operations) { value in
+			if case .step(let message) = value {
+				steps.append(message)
+			}
+		}
+
+		XCTAssertEqual(steps.count, 6, "\(steps)")
+		XCTAssertTrue(steps.first?.contains("cache") == true, "\(steps)")
+		XCTAssertTrue(steps.last?.contains("web") == true, "\(steps)")
+	}
+
+	func testTheReporterPassesOnEachPercentOnceAndNotTheEndOfABuild() {
+		var reported: [ComposeProgress] = []
+		let reporter = ComposeProgressReporter { reported.append($0) }
+		let context = ProgressObserver.ProgressHandlerContext()
+
+		reporter.report(.step("build"))
+		reporter.report(.progress(context, 0.101))
+		reporter.report(.progress(context, 0.102))
+		reporter.report(.progress(context, 0.111))
+		reporter.report(.terminated(.success(nil), nil))
+
+		XCTAssertEqual(reported, [.step("build"), .fraction(0.101), .fraction(0.111)])
+
+		for progress in reported {
+			XCTAssertEqual(ComposeProgress(progress.caked), progress)
+		}
+	}
+
+	/// `.app` mode: the lines the child appends to the progress file reach the caller, all of them, before the reply.
+	func testAppModeFollowsTheProgressOfTheChild() async throws {
+		let caked = self.home.appendingPathComponent("fake-caked")
+
+		try """
+		#!/bin/sh
+		for argument in "$@"; do
+			case "$argument" in
+				--progress-file=*) progress="${argument#*=}" ;;
+				--reply-file=*) reply="${argument#*=}" ;;
+			esac
+		done
+		echo '{"step":{"_0":"building"}}' >> "$progress"
+		sleep 0.5
+		echo '{"fraction":{"_0":0.5}}' >> "$progress"
+		echo '{"name":"followed","success":true,"reason":""}' > "$reply"
+		""".write(to: caked, atomically: true, encoding: .utf8)
+		try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: caked.path(percentEncoded: false))
+
+		let reported = OSAllocatedUnfairLock<[ComposeProgress]>(initialState: [])
+		let reply = try await ComposeHandler.upWithCaked(name: "followed", services: [], waitIPTimeout: 1, runMode: .app, executable: caked) { progress in
+			reported.withLock { $0.append(progress) }
+		}
+
+		XCTAssertTrue(reply.success, reply.reason)
+		XCTAssertEqual(reported.withLock { $0 }, [.step("building"), .fraction(0.5)])
 	}
 
 	func testAFailedBuildStartsNothingAndKeepsWhatWasBuilt() async {

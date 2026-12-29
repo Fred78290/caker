@@ -254,6 +254,10 @@ final class CakeServiceClientInterceptorFactory: Caked_ServiceClientInterceptorF
 		self.interceptors()
 	}
 
+	func makeComposeUpInterceptors() -> [ClientInterceptor<Caked_ComposeRequest.ComposeRequestUp, Caked_ComposeUpStreamReply>] {
+		self.interceptors()
+	}
+
 	func makeProvisionInterceptors() -> [ClientInterceptor<Caked_ProvisionRequest, Caked_ProvisionStreamReply>] {
 		self.interceptors()
 	}

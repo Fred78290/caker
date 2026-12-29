@@ -9,6 +9,7 @@ import CakeAgentLib
 import CakedLib
 import Foundation
 import GRPCLib
+import os
 import Yams
 
 /// Thin client-side wrapper around the `compose` RPC, mirroring `RemoteHandler.swift`'s dual
@@ -30,6 +31,9 @@ import Yams
 /// module (never imported here) and the `CakedLib` module respectively, and this file only ever
 /// extends the latter — exactly the same shape as `RemoteHandler.swift`'s `extension RemoteHandler`.
 extension ComposeHandler {
+	/// Called, off the main thread, with what `up` is doing.
+	public typealias ProgressCallback = @Sendable (ComposeProgress) -> Void
+
 	/// Lists every compose project currently registered with `caked` (or, in `.app` mode, this
 	/// process's own `ComposeFileDatabase`).
 	public static func list(client: CakedServiceClient?, runMode: Utils.RunMode) throws -> ComposeReplyList {
@@ -50,33 +54,58 @@ extension ComposeHandler {
 	/// already-registered project's stored definition: `true` for a user-authored definition (the
 	/// editor), `false` to keep the registered one — see `statusForUp(database:compose:replaceDefinition:)`.
 	/// It is sent to `caked` too (`replaceDefinition` on the request), which applies the same rule.
-	public static func up(client: CakedServiceClient?, compose: ComposeFile, services: [String] = [], waitIPTimeout: Int = ComposeHandler.defaultTimeout, replaceDefinition: Bool = true, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
+	public static func up(client: CakedServiceClient?, compose: ComposeFile, services: [String] = [], waitIPTimeout: Int = ComposeHandler.defaultTimeout, replaceDefinition: Bool = true, runMode: Utils.RunMode, progress: ProgressCallback? = nil) async throws -> ComposeReplyUp {
 		guard let client else {
-			return try await upWithCaked(compose: compose, services: services, waitIPTimeout: waitIPTimeout, replaceDefinition: replaceDefinition, runMode: runMode)
+			return try await upWithCaked(compose: compose, services: services, waitIPTimeout: waitIPTimeout, replaceDefinition: replaceDefinition, runMode: runMode, progress: progress)
 		}
 
 		let composeDatas = try Data(YAMLEncoder().encode(compose).utf8)
 
-		return try await ComposeReplyUp(
-			client.compose(.with {
-				$0.up = .with {
-					$0.datas = composeDatas
-					$0.waitIptimeout = Int32(waitIPTimeout)
-					$0.services = services
-					$0.replaceDefinition = replaceDefinition
+		return try await up(
+			client: client,
+			request: .with {
+				$0.datas = composeDatas
+				$0.waitIptimeout = Int32(waitIPTimeout)
+				$0.services = services
+				$0.replaceDefinition = replaceDefinition
+			}, progress: progress)
+	}
+
+	/// `up` through `caked`, with its progress when asked. A `caked` that predates `ComposeUp` only has the
+	/// silent `Compose` call.
+	private static func up(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, progress: ProgressCallback?) async throws -> ComposeReplyUp {
+		if let progress {
+			let result = OSAllocatedUnfairLock<ComposeReplyUp?>(initialState: nil)
+			let call = client.composeUp(request) { message in
+				if let value = ComposeProgress(message) {
+					progress(value)
+				} else if case .up(let reply) = message.current {
+					result.withLock { $0 = ComposeReplyUp(reply) }
 				}
-			}).response.get().compose.up)
+			}
+			let status = try await call.status.get()
+
+			if status.code != .unimplemented {
+				guard status.isOk, let reply = result.withLock({ $0 }) else {
+					throw status
+				}
+
+				return reply
+			}
+		}
+
+		return try await ComposeReplyUp(client.compose(.with { $0.up = request }).response.get().compose.up)
 	}
 
 	/// `up` of a definition in `.app` mode: `caked compose up --file` on a copy of it written to the cake home
 	/// (which the sandboxed `caked` can read too). `executable` is for tests; the app runs the `caked` it embeds.
-	static func upWithCaked(compose: ComposeFile, services: [String], waitIPTimeout: Int, replaceDefinition: Bool, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyUp {
+	static func upWithCaked(compose: ComposeFile, services: [String], waitIPTimeout: Int, replaceDefinition: Bool, runMode: Utils.RunMode, executable: URL? = nil, progress: ProgressCallback? = nil) async throws -> ComposeReplyUp {
 		let home = try Home(runMode: runMode)
 
 		// `up --file` always replaces the registered definition with the file's, so a caller that must keep the
 		// registered one starts it by name.
 		if try replaceDefinition == false && home.composeFileDatabase().get(compose.name) != nil {
-			return try await upWithCaked(name: compose.name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, executable: executable)
+			return try await upWithCaked(name: compose.name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, executable: executable, progress: progress)
 		}
 
 		let composeFile = home.temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString).yml")
@@ -92,12 +121,12 @@ extension ComposeHandler {
 			throw ServiceError(String(format: String(localized: "Unable to write %@"), composeFile.path(percentEncoded: false)))
 		}
 
-		return try await runCompose("up", ["--file=\(composeFile.path(percentEncoded: false))", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable)
+		return try await runCompose("up", ["--file=\(composeFile.path(percentEncoded: false))", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable, progress: progress)
 	}
 
 	/// `up` of a registered project in `.app` mode: `caked compose up --name`.
-	static func upWithCaked(name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, executable: URL? = nil) async throws -> ComposeReplyUp {
-		try await runCompose("up", ["--name=\(name)", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable)
+	static func upWithCaked(name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, executable: URL? = nil, progress: ProgressCallback? = nil) async throws -> ComposeReplyUp {
+		try await runCompose("up", ["--name=\(name)", "--wait-ip-timeout=\(waitIPTimeout)"], services: services, runMode: runMode, executable: executable, progress: progress)
 	}
 
 	/// `down` in `.app` mode: `caked compose down`.
@@ -154,7 +183,7 @@ extension ComposeHandler {
 	}
 
 	/// Runs `caked compose <command>` as a child process. Its result comes back in a file.
-	private static func runCompose<Reply: Decodable>(_ command: String, _ options: [String], services: [String], runMode: Utils.RunMode, executable: URL?) async throws -> Reply {
+	private static func runCompose<Reply: Decodable>(_ command: String, _ options: [String], services: [String], runMode: Utils.RunMode, executable: URL?, progress: ProgressCallback? = nil) async throws -> Reply {
 		let replyFile = try Home(runMode: runMode).temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString).reply.json")
 
 		defer {
@@ -170,6 +199,28 @@ extension ComposeHandler {
 			arguments.append("--system")
 		}
 
+		var follower: Task<Void, Never>? = nil
+		var progressFile: URL? = nil
+
+		if let progress {
+			let file = replyFile.deletingPathExtension().appendingPathExtension("progress")
+
+			// Only the user can read it, like the definition.
+			if FileManager.default.createFile(atPath: file.path(percentEncoded: false), contents: nil, attributes: [.posixPermissions: 0o600]) {
+				progressFile = file
+				follower = Task.detached { await follow(file, progress: progress) }
+				arguments.append("--progress-file=\(file.path(percentEncoded: false))")
+			}
+		}
+
+		defer {
+			follower?.cancel()
+
+			if let progressFile {
+				try? FileManager.default.removeItem(at: progressFile)
+			}
+		}
+
 		if services.isEmpty == false {
 			arguments.append("--")
 			arguments.append(contentsOf: services)
@@ -183,12 +234,50 @@ extension ComposeHandler {
 			launchError = error
 		}
 
+		// The child has exited: let the last lines be read before the result is shown.
+		follower?.cancel()
+		await follower?.value
+
 		// A reply is the result even when `caked` then exited with an error: it says why.
 		if let data = try? Data(contentsOf: replyFile), let reply = try? JSONDecoder().decode(Reply.self, from: data) {
 			return reply
 		}
 
 		throw launchError ?? ServiceError(String(format: String(localized: "caked compose %@ ended without a reply"), command))
+	}
+
+	/// Reports the `ComposeProgress` lines the child appends to `file`, until cancelled; then what is left.
+	private static func follow(_ file: URL, progress: ProgressCallback) async {
+		guard let handle = try? FileHandle(forReadingFrom: file) else {
+			return
+		}
+
+		defer {
+			try? handle.close()
+		}
+
+		var buffer = Data()
+		var last = false
+
+		while last == false {
+			last = Task.isCancelled
+
+			if last == false {
+				try? await Task.sleep(for: .milliseconds(200))
+			}
+
+			if let data = try? handle.readToEnd() {
+				buffer.append(data)
+			}
+
+			while let end = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+				if let value = try? JSONDecoder().decode(ComposeProgress.self, from: buffer[buffer.startIndex..<end]) {
+					progress(value)
+				}
+
+				buffer = Data(buffer[buffer.index(after: end)...])
+			}
+		}
 	}
 
 	/// Waits for `executable` to exit; its output goes to the app's own.
@@ -220,20 +309,19 @@ extension ComposeHandler {
 	///
 	/// This path intentionally keeps the stored project definition (`replaceDefinition = false`) and
 	/// only requests "start what is already registered under this name".
-	public static func up(client: CakedServiceClient?, name: String, services: [String] = [], waitIPTimeout: Int = 180, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
+	public static func up(client: CakedServiceClient?, name: String, services: [String] = [], waitIPTimeout: Int = 180, runMode: Utils.RunMode, progress: ProgressCallback? = nil) async throws -> ComposeReplyUp {
 		guard let client else {
-			return try await upWithCaked(name: name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode)
+			return try await upWithCaked(name: name, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, progress: progress)
 		}
 
-		return try await ComposeReplyUp(
-			client.compose(.with {
-				$0.up = .with {
-					$0.appName = name
-					$0.waitIptimeout = Int32(waitIPTimeout)
-					$0.services = services
-					$0.replaceDefinition = false
-				}
-			}).response.get().compose.up)
+		return try await up(
+			client: client,
+			request: .with {
+				$0.appName = name
+				$0.waitIptimeout = Int32(waitIPTimeout)
+				$0.services = services
+				$0.replaceDefinition = false
+			}, progress: progress)
 	}
 
 	/// Stops a registered project's services (all, or just `services`) in reverse `depends_on` order.

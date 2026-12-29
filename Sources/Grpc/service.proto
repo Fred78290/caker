@@ -96,6 +96,8 @@ service Service {
 
   // Compose allows for the orchestration of multiple virtual machines and services defined in a compose file.
   rpc Compose (Caked.ComposeRequest) returns (Caked.Reply);
+  // ComposeUp is `compose up` with its progress: build and start steps, download fraction, then the result.
+  rpc ComposeUp (Caked.ComposeRequest.ComposeRequestUp) returns (stream Caked.ComposeReply.ComposeUpStreamReply);
 
 	// Provision a stopped virtual machine.
   rpc Provision (Caked.VMRequest.ProvisionRequest) returns (stream Caked.Reply.VirtualMachineReply.ProvisionStreamReply);
@@ -165,6 +167,15 @@ message Caked {
       string name    = 1;
       bool   success = 2;
       string reason  = 3;
+    }
+
+    message ComposeUpStreamReply {
+      oneof current {
+        double         progress = 1; // fraction completed of the current step, 0...1
+        string         step     = 2;
+        string         substep  = 3;
+        ComposeReplyUp up       = 4; // the last message
+      }
     }
 
     message ComposeReplyDown {

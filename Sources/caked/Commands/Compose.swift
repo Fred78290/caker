@@ -56,8 +56,30 @@ struct ComposeUp: AsyncParsableCommand {
 	@OptionGroup
 	var replyTo: ComposeReplyFileOptions
 
+	/// Where Caker.app follows what `up` is doing: one `ComposeProgress` in JSON per line.
+	@Option(name: .customLong("progress-file"), help: ArgumentHelp(visibility: .private))
+	var progressFile: String? = nil
+
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
+	}
+
+	private func progressHandler() throws -> ProgressObserver.BuildProgressHandler {
+		guard let progressFile else {
+			return ProgressObserver.progressHandler
+		}
+
+		let file = try FileHandle(forWritingTo: URL(fileURLWithPath: progressFile))
+		let reporter = ComposeProgressReporter { progress in
+			if let data = try? JSONEncoder().encode(progress) {
+				try? file.write(contentsOf: data + Data("\n".utf8))
+			}
+		}
+
+		return { value in
+			ProgressObserver.progressHandler(value)
+			reporter.report(value)
+		}
 	}
 
 	func run() async throws {
@@ -75,6 +97,7 @@ struct ComposeUp: AsyncParsableCommand {
 
 	private func up() async throws -> ComposeReplyUp {
 		let composeFileDatabase = try Home(runMode: common.runMode).composeFileDatabase()
+		let progressHandler = try progressHandler()
 
 		if let name = self.compose.name {
 			return try await CakedLib.ComposeHandler.up(
@@ -82,7 +105,8 @@ struct ComposeUp: AsyncParsableCommand {
 				name: name,
 				services: self.compose.services,
 				waitIPTimeout: waitIPTimeout,
-				runMode: common.runMode
+				runMode: common.runMode,
+				progressHandler: progressHandler
 			)
 		}
 
@@ -100,7 +124,8 @@ struct ComposeUp: AsyncParsableCommand {
 			replaceDefinition: true,
 			services: self.compose.services,
 			waitIPTimeout: waitIPTimeout,
-			runMode: common.runMode
+			runMode: common.runMode,
+			progressHandler: progressHandler
 		)
 	}
 

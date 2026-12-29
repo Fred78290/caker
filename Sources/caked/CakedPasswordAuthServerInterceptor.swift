@@ -236,6 +236,10 @@ struct CakedPasswordAuthServerInterceptor: Caked_ServiceServerInterceptorFactory
 		return self.interceptors()
 	}
 	
+	func makeComposeUpInterceptors() -> [ServerInterceptor<Caked_ComposeRequest.ComposeRequestUp, Caked_ComposeUpStreamReply>] {
+		return self.interceptors()
+	}
+	
 	func makeProvisionInterceptors() -> [ServerInterceptor<Caked_ProvisionRequest, Caked_ProvisionStreamReply>] {
 		return self.interceptors()
 	}

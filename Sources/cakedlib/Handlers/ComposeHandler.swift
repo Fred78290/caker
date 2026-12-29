@@ -20,13 +20,13 @@ public struct ComposeHandler {
 
 	/// What `up` does with a VM. Building and starting real ones takes minutes, so tests replace them.
 	struct VirtualMachineOperations {
-		var build: (BuildOptions, Utils.RunMode) async -> BuildedReply
+		var build: (BuildOptions, Utils.RunMode, @escaping ProgressObserver.BuildProgressHandler) async -> BuildedReply
 		/// `built` is true for a VM this `up` has just built.
 		var start: (_ location: VMLocation, _ built: Bool, _ waitIPTimeout: Int, _ runMode: Utils.RunMode) -> StartedReply
 
 		static let live = VirtualMachineOperations(
-			build: { options, runMode in
-				await BuildHandler.build(options: options, runMode: runMode, progressHandler: ProgressObserver.progressHandler)
+			build: { options, runMode, progressHandler in
+				await BuildHandler.build(options: options, runMode: runMode, progressHandler: progressHandler)
 			},
 			start: { location, built, waitIPTimeout, runMode in
 				// A VM that is already running never fulfills the promise `startVM(on:)` makes, so only one just built gets it.
@@ -47,11 +47,11 @@ public struct ComposeHandler {
 	/// `changedServices` names services whose definition just changed but whose VM already exists: `up` only
 	/// ever *starts* such a VM (its hardware, disk, network and cloud-init are fixed when it is built), so each
 	/// gets a warning saying the edit did not take effect rather than silently doing nothing.
-	public static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode) async -> ComposeReplyUp {
-		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, operations: .live)
+	public static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
+		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, operations: .live, progressHandler: progressHandler)
 	}
 
-	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, operations: VirtualMachineOperations) async -> ComposeReplyUp {
+	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
 		let appName = compose.composeFile.name
 		let storage = StorageLocation(runMode: runMode)
 		var warning: [String] = []
@@ -69,7 +69,7 @@ public struct ComposeHandler {
 			// The VMs to start, in depends_on order, once every one of them exists.
 			var toBoot: [(serviceName: String, vmName: String, location: VMLocation, built: Bool)] = []
 
-			for (serviceName, serviceSpec) in toStart {
+			for (index, (serviceName, serviceSpec)) in toStart.enumerated() {
 				let vmName = "compose-\(appName)-\(serviceName)"
 
 				// Check if already installed
@@ -112,7 +112,9 @@ public struct ComposeHandler {
 					return buildFailure(appName: appName, vmName: vmName, reason: String(localized: "VM already exists"))
 				}
 
-				let build = await operations.build(buildOpts.options, runMode)
+				progressHandler(.step(String(format: String(localized: "Building service %@ (%ld of %ld)"), serviceName, index + 1, toStart.count)))
+
+				let build = await operations.build(buildOpts.options, runMode, progressHandler)
 
 				// Recorded as soon as it exists, built completely or not: if it isn't, a later failure (of this build,
 				// of another one or of a start) leaves a VM that the next `up` tries to build again and refuses with
@@ -143,6 +145,8 @@ public struct ComposeHandler {
 					warning.append(String(format: String(localized: "VM %@ not matched in compose name %@"), vmName, appName))
 					continue
 				}
+
+				progressHandler(.step(String(format: String(localized: "Starting service %@"), serviceName)))
 
 				let reply = operations.start(location, built, waitIPTimeout, runMode)
 
@@ -185,7 +189,7 @@ public struct ComposeHandler {
 	/// "Save & Start") and `false` for the lossy reconstruction behind the app's "Start" action — see
 	/// `statusForUp`. Replacing it is what lets `up` *build* a service added since the project was first
 	/// registered; before, the registered definition was kept unconditionally, so it never knew about it.
-	public static func up(database: ComposeFileDatabase, compose: ComposeFile, replaceDefinition: Bool, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
+	public static func up(database: ComposeFileDatabase, compose: ComposeFile, replaceDefinition: Bool, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
 		let previous = replaceDefinition ? database.get(compose.name) : nil
 		var status = statusForUp(database: database, compose: compose, replaceDefinition: replaceDefinition)
 		let storage = StorageLocation(runMode: runMode)
@@ -208,7 +212,7 @@ public struct ComposeHandler {
 			}
 		}
 
-		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode)
+		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode, progressHandler: progressHandler)
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(compose.name, status)
@@ -225,12 +229,12 @@ public struct ComposeHandler {
 	/// what was launched exactly like `up(database:compose:replaceDefinition:…)` does — even on partial
 	/// failure, so the next `up` doesn't try to re-create VMs that now exist. Behind the app's "Start" action
 	/// and `compose up -n <name>`; throws if no project is registered under `name`.
-	public static func up(database: ComposeFileDatabase, name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode) async throws -> ComposeReplyUp {
+	public static func up(database: ComposeFileDatabase, name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
 		guard var status = database.get(name) else {
 			throw ServiceError(String(format: String(localized: "compose %@ not found"), name))
 		}
 
-		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode)
+		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, progressHandler: progressHandler)
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(name, status)

@@ -38,6 +38,8 @@ struct ComposeEditorView: View {
 	@State private var isSaving: Bool = false
 	@State private var showQuickAdd: Bool = false
 	@State private var validationTask: Task<Void, Never>? = nil
+	/// The project being saved, whose progress is shown.
+	@State private var savingProject: String? = nil
 
 	init(client: CakedServiceClient?, runMode: Utils.RunMode, existingProject: ComposeReplyList.ComposeInfo? = nil, initialText: String? = nil, templateName: String? = nil, onSaved: (() -> Void)? = nil) {
 		self.client = client
@@ -59,6 +61,12 @@ struct ComposeEditorView: View {
 			self.editor
 
 			Divider()
+
+			if let savingProject, let progress = ComposeUpProgressStore.shared.states[savingProject] {
+				ComposeProgressView(state: progress)
+					.padding(.horizontal, 16)
+					.padding(.top, 12)
+			}
 
 			self.footer
 		}
@@ -215,11 +223,21 @@ struct ComposeEditorView: View {
 			return
 		}
 
-		self.isSaving = true
+		guard let progress = ComposeUpProgressStore.shared.begin(compose.name) else {
+			alertError(String(localized: "Failed to start compose project"), String(format: String(localized: "\"%@\" is already starting"), compose.name))
+			return
+		}
 
-		Task {
+		self.isSaving = true
+		self.savingProject = compose.name
+
+		Task { @MainActor in
+			defer {
+				ComposeUpProgressStore.shared.end(compose.name)
+			}
+
 			do {
-				let reply = try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode)
+				let reply = try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode, progress: progress)
 
 				await MainActor.run {
 					self.isSaving = false

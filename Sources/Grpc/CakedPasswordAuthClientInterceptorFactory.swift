@@ -310,6 +310,10 @@ public final class CakedPasswordAuthClientInterceptorFactory: Caked_ServiceClien
 		self.interceptors(self.chainedInterceptors?.makeComposeInterceptors())
 	}
 	
+	public func makeComposeUpInterceptors() -> [ClientInterceptor<Caked_ComposeRequest.ComposeRequestUp, Caked_ComposeUpStreamReply>] {
+		self.interceptors(self.chainedInterceptors?.makeComposeUpInterceptors())
+	}
+	
 	public func makeProvisionInterceptors() -> [ClientInterceptor<Caked_ProvisionRequest, Caked_ProvisionStreamReply>] {
 		self.interceptors(self.chainedInterceptors?.makeProvisionInterceptors())
 	}
