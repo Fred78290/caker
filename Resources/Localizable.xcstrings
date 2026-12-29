@@ -227,6 +227,16 @@
         }
       }
     },
+    "rm only removes stopped VMs: use compose rm --stop to stop and delete them" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rm ne supprime que les VM arrêtées : utilisez compose rm --stop pour les arrêter et les supprimer"
+          }
+        }
+      }
+    },
     "Starting compose project…" : {
       "localizations" : {
         "fr" : {

@@ -178,6 +178,52 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertEqual(ComposeHandler.changedServices(previous: before, current: current, installed: installed), ["cache", "db"])
 	}
 
+	func testEachVMIsRecordedAsSoonAsItIsBuilt() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		var recorded: [[String]] = []
+
+		_ = await ComposeHandler.up(compose: &status, services: [], waitIPTimeout: 1, runMode: .user, recorded: { recorded.append($0.installed.keys.sorted()) }, operations: Recorder().operations)
+
+		XCTAssertEqual(recorded, [["cache"], ["cache", "db"], ["cache", "db", "web"]])
+	}
+
+	/// `rm` without `--stop` keeps a running VM, and says what to do.
+	func testRmSaysHowToRemoveARunningVM() throws {
+		let location = try Self.makeVirtualMachine("compose-busy-app", runMode: .user)
+		let source = self.home.appendingPathComponent("running.c")
+		let executable = self.home.appendingPathComponent(Home.cakedCommandName)
+
+		try "#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
+
+		let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
+
+		compiler.waitUntilExit()
+		try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
+
+		let running = try Process.run(executable, arguments: [])
+
+		defer {
+			running.terminate()
+		}
+
+		try "\(running.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
+
+		var service = ComposeService()
+
+		service.image = "ubuntu:26.04"
+
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: ComposeFile(name: "busy", services: ["app": service]))
+
+		status.installed["app"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-busy-app")
+
+		let reply = ComposeHandler.rm(compose: &status, services: [], stop: false, force: false, runMode: .user)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertTrue(reply.reason.contains("--stop"), reply.reason)
+		XCTAssertNotNil(status.installed["app"])
+		XCTAssertTrue(FileManager.default.fileExists(atPath: location.rootURL.path(percentEncoded: false)))
+	}
+
 	func testUpReportsItsSteps() async {
 		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
 		let recorder = Recorder()

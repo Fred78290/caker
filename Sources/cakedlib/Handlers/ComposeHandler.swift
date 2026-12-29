@@ -47,11 +47,11 @@ public struct ComposeHandler {
 	/// `changedServices` names services whose definition just changed but whose VM already exists: `up` only
 	/// ever *starts* such a VM (its hardware, disk, network and cloud-init are fixed when it is built), so each
 	/// gets a warning saying the edit did not take effect rather than silently doing nothing.
-	public static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
-		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, operations: .live, progressHandler: progressHandler)
+	public static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, recorded: (ComposeFileDatabase.ComposeFileStatus) -> Void = { _ in }, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
+		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, recorded: recorded, operations: .live, progressHandler: progressHandler)
 	}
 
-	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
+	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, recorded: (ComposeFileDatabase.ComposeFileStatus) -> Void = { _ in }, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
 		let appName = compose.composeFile.name
 		let storage = StorageLocation(runMode: runMode)
 		var warning: [String] = []
@@ -130,6 +130,8 @@ public struct ComposeHandler {
 					}
 
 					compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
+					// Now, not only when `up` returns: an `up` that is interrupted must leave VMs that `rm` knows.
+					recorded(compose)
 				}
 
 				if build.builded == false {
@@ -212,7 +214,7 @@ public struct ComposeHandler {
 			}
 		}
 
-		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode, progressHandler: progressHandler)
+		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode, recorded: { try? database.upsert(compose.name, $0) }, progressHandler: progressHandler)
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(compose.name, status)
@@ -234,7 +236,7 @@ public struct ComposeHandler {
 			throw ServiceError(String(format: String(localized: "compose %@ not found"), name))
 		}
 
-		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, progressHandler: progressHandler)
+		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, recorded: { try? database.upsert(name, $0) }, progressHandler: progressHandler)
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(name, status)
@@ -432,7 +434,11 @@ public struct ComposeHandler {
 				let notDeleted = result.objects.filter { $0.deleted == false }
 
 				if notDeleted.isEmpty == false {
-					let reasons = notDeleted.map { String(format: String(localized: "Failed to delete VM %@, %@"), $0.name, $0.reason) }
+					var reasons = notDeleted.map { String(format: String(localized: "Failed to delete VM %@, %@"), $0.name, $0.reason) }
+
+					if stop == false && notDeleted.contains(where: { (try? storage.find($0.name))?.status.isRunning ?? false }) {
+						reasons.append(String(localized: "rm only removes stopped VMs: use compose rm --stop to stop and delete them"))
+					}
 
 					return ComposeReplyDelete(name: appName, success: false, reason: reasons.joined(separator: "\n"))
 				}
