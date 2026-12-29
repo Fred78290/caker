@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import GRPCLib
 
 @_silgen_name("GetCurrentProcess")
 func DeGetCurrentProcess(_ psn: UnsafePointer<ProcessSerialNumber>?) -> OSErr
@@ -314,6 +315,15 @@ public class VNCInputHandler {
 	// MARK: - Keyboard Events
 
 	func handleKeyEvent(key: UInt32, isDown: Bool) {
+		// Not a key: the client says which keyboard layout it types with.
+		if let layout = VNCKeyboardLayout(keysym: key) {
+			if isDown {
+				keyMapper.useKeyboardLayout(layout)
+			}
+
+			return
+		}
+
 		guard let view = targetView else { return }
 		// Ensure the view is first responder before delivering key events
 		var keySym = key

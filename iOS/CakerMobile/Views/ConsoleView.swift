@@ -315,6 +315,10 @@ final class VNCDisplayView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 		vnc.onFrame = { [weak self] image in
 			self?.imageLayer.contents = image
 		}
+		// The VM gets the characters of the keyboard selected here (the globe key), not of the Mac's layout.
+		vnc.keyboardLanguage = { [weak self] in
+			self?.textInputMode?.primaryLanguage
+		}
 
 		installGestures()
 

@@ -43,6 +43,10 @@ service; a VM started in Caker.app's own process has no VNC server the service k
 The menu has Ctrl-Alt-Delete, **Fit VM Display to This Screen** (asks the guest for the screen's size; a guest that can't
 follow keeps its size) and Reset Zoom.
 
+On iPhone and iPad, the VM gets what you type **for the layout of the keyboard selected on the device** (the globe key):
+pick the one that matches the VM's keyboard layout, for instance English (US) for a VM set to US. This needs a caked that
+supports it; restart the VM after updating caked.
+
 ## Apple TV
 
 The same app and target (same bundle id), tvOS 18+, with the same sections. It is driven with the remote: rows are

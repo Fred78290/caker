@@ -17,11 +17,14 @@ public struct VNCEndpoint: Sendable, Equatable {
 	/// The VM's display size, when caked knows it.
 	public var width: Int
 	public var height: Int
+	/// The server understands a keyboard layout announcement (`VNCKeyboardLayout`). An older one must not be sent one.
+	public var acceptsKeyboardLayout: Bool
 
-	public init(password: String?, width: Int = 0, height: Int = 0) {
+	public init(password: String?, width: Int = 0, height: Int = 0, acceptsKeyboardLayout: Bool = false) {
 		self.password = password
 		self.width = width
 		self.height = height
+		self.acceptsKeyboardLayout = acceptsKeyboardLayout
 	}
 
 	/// Reads the reply of `VncInfos`. Nil when the VM has no VNC server (not running, or not run by the service).
@@ -35,7 +38,8 @@ public struct VNCEndpoint: Sendable, Equatable {
 		self.init(
 			password: url.password.flatMap { $0.isEmpty ? nil : $0.removingPercentEncoding ?? $0 },
 			width: Int(vnc.screenSize.width),
-			height: Int(vnc.screenSize.height)
+			height: Int(vnc.screenSize.height),
+			acceptsKeyboardLayout: url.queryItems?.contains { $0.name == VNCKeyboardLayout.urlQueryName && $0.value == VNCKeyboardLayout.urlQueryValue } == true
 		)
 	}
 }

@@ -3,6 +3,7 @@ import ArgumentParser
 import CakeAgentLib
 import Darwin
 import Foundation
+import GRPCLib
 import Metal
 import NIOCore
 import Network
@@ -139,22 +140,25 @@ open class VNCServer: NSObject, VZVNCServer, @unchecked Sendable {
 	}
 
 	public var urls: [URL] {
+		// Tells a client it may announce its keyboard's layout (`VNCKeyboardLayout`).
+		let query = "\(VNCKeyboardLayout.urlQueryName)=\(VNCKeyboardLayout.urlQueryValue)"
+
 		if self.allInet {
 			let addresses: [String: IP.V4] = VZSharedNetwork.addresses()
 
 			return addresses.compactMap { interface in
 				if let password = password {
-					return URL(string: "vnc://:\(password)@\(interface.value.description):\(port)")
+					return URL(string: "vnc://:\(password)@\(interface.value.description):\(port)?\(query)")
 				} else {
-					return URL(string: "vnc://\(interface.value.description):\(port)")
+					return URL(string: "vnc://\(interface.value.description):\(port)?\(query)")
 				}
 			}
 		}
 
 		if let password = password {
-			return [URL(string: "vnc://:\(password)@127.0.0.1:\(port)")!]
+			return [URL(string: "vnc://:\(password)@127.0.0.1:\(port)?\(query)")!]
 		} else {
-			return [URL(string: "vnc://127.0.0.1:\(port)")!]
+			return [URL(string: "vnc://127.0.0.1:\(port)?\(query)")!]
 		}
 	}
 
