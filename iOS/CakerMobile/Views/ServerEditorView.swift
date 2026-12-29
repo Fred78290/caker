@@ -143,15 +143,15 @@ struct ServerEditorView: View {
 						pemRow(String(localized: "Client key"), value: secrets.clientKeyPEM, slot: .key, importable: false)
 						certificateStatus
 
+						Button("Import from iCloud…", systemImage: "icloud.and.arrow.down") {
+							importingFromICloud = true
+						}
+
 						#if os(tvOS)
 						Button("Receive from a Computer or Phone…", systemImage: "wave.3.left") {
 							receiving = true
 						}
 						#else
-						Button("Import from iCloud…", systemImage: "icloud.and.arrow.down") {
-							importingFromICloud = true
-						}
-
 						Button("Import Certificate File…", systemImage: "square.and.arrow.down") {
 							importing = .all
 						}
@@ -162,7 +162,7 @@ struct ServerEditorView: View {
 				} footer: {
 					#if os(tvOS)
 					if profile.security == .mutualTLS {
-						Text("Run `cakectl auth create <name>` on the Mac, then send the `<name>.cakerauth` file it saves in iCloud Drive to this Apple TV and type the pairing code it prints. It stays in this Apple TV's keychain.")
+						Text("Run `cakectl auth create <name>` on the Mac, then import the certificate from iCloud with the pairing code it prints, or send the `<name>.cakerauth` file it saves in iCloud Drive to this Apple TV. It stays in this Apple TV's keychain.")
 							// The form gives a footer one line on Apple TV.
 							.fixedSize(horizontal: false, vertical: true)
 					} else if profile.security == .tls {
@@ -231,12 +231,12 @@ struct ServerEditorView: View {
 			) { result in
 				importPEM(result)
 			}
+			#endif
 			.formSheet(isPresented: $importingFromICloud) {
 				ICloudImportView(host: profile.host, caFingerprint: ClientAuthBundle.fingerprint(ofCertificatePEM: secrets.caCertificatePEM ?? "")) { imported in
 					applyBundle(header: imported.header, contents: imported.contents)
 				}
 			}
-			#endif
 			.alert(
 				"Import failed",
 				isPresented: Binding(get: { importError != nil }, set: { if $0 == false { importError = nil } }),

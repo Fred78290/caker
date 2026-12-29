@@ -3,11 +3,13 @@
 //  CakerMobile
 //
 //  Lists the certificates `cakectl auth create <name>` left in iCloud and imports one: pick it, type the pairing code
-//  the Mac printed, and its CA, certificate and key go to the server being edited.
+//  the Mac printed, and its CA, certificate and key go to the server being edited. Apple TV, without iCloud Drive or a
+//  file picker, has its own version of the screen.
 //
-#if !os(tvOS)
 import CakerMobileKit
 import SwiftUI
+
+#if !os(tvOS)
 import UniformTypeIdentifiers
 
 struct ICloudImportView: View {
@@ -126,6 +128,10 @@ struct ICloudImportView: View {
 			.refreshable {
 				await library.refresh()
 			}
+			// A certificate's copy can arrive before its file does, and after the screen opened.
+			.onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification).receive(on: RunLoop.main)) { _ in
+				Task { await library.refresh() }
+			}
 			.overlay {
 				if working {
 					ProgressView()
@@ -200,10 +206,15 @@ struct ICloudImportView: View {
 		}
 	}
 
+	/// The imported CA, else the one of the certificates that name this host.
+	private var authority: String? {
+		caFingerprint ?? AuthBundleEntry.authority(of: library.entries, host: host)
+	}
+
 	private var sortedEntries: [AuthBundleEntry] {
 		library.entries.sorted { lhs, rhs in
-			let left = lhs.relevance(host: host, caFingerprint: caFingerprint)
-			let right = rhs.relevance(host: host, caFingerprint: caFingerprint)
+			let left = lhs.relevance(host: host, caFingerprint: authority)
+			let right = rhs.relevance(host: host, caFingerprint: authority)
 
 			return left != right ? left > right : lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
 		}
@@ -211,11 +222,11 @@ struct ICloudImportView: View {
 
 	/// The bundles that can be used for this server, or all of them when the user asks.
 	private var visibleEntries: [AuthBundleEntry] {
-		showAll ? sortedEntries : sortedEntries.filter { $0.isEligible(host: host, caFingerprint: caFingerprint) }
+		showAll ? sortedEntries : sortedEntries.filter { $0.isEligible(host: host, caFingerprint: authority) }
 	}
 
 	private var hiddenCount: Int {
-		sortedEntries.count - sortedEntries.filter { $0.isEligible(host: host, caFingerprint: caFingerprint) }.count
+		sortedEntries.count - sortedEntries.filter { $0.isEligible(host: host, caFingerprint: authority) }.count
 	}
 
 	private func row(_ entry: AuthBundleEntry) -> some View {
@@ -229,7 +240,7 @@ struct ICloudImportView: View {
 					Text(entry.name)
 						.foregroundStyle(.primary)
 
-					if entry.relevance(host: host, caFingerprint: caFingerprint) > 0 {
+					if entry.relevance(host: host, caFingerprint: authority) > 0 {
 						Text("This server")
 							.font(.caption2)
 							.padding(.horizontal, 6)
@@ -248,7 +259,7 @@ struct ICloudImportView: View {
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				} else {
-					expiryLabel(entry)
+					BundleExpiryText(entry: entry)
 
 					if let service = entry.service, let host = service.host {
 						Text(service.port.map { "\(host):\($0)" } ?? host)
@@ -273,28 +284,6 @@ struct ICloudImportView: View {
 		}
 
 		return entry.isEncrypted ? "lock.fill" : "lock.open.fill"
-	}
-
-	@ViewBuilder
-	private func expiryLabel(_ entry: AuthBundleEntry) -> some View {
-		switch entry.expiry() {
-		case .unknown:
-			EmptyView()
-		case .valid:
-			if let date = entry.expiresAt {
-				Text("Valid until \(date.formatted(date: .abbreviated, time: .omitted))")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-			}
-		case .expiresSoon(let days):
-			Text("Expires in \(days) days")
-				.font(.caption)
-				.foregroundStyle(.orange)
-		case .expired:
-			Text("Expired")
-				.font(.caption)
-				.foregroundStyle(.red)
-		}
 	}
 
 	// MARK: Actions
@@ -397,4 +386,256 @@ extension UTType {
 	/// `<name>.cakerauth`, declared in the app's Info.plist.
 	static let cakerAuthBundle = UTType(exportedAs: "com.aldunelabs.caker.auth", conformingTo: .json)
 }
+#else
+/// Apple TV's version. It has no iCloud Drive: it lists what `auth create` also put in iCloud key-value storage.
+struct ICloudImportView: View {
+	/// What an import hands back: the three PEM texts and the bundle's header (name, service hint).
+	typealias Imported = (contents: ClientAuthBundle.Contents, header: ClientAuthBundle)
+
+	/// The server being edited, to put the certificates meant for it first.
+	let host: String
+	let caFingerprint: String?
+	let onImport: (Imported) -> Void
+
+	@Environment(\.dismiss) private var dismiss
+	@State private var library = ICloudAuthLibrary()
+	@State private var removeAfterImport = true
+	/// The certificate waiting for its pairing code.
+	@State private var selected: AuthBundleEntry?
+	@State private var code = ""
+	@State private var working = false
+	@State private var failure: String?
+	@State private var showAll = false
+
+	var body: some View {
+		NavigationStack {
+			Form {
+				if let selected {
+					unlockSection(selected)
+				} else {
+					listSections
+				}
+
+				if let failure {
+					Section {
+						Label(failure, systemImage: "xmark.octagon.fill")
+							.foregroundStyle(.red)
+					}
+				}
+			}
+			.spacedLabels()
+			.navigationTitle("Import from iCloud")
+			.toolbar {
+				ToolbarItem(placement: .cancellationAction) {
+					Button("Cancel") {
+						dismiss()
+					}
+				}
+			}
+			.task {
+				await library.refresh()
+			}
+			// What the Mac wrote can arrive a moment after the screen opens.
+			.onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification).receive(on: RunLoop.main)) { _ in
+				Task { await library.refresh() }
+			}
+		}
+	}
+
+	@ViewBuilder
+	private var listSections: some View {
+		Section {
+			if visibleEntries.isEmpty {
+				if library.isRefreshing {
+					HStack(spacing: 16) {
+						ProgressView()
+						Text("Looking in iCloud…")
+					}
+				} else if hiddenCount > 0 {
+					Text("No certificate in iCloud fits this server.")
+				} else {
+					Text("No certificate in iCloud. Run `cakectl auth create <name>` on the Mac, or open Import from iCloud on your iPhone, then look again.")
+						.fixedSize(horizontal: false, vertical: true)
+				}
+			}
+
+			ForEach(visibleEntries) { entry in
+				Button {
+					begin(entry)
+				} label: {
+					row(entry)
+				}
+				.disabled(working || entry.problem != nil)
+			}
+
+			Button("Look Again", systemImage: "arrow.clockwise") {
+				Task { await library.refresh() }
+			}
+			.disabled(library.isRefreshing || working)
+		} header: {
+			Text("Certificates in iCloud")
+		} footer: {
+			Text("This Apple TV and the Mac must be signed in to the same iCloud account.")
+		}
+
+		if hiddenCount > 0 {
+			Section {
+				Toggle("Show certificates for other servers, or expired (\(hiddenCount))", isOn: $showAll)
+			}
+		}
+
+		Section {
+			Toggle("Remove from iCloud after import", isOn: $removeAfterImport)
+		} footer: {
+			Text("Apple TV removes its own copy. The file in iCloud Drive stays until you delete it on the Mac.")
+				.fixedSize(horizontal: false, vertical: true)
+		}
+	}
+
+	private func unlockSection(_ entry: AuthBundleEntry) -> some View {
+		Section {
+			LabeledContent("Certificate", value: entry.name)
+
+			TextField("XXXX-XXXX-XXXX", text: $code)
+				.textInputAutocapitalization(.never)
+				.autocorrectionDisabled()
+
+			Button("Import") {
+				unlock(entry)
+			}
+			.disabled(working || code.isEmpty)
+
+			Button("Choose Another Certificate") {
+				selected = nil
+				failure = nil
+				code = ""
+			}
+			.disabled(working)
+		} header: {
+			Text("Pairing code")
+		} footer: {
+			Text("The code `cakectl auth create` printed.")
+		}
+	}
+
+	/// The imported CA, else the one of the certificates that name this host.
+	private var authority: String? {
+		caFingerprint ?? AuthBundleEntry.authority(of: library.entries, host: host)
+	}
+
+	private var sortedEntries: [AuthBundleEntry] {
+		library.entries.sorted { lhs, rhs in
+			let left = lhs.relevance(host: host, caFingerprint: authority)
+			let right = rhs.relevance(host: host, caFingerprint: authority)
+
+			return left != right ? left > right : lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+		}
+	}
+
+	/// The bundles that can be used for this server, or all of them when the user asks.
+	private var visibleEntries: [AuthBundleEntry] {
+		showAll ? sortedEntries : sortedEntries.filter { $0.isEligible(host: host, caFingerprint: authority) }
+	}
+
+	private var hiddenCount: Int {
+		sortedEntries.count - sortedEntries.filter { $0.isEligible(host: host, caFingerprint: authority) }.count
+	}
+
+	private func row(_ entry: AuthBundleEntry) -> some View {
+		VStack(alignment: .leading, spacing: 4) {
+			HStack(spacing: 16) {
+				Text(entry.name)
+
+				if entry.relevance(host: host, caFingerprint: authority) > 0 {
+					Text("This server")
+						.font(.caption2)
+						.padding(.horizontal, 12)
+						.padding(.vertical, 2)
+						.statusPill(.green)
+				}
+			}
+
+			if let problem = entry.problem {
+				Text(problem)
+					.font(.caption)
+					.foregroundStyle(.red)
+			} else {
+				BundleExpiryText(entry: entry)
+
+				if let service = entry.service, let host = service.host {
+					Text(service.port.map { "\(host):\($0)" } ?? host)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+			}
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+	}
+
+	// MARK: Actions
+
+	private func begin(_ entry: AuthBundleEntry) {
+		failure = nil
+		code = ""
+
+		if entry.isEncrypted {
+			selected = entry
+		} else {
+			unlock(entry)
+		}
+	}
+
+	private func unlock(_ entry: AuthBundleEntry) {
+		working = true
+		failure = nil
+
+		let code = entry.isEncrypted ? self.code : nil
+
+		Task {
+			defer { working = false }
+
+			do {
+				let contents = try await library.open(entry, code: code)
+				let header = try entry.header ?? ICloudAuthLibrary.header(ofFileAt: entry.url)
+
+				onImport((contents, header))
+
+				if removeAfterImport {
+					// The certificate is imported either way, and what is left goes once it expires.
+					try? await library.remove(entry)
+				}
+
+				dismiss()
+			} catch {
+				failure = error.localizedDescription
+			}
+		}
+	}
+}
 #endif
+
+/// When a listed certificate ends, for both versions of the list.
+private struct BundleExpiryText: View {
+	let entry: AuthBundleEntry
+
+	var body: some View {
+		switch entry.expiry() {
+		case .unknown:
+			EmptyView()
+		case .valid:
+			if let date = entry.expiresAt {
+				Text("Valid until \(date.formatted(date: .abbreviated, time: .omitted))")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+		case .expiresSoon(let days):
+			Text("Expires in \(days) days")
+				.font(.caption)
+				.foregroundStyle(.orange)
+		case .expired:
+			Text("Expired")
+				.font(.caption)
+				.foregroundStyle(.red)
+		}
+	}
+}

@@ -1862,6 +1862,16 @@
         }
       }
     },
+    "An Apple TV signed in to the same iCloud account can import it too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une Apple TV connectée au même compte iCloud peut aussi l’importer."
+          }
+        }
+      }
+    },
     "An application is required" : {
       "extractionState" : "stale",
       "localizations" : {

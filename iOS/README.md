@@ -73,7 +73,24 @@ remote, move down to the buttons: type a line with the on-screen keyboard, Retur
 
 ### Client certificate
 
-Apple TV has no file picker, iCloud Drive or AirDrop. In the server editor, **Receive from a Computer or Phone…** shows an
+Apple TV has no file picker, iCloud Drive or AirDrop, so there are two ways in.
+
+**From iCloud.** `caked auth create` (or `cakectl auth create`, or Caker.app) also keeps a copy of the certificate in iCloud
+key-value storage, which an Apple TV signed in to the same iCloud account can read. In the server editor, choose **Import from
+iCloud…**, pick the certificate and type the pairing code. One made with `--no-encryption` is copied too and needs no code:
+its private key is then readable there, as in its file. The list shows the certificates of this server: those that name its
+host, and those signed by the same authority under another name of the Mac. The Mac stores nothing there with `--icloud-dir`
+or `CAKER_ICLOUD_AUTH_DIR`, nor when its build isn't signed with the key-value storage entitlement (a plain `swift build`);
+the output of `auth create` says when an Apple TV can import the certificate. **Remove from iCloud after import** removes this
+copy only: the `.cakerauth` file stays in iCloud Drive until you delete it, or the certificate, on the Mac.
+
+iPhone and iPad list these copies as well as the files, so a certificate shows even while iCloud Drive hasn't sent its file
+(with removal on, the file goes when it arrives). They also copy there the files they list. For a certificate that isn't on the Apple TV (made before, or by a Mac
+build without the entitlement), open **Import from iCloud…** on the phone, then **Look Again** on the TV. Each is copied once,
+so one removed on the TV doesn't come back. Importing on the phone with removal on takes the certificate away from the TV too:
+make one per device.
+
+**From another device.** **Receive from a Computer or Phone…** shows an
 address on the local network (port 5180 when free). Open it in a browser on the device that has the `.cakerauth` file and
 choose the file, or send it with `curl`:
 
@@ -86,8 +103,8 @@ not), and only while that screen is open.
 
 ### Not on Apple TV
 
-Importing certificate files or a provisioning template, iCloud import, "Open in Caker", sharing the files of a new
-certificate, and the search fields.
+Importing certificate files or a provisioning template, "Open in Caker", sharing the files of a new certificate, and
+the search fields.
 
 ## Layout
 
@@ -193,6 +210,9 @@ signed without the entitlement, a Mac that isn't signed in) choose the `Caker` f
 a mail attachment: Share → Caker) shows its name, expiry and service, asks which server it is for (the one with the same CA or host is
 preselected, else *New server*) and the pairing code, then opens that server's editor with the certificate filled in. The copy the
 system made in the app is deleted afterwards.
+
+The bundle is also copied to iCloud key-value storage for [Apple TV](#apple-tv), by `auth create` and by the iPhone or iPad that
+lists it. Removing the file after an import, on iPhone or iPad, removes that copy too.
 
 `auth create` always writes `<name>.cakercert` (in `-o/--output/--dir`, else the current directory), also when the certificate goes to iCloud: the certificate, its private key and the CA in
 one PEM file (mode 0600, not encrypted), and the only file it writes besides the iCloud bundle. It opens in Caker the same way (AirDrop, Files, Share → Caker; no pairing code to type) and can be

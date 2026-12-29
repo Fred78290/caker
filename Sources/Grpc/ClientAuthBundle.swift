@@ -3,7 +3,8 @@
 //  GRPCLib
 //
 //  The `<name>.cakerauth` file `caked auth create` puts in iCloud and the iOS app reads: a client certificate, its
-//  key and the CA, in one JSON document, encrypted with a pairing code.
+//  key and the CA, in one JSON document, encrypted with a pairing code. An Apple TV, which has no iCloud Drive, reads
+//  the same bytes from iCloud key-value storage (`ClientAuthKeyValue`, at the end of the file).
 //
 //  This file depends on Foundation, CryptoKit and CommonCrypto only. It is compiled into `GRPCLib` and, through a symbolic link,
 //  into the iOS app's `CakerMobileKit`, so both sides use the very same codec. Keep it that way: no other import.
@@ -325,5 +326,70 @@ public struct ClientAuthBundle: Codable, Equatable, Sendable {
 		}
 
 		return "sha256:" + SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
+	}
+}
+
+// MARK: - iCloud key-value storage
+
+/// What is used of `NSUbiquitousKeyValueStore`, so that tests can use a dictionary.
+public protocol ClientAuthKeyValueStorage: AnyObject {
+	var dictionaryRepresentation: [String: Any] { get }
+
+	func set(_ data: Data?, forKey key: String)
+	func removeObject(forKey key: String)
+	@discardableResult
+	func synchronize() -> Bool
+}
+
+extension NSUbiquitousKeyValueStore: ClientAuthKeyValueStorage {}
+
+/// The bundles `auth create` also puts in iCloud key-value storage: an Apple TV has no iCloud Drive and finds them there.
+/// Every bundle goes in it, one written with `--no-encryption` too: its private key is then readable there, as in the file.
+public enum ClientAuthKeyValue {
+	public static let keyPrefix = "cakerauth."
+
+	/// Keys are limited to 64 bytes: the prefix and 32 hex digits of the certificate's fingerprint.
+	public static func key(certificateFingerprint: String) -> String? {
+		let digits = certificateFingerprint.lowercased().filter(\.isHexDigit).prefix(32)
+
+		return digits.isEmpty ? nil : keyPrefix + digits
+	}
+
+	/// The bundles in the storage, each with its key. What can't be read is skipped.
+	public static func entries(in storage: ClientAuthKeyValueStorage) -> [(key: String, bundle: ClientAuthBundle)] {
+		storage.dictionaryRepresentation.compactMap { key, value in
+			guard key.hasPrefix(keyPrefix), let data = value as? Data, let bundle = try? ClientAuthBundle.decode(data) else {
+				return nil
+			}
+
+			return (key, bundle)
+		}
+	}
+
+	/// Puts a bundle in the storage, and drops the ones that have expired (the storage holds 1 MB in all).
+	/// False when the bundle has no fingerprint, or when the storage refuses.
+	@discardableResult
+	public static func save(_ bundle: ClientAuthBundle, to storage: ClientAuthKeyValueStorage, now: Date = Date()) -> Bool {
+		guard let fingerprint = bundle.certificateFingerprint, let key = key(certificateFingerprint: fingerprint), let data = try? bundle.encoded() else {
+			return false
+		}
+
+		for entry in entries(in: storage) where (entry.bundle.expiresAt ?? .distantFuture) <= now {
+			storage.removeObject(forKey: entry.key)
+		}
+
+		storage.set(data, forKey: key)
+
+		return storage.synchronize()
+	}
+
+	/// Removes the bundle of the certificate with this fingerprint, when there is one.
+	public static func remove(certificateFingerprint: String, from storage: ClientAuthKeyValueStorage) {
+		guard let key = key(certificateFingerprint: certificateFingerprint) else {
+			return
+		}
+
+		storage.removeObject(forKey: key)
+		storage.synchronize()
 	}
 }

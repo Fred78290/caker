@@ -422,6 +422,16 @@
         }
       }
     },
+    "Apple TV removes its own copy. The file in iCloud Drive stays until you delete it on the Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV supprime sa propre copie. Le fichier d’iCloud Drive reste jusqu’à ce que vous le supprimiez sur le Mac."
+          }
+        }
+      }
+    },
     "ASIF" : {
       "localizations" : {
         "fr" : {
@@ -692,6 +702,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Choisissez un service caked, ou ajoutez-en un avec le bouton +."
+          }
+        }
+      }
+    },
+    "Choose Another Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un autre certificat"
           }
         }
       }
@@ -2086,6 +2106,16 @@
         }
       }
     },
+    "Look Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser"
+          }
+        }
+      }
+    },
     "Looking in iCloud…" : {
       "localizations" : {
         "fr" : {
@@ -2358,6 +2388,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Nouvelle VM"
+          }
+        }
+      }
+    },
+    "No certificate in iCloud. Run `cakectl auth create <name>` on the Mac, or open Import from iCloud on your iPhone, then look again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat dans iCloud. Lancez `cakectl auth create <name>` sur le Mac, ou ouvrez Importer depuis iCloud sur votre iPhone, puis actualisez."
           }
         }
       }
@@ -3076,12 +3116,12 @@
         }
       }
     },
-    "Run `cakectl auth create <name>` on the Mac, then send the `<name>.cakerauth` file it saves in iCloud Drive to this Apple TV and type the pairing code it prints. It stays in this Apple TV's keychain." : {
+    "Run `cakectl auth create <name>` on the Mac, then import the certificate from iCloud with the pairing code it prints, or send the `<name>.cakerauth` file it saves in iCloud Drive to this Apple TV. It stays in this Apple TV's keychain." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancez `cakectl auth create <name>` sur le Mac, puis envoyez à cette Apple TV le fichier `<name>.cakerauth` qu’il enregistre dans iCloud Drive et saisissez le code d’appairage qu’il affiche. Il reste dans le trousseau de cette Apple TV."
+            "value" : "Lancez `cakectl auth create <name>` sur le Mac, puis importez le certificat depuis iCloud avec le code d’appairage affiché, ou envoyez à cette Apple TV le fichier `<name>.cakerauth` qu’il enregistre dans iCloud Drive. Il reste dans le trousseau de cette Apple TV."
           }
         }
       }
@@ -3993,6 +4033,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Il n’y a aucune clé privée."
+          }
+        }
+      }
+    },
+    "This Apple TV and the Mac must be signed in to the same iCloud account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette Apple TV et le Mac doivent être connectés au même compte iCloud."
           }
         }
       }
