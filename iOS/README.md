@@ -86,8 +86,8 @@ copy only: the `.cakerauth` file stays in iCloud Drive until you delete it, or t
 
 iPhone and iPad list these copies as well as the files, so a certificate shows even while iCloud Drive hasn't sent its file
 (with removal on, the file goes when it arrives). They also copy there the files they list. For a certificate that isn't on the Apple TV (made before, or by a Mac
-build without the entitlement), open **Import from iCloud…** on the phone, then **Look Again** on the TV. Each is copied once,
-so one removed on the TV doesn't come back. Importing on the phone with removal on takes the certificate away from the TV too:
+build without the entitlement), open **Import from iCloud…** on the phone, then **Look Again** on the TV. A copy removed on the
+TV, or by `auth delete`, is marked as removed in iCloud, and no device puts it back. Importing on the phone with removal on takes the certificate away from the TV too:
 make one per device.
 
 **From another device.** **Receive from a Computer or Phone…** shows an

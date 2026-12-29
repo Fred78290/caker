@@ -110,7 +110,6 @@ public final class ICloudAuthLibrary {
 	public nonisolated static let containerIdentifier = "iCloud.com.aldunelabs.caker"
 	public nonisolated static let overrideVariable = "CAKER_ICLOUD_AUTH_DIR"
 	nonisolated static let folderBookmarkKey = "ICloudAuthFolderBookmark"
-	nonisolated static let sharedKeysKey = "ICloudAuthSharedKeys"
 	nonisolated static let importedKeysKey = "ICloudAuthImportedKeys"
 
 	public enum LibraryError: Error, LocalizedError, Equatable {
@@ -221,14 +220,15 @@ public final class ICloudAuthLibrary {
 		isRefreshing = false
 	}
 
-	/// Apple TV can't read the files, so iPhone and iPad copy the ones they list to key-value storage. Once
-	/// each: a copy that is gone since was removed (by Apple TV after an import, or by `auth delete`) and is not put back.
+	/// Apple TV can't read the files, so iPhone and iPad copy the ones they list to key-value storage. A copy removed since
+	/// (by Apple TV after an import, or by `auth delete`) is marked there, and no device puts it back.
 	private func shareWithAppleTV(_ listed: [AuthBundleEntry]) {
 		guard hasICloudDrive, let keyValueStorage else {
 			return
 		}
 
-		var shared = Set(defaults.stringArray(forKey: Self.sharedKeysKey) ?? [])
+		ClientAuthKeyValue.prune(keyValueStorage)
+
 		let stored = Set(ClientAuthKeyValue.entries(in: keyValueStorage).map(\.key))
 
 		for entry in listed where entry.expiry() != .expired {
@@ -236,12 +236,10 @@ public final class ICloudAuthLibrary {
 				continue
 			}
 
-			if stored.contains(key) || (shared.contains(key) == false && ClientAuthKeyValue.save(bundle, to: keyValueStorage)) {
-				shared.insert(key)
+			if stored.contains(key) == false {
+				ClientAuthKeyValue.save(bundle, to: keyValueStorage)
 			}
 		}
-
-		defaults.set(shared.sorted(), forKey: Self.sharedKeysKey)
 	}
 
 	/// Deletes the files of certificates that were imported from their copy with removal on, now that they are here.
@@ -503,15 +501,14 @@ public final class ICloudAuthLibrary {
 		if entry.source == .keyValue {
 			let key = entry.url.lastPathComponent
 
-			// The file isn't here: it goes when it arrives (`removingImported`), and is never copied again.
+			// The file isn't here: it goes when it arrives (`removingImported`).
 			if hasICloudDrive {
-				for list in [Self.importedKeysKey, Self.sharedKeysKey] {
-					defaults.set(Set(defaults.stringArray(forKey: list) ?? []).union([key]).sorted(), forKey: list)
-				}
+				defaults.set(Set(defaults.stringArray(forKey: Self.importedKeysKey) ?? []).union([key]).sorted(), forKey: Self.importedKeysKey)
 			}
 
-			keyValueStorage?.removeObject(forKey: key)
-			keyValueStorage?.synchronize()
+			if let keyValueStorage {
+				ClientAuthKeyValue.remove(key: key, from: keyValueStorage)
+			}
 			entries.removeAll { $0.id == entry.id }
 
 			return

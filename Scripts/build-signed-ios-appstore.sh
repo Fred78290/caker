@@ -128,8 +128,8 @@ echo "Archiving ${BUNDLE_ID} for ${APPSTORE_PLATFORM}, version ${VERSION} (team 
 xcodebuild archive "${ARCHIVE_ARGS[@]}"
 
 # An unsigned archive carries no entitlements, and the export keeps those of the archived signature only: give the tvOS
-# app an ad-hoc signature that holds them. A manually signed archive already has them.
-if [ "${APPSTORE_PLATFORM}" = "tvos" ] && [ "${SIGNING}" != "manual" ]; then
+# app an ad-hoc signature that holds them. A manually signed archive already has them, and NO_SIGN=1 exports nothing.
+if [ "${APPSTORE_PLATFORM}" = "tvos" ] && [ "${SIGNING}" = "automatic" ]; then
 	codesign --force --sign - --entitlements "${PROJECT_ROOT}/iOS/CakerMobile/CakerMobile-tvOS.entitlements" "${ARCHIVE}"/Products/Applications/*.app
 fi
 

@@ -345,8 +345,13 @@ extension NSUbiquitousKeyValueStore: ClientAuthKeyValueStorage {}
 
 /// The bundles `auth create` also puts in iCloud key-value storage: an Apple TV has no iCloud Drive and finds them there.
 /// Every bundle goes in it, one written with `--no-encryption` too: its private key is then readable there, as in the file.
+/// Removing a copy leaves a mark beside it, which every device honors: one that hadn't heard of the removal can't put it back.
 public enum ClientAuthKeyValue {
 	public static let keyPrefix = "cakerauth."
+	public static let removedPrefix = "cakerauth-removed."
+
+	/// How long a mark stays when the certificate's expiry isn't known: the longest `auth create` allows.
+	private static let longestValidity: TimeInterval = 3650 * 86400
 
 	/// Keys are limited to 64 bytes: the prefix and 32 hex digits of the certificate's fingerprint.
 	public static func key(certificateFingerprint: String) -> String? {
@@ -355,10 +360,16 @@ public enum ClientAuthKeyValue {
 		return digits.isEmpty ? nil : keyPrefix + digits
 	}
 
-	/// The bundles in the storage, each with its key. What can't be read is skipped.
+	private static func removedKey(_ key: String) -> String {
+		removedPrefix + key.dropFirst(keyPrefix.count)
+	}
+
+	/// The bundles in the storage, each with its key. What can't be read, or was removed, is skipped.
 	public static func entries(in storage: ClientAuthKeyValueStorage) -> [(key: String, bundle: ClientAuthBundle)] {
-		storage.dictionaryRepresentation.compactMap { key, value in
-			guard key.hasPrefix(keyPrefix), let data = value as? Data, let bundle = try? ClientAuthBundle.decode(data) else {
+		let values = storage.dictionaryRepresentation
+
+		return values.compactMap { key, value in
+			guard key.hasPrefix(keyPrefix), values[removedKey(key)] == nil, let data = value as? Data, let bundle = try? ClientAuthBundle.decode(data) else {
 				return nil
 			}
 
@@ -366,29 +377,67 @@ public enum ClientAuthKeyValue {
 		}
 	}
 
-	/// Puts a bundle in the storage, and drops the ones that have expired (the storage holds 1 MB in all).
-	/// False when the bundle has no fingerprint, or when the storage refuses.
+	/// Drops what has no reason to stay: expired bundles, removed ones that a device put back before it heard of the removal,
+	/// and the marks of removals whose certificate has expired since.
+	public static func prune(_ storage: ClientAuthKeyValueStorage, now: Date = Date()) {
+		let values = storage.dictionaryRepresentation
+
+		for (key, value) in values {
+			guard let data = value as? Data else {
+				continue
+			}
+
+			if key.hasPrefix(removedPrefix) {
+				if let expiry = TimeInterval(String(decoding: data, as: UTF8.self)), expiry <= now.timeIntervalSince1970 {
+					storage.removeObject(forKey: key)
+				}
+			} else if key.hasPrefix(keyPrefix) {
+				if values[removedKey(key)] != nil || ((try? ClientAuthBundle.decode(data))?.expiresAt ?? .distantFuture) <= now {
+					storage.removeObject(forKey: key)
+				}
+			}
+		}
+	}
+
+	/// Puts a bundle in the storage, once `prune` has made room (the storage holds 1 MB in all).
+	/// False when the bundle has no fingerprint or its copy was removed, or when the storage refuses.
 	@discardableResult
 	public static func save(_ bundle: ClientAuthBundle, to storage: ClientAuthKeyValueStorage, now: Date = Date()) -> Bool {
 		guard let fingerprint = bundle.certificateFingerprint, let key = key(certificateFingerprint: fingerprint), let data = try? bundle.encoded() else {
 			return false
 		}
 
-		for entry in entries(in: storage) where (entry.bundle.expiresAt ?? .distantFuture) <= now {
-			storage.removeObject(forKey: entry.key)
+		prune(storage, now: now)
+
+		guard storage.dictionaryRepresentation[removedKey(key)] == nil else {
+			return false
 		}
 
 		storage.set(data, forKey: key)
 
-		return storage.synchronize()
-	}
+		guard storage.synchronize() else {
+			// `set` has stored it already: a later synchronization would send what the caller was told isn't there.
+			storage.removeObject(forKey: key)
 
-	/// Removes the bundle of the certificate with this fingerprint, when there is one.
-	public static func remove(certificateFingerprint: String, from storage: ClientAuthKeyValueStorage) {
-		guard let key = key(certificateFingerprint: certificateFingerprint) else {
-			return
+			return false
 		}
 
+		return true
+	}
+
+	/// Removes the bundle of the certificate with this fingerprint, and marks it removed, even when there is none yet: a
+	/// device that still sees the file must not copy it.
+	public static func remove(certificateFingerprint: String, from storage: ClientAuthKeyValueStorage, now: Date = Date()) {
+		if let key = key(certificateFingerprint: certificateFingerprint) {
+			remove(key: key, from: storage, now: now)
+		}
+	}
+
+	public static func remove(key: String, from storage: ClientAuthKeyValueStorage, now: Date = Date()) {
+		let stored = (storage.dictionaryRepresentation[key] as? Data).flatMap { try? ClientAuthBundle.decode($0) }
+		let expiry = stored?.expiresAt ?? now.addingTimeInterval(longestValidity)
+
+		storage.set(Data(String(Int(expiry.timeIntervalSince1970.rounded(.up))).utf8), forKey: removedKey(key))
 		storage.removeObject(forKey: key)
 		storage.synchronize()
 	}

@@ -273,7 +273,7 @@ struct ICloudKeyValueLibraryTests {
 
 		try await library.remove(entry)
 
-		#expect(storage.values.isEmpty)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
 		#expect(library.entries.contains { $0.id == entry.id } == false)
 	}
 
@@ -303,7 +303,7 @@ struct ICloudKeyValueLibraryTests {
 		try await library.remove(entry)
 
 		#expect(FileManager.default.fileExists(atPath: entry.url.path(percentEncoded: false)) == false)
-		#expect(storage.values.isEmpty)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
 	}
 
 	@Test("iPhone copies the files it lists for Apple TV, once each, the unencrypted ones too")
@@ -336,6 +336,15 @@ struct ICloudKeyValueLibraryTests {
 		await library.refresh()
 
 		#expect(ClientAuthKeyValue.entries(in: storage).map(\.bundle.name) == ["clear"])
+
+		// Another iPhone, which never listed this file, doesn't put it back either.
+		let other = ICloudAuthLibrary(defaults: defaults(), keyValueStorage: storage, hasICloudDrive: true)
+
+		try other.chooseFolder(directory)
+		await other.refresh()
+
+		#expect(ClientAuthKeyValue.entries(in: storage).map(\.bundle.name) == ["clear"])
+		#expect(storage.values[ClientAuthKeyValue.key(certificateFingerprint: Self.fingerprint)!] == nil)
 	}
 
 	@Test("A certificate of the same CA is for this server, whatever name it gives the host")
@@ -391,13 +400,13 @@ struct ICloudKeyValueLibraryTests {
 
 		try await library.remove(copy)
 
-		#expect(storage.values.isEmpty)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
 
 		try sealed.encoded().write(to: file)
 		await library.refresh()
 
 		#expect(library.entries.isEmpty)
-		#expect(storage.values.isEmpty)
+		#expect(ClientAuthKeyValue.entries(in: storage).isEmpty)
 		#expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) == false)
 	}
 }
