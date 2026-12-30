@@ -172,6 +172,30 @@ final class LXDOperationsTaskMergeTests: XCTestCase {
 		XCTAssertTrue(flag.wasCancelled, "cancelling through the provider should propagate the same way stop()/cakectl tasks cancel already do")
 	}
 
+	func testComposeUpRefusesATaskIdItCouldNotCancelBy() async throws {
+		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+
+		defer {
+			XCTAssertNoThrow(try group.syncShutdownGracefully())
+		}
+
+		let provider = try CakedProvider(group: group, password: nil, runMode: .user)
+
+		do {
+			_ = try await provider.composeUp(.with {
+				$0.taskID = "not-a-uuid"
+				$0.appName = "demo"
+			})
+			XCTFail("the id was accepted")
+		} catch {
+			XCTAssertTrue("\(error)".contains("not-a-uuid"), "\(error)")
+		}
+
+		let listed = await provider.listTasks()
+
+		XCTAssertTrue(listed.tasks.list.tasks.isEmpty)
+	}
+
 	func testADetachedTaskIsListedAndCancellableAndOutlivesItsCaller() async throws {
 		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
 

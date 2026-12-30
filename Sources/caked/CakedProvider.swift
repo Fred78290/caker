@@ -901,7 +901,7 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 				throw ServiceError(String(localized: "Service is shutting down"))
 			}
 
-			return await self.composeUp(up)
+			return try await self.composeUp(up)
 		}
 
 		return try self.execute(command: request)
@@ -922,7 +922,7 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		}()
 
 		let reporter = ComposeProgressReporter { continuation.yield($0.caked) }
-		let reply = await self.composeUp(request) { value in
+		let reply = try await self.composeUp(request) { value in
 			ProgressObserver.progressHandler(value)
 			reporter.report(value)
 		}
@@ -933,12 +933,13 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		await sent
 	}
 
-	private func composeUp(_ request: Caked_ComposeRequest.ComposeRequestUp, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> Caked_Reply {
+	func composeUp(_ request: Caked_ComposeRequest.ComposeRequestUp, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> Caked_Reply {
+		// Refused, not replaced: a client cancels with the id it sent
+		let id = try self.taskID(request.taskID)
 		let command = ComposeHandler.Up(request: request, progressHandler: progressHandler)
 		let eventLoop = self.group.next()
 		let runMode = self.runMode
 
-		let id = UUID(uuidString: request.taskID) ?? UUID()
 		let reply = await self.executeDetached(title: "compose up \(command.projectName)", id: id) {
 			var command = command
 
