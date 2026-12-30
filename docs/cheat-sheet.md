@@ -105,7 +105,7 @@ Contre un service distant, chaque commande `cakectl` garde les options de connex
 - Arrêter tous les services :
   - `cakectl compose down`
 - Afficher le statut des services :
-  - `cakectl compose ps`
+  - `cakectl compose ps [<name>]`
 - Supprimer et désenregistrer (arrêter d'abord) :
   - `cakectl compose rm --stop`
 - Lister tous les projets compose :
@@ -370,7 +370,7 @@ Against a remote service, every `cakectl` command keeps the connection options (
 - Stop all services:
   - `cakectl compose down`
 - Show service status:
-  - `cakectl compose ps`
+  - `cakectl compose ps [<name>]`
 - Remove and unregister (stop first):
   - `cakectl compose rm --stop`
 - List all compose projects:

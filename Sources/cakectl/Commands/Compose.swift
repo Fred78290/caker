@@ -177,44 +177,37 @@ struct ComposeDown: GrpcParsableCommand {
 struct ComposePs: GrpcParsableCommand {
 	static let configuration = CommandConfiguration(
 		commandName: "ps",
-		abstract: String(localized: "List service status"),
-		discussion: String(localized: "Shows the status of services registered under this compose project.")
+		abstract: String(localized: "List projects, or the services of one"),
+		discussion: String(localized: "Without a name, lists the registered compose projects and how many of their services run. With a name, lists the services of that project.")
 	)
 
 	@OptionGroup(title: String(localized: "Client options"))
 	var options: Client.Options
 
-	@OptionGroup(title: String(localized: "Compose options"))
-	var compose: ComposeOptions
+	@Argument(help: ArgumentHelp(String(localized: "Name of the registered compose project (default: list the projects)"), valueName: "name"))
+	var name: String? = nil
+
+	@Argument(help: ArgumentHelp(String(localized: "Services to show (default: all)")))
+	var services: [String] = []
 
 	func run(client: CakedServiceClient, arguments: [String], callOptions: CallOptions?) throws -> String {
-		let appName = try self.appName()
+		guard let name else {
+			let reply = try client.compose(.with { $0.ls = .init() }, callOptions: callOptions).response.wait().compose.ls
+
+			return options.format.render(ComposeReplyList(reply))
+		}
+
 		let reply = try client.compose(
 			.with {
 				$0.ps = .with {
-					$0.name = appName
-					$0.services = self.compose.services
+					$0.name = name
+					$0.services = self.services
 				}
 			},
 			callOptions: callOptions
 		).response.wait().compose.ps
 
 		return options.format.render(ComposeReplyPs(reply))
-	}
-
-	private func appName() throws -> String {
-		if let name = self.compose.name {
-			return name
-		} else {
-			let compose = try loadCompose()
-
-			return compose.name
-		}
-	}
-
-	private func loadCompose() throws -> ComposeFile {
-		if let path = self.compose.file { return try ComposeFile.load(fromFile: path) }
-		return try ComposeFile.load()
 	}
 }
 

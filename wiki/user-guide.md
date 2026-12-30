@@ -329,7 +329,8 @@ cakectl compose up
 ```
 
 ```bash
-cakectl compose ps
+cakectl compose ps          # projects
+cakectl compose ps myapp    # services of a project
 ```
 
 ```bash
@@ -818,7 +819,8 @@ cakectl compose up
 ```
 
 ```bash
-cakectl compose ps
+cakectl compose ps          # projects
+cakectl compose ps myapp    # services of a project
 ```
 
 ```bash

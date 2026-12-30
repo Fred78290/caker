@@ -215,6 +215,17 @@ public struct ComposeReplyPs: Codable {
 	}
 }
 
+/// A row of the project table of `compose ps` and `compose ls`.
+public struct ComposeProjectRepresentation: Codable {
+	public var name: String
+	public var status: String
+
+	public init(_ from: ComposeReplyList.ComposeInfo) {
+		self.name = from.name
+		self.status = from.statusSummary
+	}
+}
+
 public struct ComposeReplyList: Codable {
 	public struct ComposeInfo: Codable, Hashable, Identifiable {
 		public var name: String

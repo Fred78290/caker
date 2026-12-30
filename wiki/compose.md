@@ -18,7 +18,7 @@ cakectl compose init
 cakectl compose up
 
 # Vérifier le statut
-cakectl compose ps
+cakectl compose ps myapp
 
 # Arrêter tous les services
 cakectl compose down
@@ -304,20 +304,17 @@ caked    compose down [-f <file> | -n <name>] [--force] [services...]
 
 ### `compose ps`
 
-Affiche le statut des services enregistrés sous ce projet compose.
-
-La sortie liste les services (nom, image, statut) ; si le projet n'est pas enregistré ou si l'appel échoue, elle affiche la raison de l'échec.
+Sans argument, liste les projets enregistrés et le nombre de leurs services en cours d'exécution, comme la liste Compose de Caker.app et de l'application iOS. Avec le nom d'un projet, liste ses services (nom, image, statut, en cours ou non). La commande ne lit aucun fichier compose.
 
 ```
-cakectl compose ps [-f <file> | -n <name>] [services...]
-caked    compose ps [-f <file> | -n <name>] [services...]
+cakectl compose ps [<name> [services...]]
+caked    compose ps [<name> [services...]]
 ```
 
-| Option | Défaut | Description |
+| Argument | Défaut | Description |
 | --- | --- | --- |
-| `-f, --file <path>` | détection auto | Chemin du fichier compose |
-| `-n, --name <name>` | — | Nom d'un projet déjà enregistré (voir `compose ls`) ; utilisé à la place du fichier |
-| `[services...]` | tous | Limiter à des services nommés spécifiques |
+| `<name>` | — | Nom d'un projet enregistré ; sans lui, la liste des projets |
+| `[services...]` | tous | Limiter à des services nommés du projet |
 
 ### `compose rm`
 
@@ -557,7 +554,7 @@ cakectl compose init
 cakectl compose up
 
 # Check status
-cakectl compose ps
+cakectl compose ps myapp
 
 # Stop all services
 cakectl compose down
@@ -843,20 +840,17 @@ caked    compose down [-f <file> | -n <name>] [--force] [services...]
 
 ### `compose ps`
 
-Show status of services registered under this compose project.
-
-The output lists the services (name, image, status); when the project isn't registered or the call fails, it prints the failure reason instead.
+Without an argument, lists the registered projects and how many of their services run, like the Compose list of Caker.app and of the iOS app. With a project name, lists its services (name, image, status, running or not). The command reads no compose file.
 
 ```
-cakectl compose ps [-f <file> | -n <name>] [services...]
-caked    compose ps [-f <file> | -n <name>] [services...]
+cakectl compose ps [<name> [services...]]
+caked    compose ps [<name> [services...]]
 ```
 
-| Flag | Default | Description |
+| Argument | Default | Description |
 | --- | --- | --- |
-| `-f, --file <path>` | auto-detect | Path to compose file |
-| `-n, --name <name>` | — | Name of an already-registered project (see `compose ls`); used instead of the file |
-| `[services...]` | all | Limit to specific named services |
+| `<name>` | — | Name of a registered project; without it, the list of projects |
+| `[services...]` | all | Limit to some services of the project |
 
 ### `compose rm`
 

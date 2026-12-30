@@ -27669,6 +27669,36 @@
           }
         }
       }
+    },
+    "List projects, or the services of one" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lister les projets, ou les services d'un projet"
+          }
+        }
+      }
+    },
+    "Without a name, lists the registered compose projects and how many of their services run. With a name, lists the services of that project." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans nom, liste les projets compose enregistrés et le nombre de leurs services en cours d'exécution. Avec un nom, liste les services de ce projet."
+          }
+        }
+      }
+    },
+    "Name of the registered compose project (default: list the projects)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du projet compose enregistré (par défaut : liste les projets)"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

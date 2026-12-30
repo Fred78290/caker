@@ -232,15 +232,18 @@ struct ComposeDown: ParsableCommand {
 struct ComposePs: ParsableCommand {
 	static let configuration = CommandConfiguration(
 		commandName: "ps",
-		abstract: String(localized: "List service status"),
-		discussion: String(localized: "Shows which services defined in compose.yml are provisioned on this host.")
+		abstract: String(localized: "List projects, or the services of one"),
+		discussion: String(localized: "Without a name, lists the registered compose projects and how many of their services run. With a name, lists the services of that project.")
 	)
 
 	@OptionGroup(title: String(localized: "Global options"))
 	var common: CommonOptions
 
-	@OptionGroup(title: String(localized: "Compose options"))
-	var compose: ComposeOptions
+	@Argument(help: ArgumentHelp(String(localized: "Name of the registered compose project (default: list the projects)"), valueName: "name"))
+	var name: String? = nil
+
+	@Argument(help: ArgumentHelp(String(localized: "Services to show (default: all)")))
+	var services: [String] = []
 
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
@@ -248,27 +251,17 @@ struct ComposePs: ParsableCommand {
 
 	func run() throws {
 		let composeDatabase = try Home(runMode: common.runMode).composeFileDatabase()
-		
-		if let appName = self.compose.name {
-			guard let compose = composeDatabase.get(appName) else {
-				throw ServiceError(String(localized: "Composition is not registered"))
-			}
 
-			Logger.appendNewLine(self.common.format.render(CakedLib.ComposeHandler.ps(compose: compose.composeFile, services: self.compose.services, runMode: common.runMode)))
-		} else {
-			let compose = try loadCompose()
-
-			guard composeDatabase.get(compose.name) != nil else {
-				throw ServiceError(String(localized: "Composition is not registered"))
-			}
-
-			Logger.appendNewLine(self.common.format.render(CakedLib.ComposeHandler.ps(compose: compose, services: self.compose.services, runMode: common.runMode)))
+		guard let name else {
+			Logger.appendNewLine(self.common.format.render(CakedLib.ComposeHandler.list(database: composeDatabase, runMode: common.runMode)))
+			return
 		}
-	}
 
-	private func loadCompose() throws -> ComposeFile {
-		if let path = self.compose.file { return try ComposeFile.load(fromFile: path) }
-		return try ComposeFile.load()
+		guard let status = composeDatabase.get(name) else {
+			throw ServiceError(String(format: String(localized: "compose %@ not found"), name))
+		}
+
+		Logger.appendNewLine(self.common.format.render(CakedLib.ComposeHandler.ps(compose: status.composeFile, services: self.services, runMode: common.runMode)))
 	}
 }
 
