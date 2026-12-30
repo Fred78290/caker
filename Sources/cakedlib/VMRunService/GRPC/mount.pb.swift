@@ -26,6 +26,7 @@ public nonisolated enum Vmrun_SignalType: SwiftProtobuf.Enum, Swift.CaseIterable
   case shutdown // = 1
   case requestStop // = 2
   case suspend // = 3
+  case forceStop // = 4
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -38,6 +39,7 @@ public nonisolated enum Vmrun_SignalType: SwiftProtobuf.Enum, Swift.CaseIterable
     case 1: self = .shutdown
     case 2: self = .requestStop
     case 3: self = .suspend
+    case 4: self = .forceStop
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -48,6 +50,7 @@ public nonisolated enum Vmrun_SignalType: SwiftProtobuf.Enum, Swift.CaseIterable
     case .shutdown: return 1
     case .requestStop: return 2
     case .suspend: return 3
+    case .forceStop: return 4
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -58,6 +61,7 @@ public nonisolated enum Vmrun_SignalType: SwiftProtobuf.Enum, Swift.CaseIterable
     .shutdown,
     .requestStop,
     .suspend,
+    .forceStop,
   ]
 
 }
@@ -399,7 +403,7 @@ public nonisolated struct Vmrun_MountReply: Sendable {
 fileprivate nonisolated let _protobuf_package = "vmrun"
 
 nonisolated extension Vmrun_SignalType: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0empty\0\u{1}shutdown\0\u{1}requestStop\0\u{1}suspend\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0empty\0\u{1}shutdown\0\u{1}requestStop\0\u{1}suspend\0\u{1}forceStop\0")
 }
 
 nonisolated extension Vmrun_MountCommand: SwiftProtobuf._ProtoNameProviding {

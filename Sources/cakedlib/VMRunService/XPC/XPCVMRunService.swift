@@ -395,6 +395,8 @@ class XPCVMRunService: VMRunService, VMRunServiceProtocol {
 			switch SignalType(rawValue: signal) {
 			case .shutdown:
 				result = kill(getpid(), SIGINT)
+			case .forceStop:
+				result = kill(getpid(), SIGHUP)
 			case .suspend:
 				result = kill(getpid(), SIGUSR1)
 			case .requestStop:
@@ -404,7 +406,7 @@ class XPCVMRunService: VMRunService, VMRunServiceProtocol {
 				return
 			}
 
-			serviceReply.signalReply(success: result != 0, reason: result != 0 ? String(cString: strerror(errno)) : "")
+			serviceReply.signalReply(success: result == 0, reason: result != 0 ? String(cString: strerror(errno)) : "")
 		}
 	}
 	

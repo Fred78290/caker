@@ -475,6 +475,42 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertTrue(FileManager.default.fileExists(atPath: location.rootURL.path(percentEncoded: false)))
 	}
 
+	/// A forced stop doesn't depend on the guest: the stand-in for `vmrun` ignores SIGINT, which asks it to shut down.
+	func testAForcedStopDoesNotWaitForTheGuest() throws {
+		let location = try Self.makeVirtualMachine("compose-stuck-app", runMode: .user)
+		let source = self.home.appendingPathComponent("stuck.c")
+		let executable = self.home.appendingPathComponent(Home.cakedCommandName)
+
+		try "#include <signal.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void) { signal(SIGINT, SIG_IGN); puts(\"ready\"); fflush(stdout); sleep(30); return 0; }\n".write(to: source, atomically: true, encoding: .utf8)
+
+		let compiler = try Process.run(URL(fileURLWithPath: "/usr/bin/cc"), arguments: ["-o", executable.path(percentEncoded: false), source.path(percentEncoded: false)])
+
+		compiler.waitUntilExit()
+		try XCTSkipIf(compiler.terminationStatus != 0, "No C compiler")
+
+		let running = Process()
+		let output = Pipe()
+
+		running.executableURL = executable
+		running.standardOutput = output
+		try running.run()
+
+		defer {
+			kill(running.processIdentifier, SIGKILL)
+		}
+
+		// Only now is SIGINT ignored
+		XCTAssertFalse(output.fileHandleForReading.availableData.isEmpty)
+		try "\(running.processIdentifier)".write(to: location.pidFile, atomically: true, encoding: .utf8)
+
+		let start = Date()
+		let stopped = StopHandler.stopVM(name: "compose-stuck-app", force: true, runMode: .user)
+
+		XCTAssertTrue(stopped.stopped, stopped.reason)
+		XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+		XCTAssertFalse(FileManager.default.fileExists(atPath: location.pidFile.path(percentEncoded: false)))
+	}
+
 	func testUpReportsItsSteps() async {
 		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
 		let recorder = Recorder()

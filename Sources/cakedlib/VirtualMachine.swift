@@ -369,7 +369,7 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 			// created and never activated crashes libdispatch when it is released.
 			sigcaught = inheritedSignals
 		} else if mode != .provisioning && location.template == false && runMode != .app {
-			sigcaught = [SIGINT, SIGUSR1, SIGUSR2].reduce(into: sigcaught) { partialResult, sig in
+			sigcaught = [SIGINT, SIGHUP, SIGUSR1, SIGUSR2].reduce(into: sigcaught) { partialResult, sig in
 				partialResult[sig] = DispatchSource.makeSignalSource(signal: sig)
 			}
 		}
@@ -1428,6 +1428,18 @@ extension VirtualMachine {
 
 		self.env.sigcaught[SIGINT]?.setEventHandler {
 			task.cancel()
+		}
+
+		// `stop --force`: power off, whatever is pending. Nothing is asked of the guest.
+		self.env.sigcaught[SIGHUP]?.setEventHandler {
+			self.stopVM { _ in
+				task.cancel()
+
+				// A clean stop already pending waits for a guest that this power off never reports as stopped
+				DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+					Foundation.exit(0)
+				}
+			}
 		}
 
 		self.env.sigcaught[SIGUSR1]?.setEventHandler {
