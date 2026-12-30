@@ -893,12 +893,21 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		}()
 
 		let reporter = ComposeProgressReporter { continuation.yield($0.caked) }
-		var command = ComposeHandler.Up(request: request) { value in
+		let command = ComposeHandler.Up(request: request) { value in
 			ProgressObserver.progressHandler(value)
 			reporter.report(value)
 		}
+		let eventLoop = self.group.next()
+		let runMode = self.runMode
 
-		let reply = await command.run(on: self.group.next(), runMode: self.runMode)
+		// In a task of the service: gRPC cancels this one when the client goes away, which would cancel the build.
+		let up = Task {
+			var command = command
+
+			return await command.run(on: eventLoop, runMode: runMode)
+		}
+
+		let reply = await up.value
 
 		continuation.yield(.with { $0.up = reply.compose.up })
 		continuation.finish()

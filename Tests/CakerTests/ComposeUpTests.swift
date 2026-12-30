@@ -250,8 +250,9 @@ final class ComposeUpTests: XCTestCase {
 		reporter.report(.progress(context, 0.102))
 		reporter.report(.progress(context, 0.111))
 		reporter.report(.terminated(.success(nil), nil))
+		reporter.report(.progress(context, 1e18))
 
-		XCTAssertEqual(reported, [.step("build"), .fraction(0.101), .fraction(0.111)])
+		XCTAssertEqual(reported, [.step("build"), .fraction(0.101), .fraction(0.111), .fraction(1)])
 
 		for progress in reported {
 			XCTAssertEqual(ComposeProgress(progress.caked), progress)

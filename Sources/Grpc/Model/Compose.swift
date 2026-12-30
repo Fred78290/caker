@@ -88,12 +88,14 @@ public final class ComposeProgressReporter: @unchecked Sendable {
 			self.send(.step(message))
 		case .substep(let message):
 			self.send(.substep(message))
-		case .progress(_, let fraction) where fraction.isFinite:
+		case .progress(_, let value) where value.isFinite:
+			// Limited first: converting a huge value to `Int` traps.
+			let fraction = min(max(value, 0), 1)
 			let percent = Int(100 * fraction)
 
 			if percent != self.lastPercent {
 				self.lastPercent = percent
-				self.send(.fraction(min(max(fraction, 0), 1)))
+				self.send(.fraction(fraction))
 			}
 		default:
 			break

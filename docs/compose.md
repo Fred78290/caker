@@ -225,7 +225,7 @@ post_commands:
 
 Les VM créées par compose démarrent avec `caked`. Le champ `autostart: false` à la racine du fichier le désactive pour tout le projet ; le champ `autostart` d'un service l'emporte sur celui de la racine.
 
-Le réglage est appliqué à la construction de la VM : une VM existante le garde, on le change avec `cakectl configure <vm> --autostart false`. `compose down` ne le modifie pas, la VM redémarre donc au prochain lancement de `caked`.
+Le réglage est appliqué à la construction de la VM : une VM existante le garde, on le change avec `cakectl configure <vm> --autostart false`. `compose down` ne le modifie pas : une VM dont le démarrage automatique est activé redémarre au prochain lancement de `caked`.
 
 ### Autres extensions VM
 
@@ -737,7 +737,7 @@ post_commands:
 
 VMs created by compose start with `caked`. `autostart: false` at the root of the file turns that off for the whole project; a service's own `autostart` wins over the root one.
 
-It is applied when the VM is built: an existing VM keeps its setting, change it with `cakectl configure <vm> --autostart false`. `compose down` doesn't change it, so the VM starts again the next time `caked` starts.
+It is applied when the VM is built: an existing VM keeps its setting, change it with `cakectl configure <vm> --autostart false`. `compose down` doesn't change it: a VM with autostart on starts again the next time `caked` starts.
 
 ### Other VM extensions
 
