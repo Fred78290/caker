@@ -199,12 +199,11 @@ extension LXDOperationMetadata {
 		// timestamps are approximated as "now" rather than a real creation time.
 		let now = ISO8601DateFormatter().string(from: Date())
 
-		// Best-effort: titles are currently always "<verb> <name>" (e.g. "build myvm"), so
-		// splitting on the first space recovers the instance name for LXD-client compatibility.
-		// A title that doesn't split into exactly two non-empty parts (none today, but titles
-		// aren't guaranteed to stay two words forever) just gets no `resources` entry.
+		// Best-effort: a "<verb> <name>" title (e.g. "build myvm") gives the instance name, for LXD-client
+		// compatibility. Any other (e.g. "compose up myproject", which names no instance) gets no
+		// `resources` entry.
 		var resources: [String: [String]] = [:]
-		let parts = taskEntry.title.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+		let parts = taskEntry.title.split(separator: " ", omittingEmptySubsequences: true)
 
 		if parts.count == 2 {
 			resources = ["instances": ["/1.0/instances/\(parts[1])"]]

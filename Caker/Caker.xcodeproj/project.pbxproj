@@ -777,6 +777,7 @@
 		9BEAA1502F37B073005ACC9D /* BuildHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAA14F2F37B073005ACC9D /* BuildHandler.swift */; };
 		9BEAA2462F38FCEE005ACC9D /* ProgressObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAA2452F38FCEE005ACC9D /* ProgressObserver.swift */; };
 		9BEAA4302F3D022A005ACC9D /* FileMonitor in Frameworks */ = {isa = PBXBuildFile; productRef = 9BEAA42F2F3D022A005ACC9D /* FileMonitor */; };
+		9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 9BC0DE012FF0000000A1B2C3 /* SwiftTerm */; };
 		9BEBC6CE2DF4400A0092B196 /* ExecuteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B72DF4400A0092B196 /* ExecuteHandler.swift */; };
 		9BEBC6CF2DF4400A0092B196 /* WaitIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B02DF4400A0092B196 /* WaitIP.swift */; };
 		9BEBC6D12DF4400A0092B196 /* LaunchHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6BA2DF4400A0092B196 /* LaunchHandler.swift */; };
@@ -2529,6 +2530,7 @@
 				9BC1F99A2F6D475800A83B33 /* Subprocess in Frameworks */,
 				9BEBC8032DF440BF0092B196 /* CakeAgentLib in Frameworks */,
 				9BEAA4302F3D022A005ACC9D /* FileMonitor in Frameworks */,
+				9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */,
 				9BEBC7DD2DF440BF0092B196 /* GRPC in Frameworks */,
 				9BEBC7E32DF440BF0092B196 /* NIOCore in Frameworks */,
 				9BEBC7BD2DF440BF0092B196 /* AsyncAlgorithms in Frameworks */,
@@ -4387,6 +4389,7 @@
 				9BEBC8022DF440BF0092B196 /* CakeAgentLib */,
 				9B3C92402EE2F19A00FA8D28 /* RoyalVNCKitStatic */,
 				9BEAA42F2F3D022A005ACC9D /* FileMonitor */,
+				9BC0DE012FF0000000A1B2C3 /* SwiftTerm */,
 				9BC1F9992F6D475800A83B33 /* Subprocess */,
 				9B5F529D300E5DC6004DD207 /* Containerization */,
 				9B5F529F300E5DC6004DD207 /* ContainerizationEXT4 */,
@@ -7234,6 +7237,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9B8509C32E450AC9004999B6 /* XCRemoteSwiftPackageReference "royalvnc" */;
 			productName = RoyalVNCKitStatic;
+		};
+		9BC0DE012FF0000000A1B2C3 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9B91237F2E29253A006DD682 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
 		};
 		9BEAA42F2F3D022A005ACC9D /* FileMonitor */ = {
 			isa = XCSwiftPackageProductDependency;

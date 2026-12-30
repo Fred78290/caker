@@ -172,6 +172,83 @@ final class LXDOperationsTaskMergeTests: XCTestCase {
 		XCTAssertTrue(flag.wasCancelled, "cancelling through the provider should propagate the same way stop()/cakectl tasks cancel already do")
 	}
 
+	func testComposeUpRefusesATaskIdItCouldNotCancelBy() async throws {
+		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+
+		defer {
+			XCTAssertNoThrow(try group.syncShutdownGracefully())
+		}
+
+		let provider = try CakedProvider(group: group, password: nil, runMode: .user)
+
+		do {
+			_ = try await provider.composeUp(.with {
+				$0.taskID = "not-a-uuid"
+				$0.appName = "demo"
+			})
+			XCTFail("the id was accepted")
+		} catch {
+			XCTAssertTrue("\(error)".contains("not-a-uuid"), "\(error)")
+		}
+
+		let listed = await provider.listTasks()
+
+		XCTAssertTrue(listed.tasks.list.tasks.isEmpty)
+	}
+
+	func testADetachedTaskIsListedAndCancellableAndOutlivesItsCaller() async throws {
+		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+
+		defer {
+			XCTAssertNoThrow(try group.syncShutdownGracefully())
+		}
+
+		let provider = try CakedProvider(group: group, password: nil, runMode: .user)
+		let id = UUID()
+		let caller = Task {
+			await provider.executeDetached(title: "compose up demo", id: id) {
+				while Task.isCancelled == false {
+					try? await Task.sleep(nanoseconds: 20_000_000)
+				}
+
+				return Caked_Reply.with { $0.tasks = .with { $0.cancelled = .with { $0.reason = "cancelled" } } }
+			}
+		}
+
+		try await Task.sleep(nanoseconds: 200_000_000)
+		// What gRPC does when the client goes away
+		caller.cancel()
+		try await Task.sleep(nanoseconds: 200_000_000)
+
+		// A second task can't take the id of a running one
+		let second = await provider.executeDetached(title: "compose up other", id: id) {
+			XCTFail("must not run")
+
+			return Caked_Reply()
+		}
+
+		XCTAssertNil(second)
+
+		let listed = await provider.listTasks()
+		let entry = try XCTUnwrap(listed.tasks.list.tasks.first)
+
+		XCTAssertEqual(listed.tasks.list.tasks.count, 1)
+		XCTAssertEqual(entry.title, "compose up demo")
+		XCTAssertTrue(LXDOperationMetadata.from(taskEntry: entry).resources.isEmpty)
+
+		let cancelReply = await provider.cancelTask(id: id.uuidString)
+
+		XCTAssertTrue(cancelReply.tasks.cancelled.success)
+
+		let reply = await caller.value
+
+		XCTAssertEqual(reply?.tasks.cancelled.reason, "cancelled")
+
+		let after = await provider.listTasks()
+
+		XCTAssertTrue(after.tasks.list.tasks.isEmpty)
+	}
+
 	func testCancelTaskWithUnknownIdReturnsFailureReason() async throws {
 		let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
 

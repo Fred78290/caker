@@ -50,8 +50,20 @@ struct ComposeHandler {
 	struct Up: CakedCommandAsync {
 		let request: Caked_ComposeRequest.ComposeRequestUp
 
-		init(request: Caked_ComposeRequest.ComposeRequestUp) {
+		let progressHandler: ProgressObserver.BuildProgressHandler
+
+		init(request: Caked_ComposeRequest.ComposeRequestUp, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) {
 			self.request = request
+			self.progressHandler = progressHandler
+		}
+
+		/// The project `up` is asked for, empty when its definition can't be read: `run` reports that.
+		var projectName: String {
+			if case .appName(let appName) = request.compose {
+				return appName
+			}
+
+			return (try? YAMLDecoder().decode(ComposeFile.self, from: request.datas))?.name ?? String.empty
 		}
 
 		mutating func run(on: any EventLoop, runMode: Utils.RunMode) async -> Caked_Reply {
@@ -64,7 +76,8 @@ struct ComposeHandler {
 						name: appName,
 						services: request.services,
 						waitIPTimeout: Int(request.waitIptimeout),
-						runMode: runMode
+						runMode: runMode,
+						progressHandler: progressHandler
 					).caked
 
 					return .with {
@@ -87,7 +100,8 @@ struct ComposeHandler {
 						replaceDefinition: request.replaceDefinition,
 						services: request.services,
 						waitIPTimeout: Int(request.waitIptimeout),
-						runMode: runMode
+						runMode: runMode,
+						progressHandler: progressHandler
 					).caked
 					
 					return .with {

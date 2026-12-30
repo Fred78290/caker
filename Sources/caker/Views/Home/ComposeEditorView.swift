@@ -38,6 +38,8 @@ struct ComposeEditorView: View {
 	@State private var isSaving: Bool = false
 	@State private var showQuickAdd: Bool = false
 	@State private var validationTask: Task<Void, Never>? = nil
+	/// The project being saved, whose progress is shown.
+	@State private var savingProject: ComposeUpProgressStore.Key? = nil
 
 	init(client: CakedServiceClient?, runMode: Utils.RunMode, existingProject: ComposeReplyList.ComposeInfo? = nil, initialText: String? = nil, templateName: String? = nil, onSaved: (() -> Void)? = nil) {
 		self.client = client
@@ -59,6 +61,12 @@ struct ComposeEditorView: View {
 			self.editor
 
 			Divider()
+
+			if let savingProject, let progress = ComposeUpProgressStore.shared.states[savingProject] {
+				ComposeProgressView(state: progress)
+					.padding(.horizontal, 16)
+					.padding(.top, 12)
+			}
 
 			self.footer
 		}
@@ -153,14 +161,17 @@ struct ComposeEditorView: View {
 
 			Spacer()
 
-			// Not while saving: dismissing mid-`up` doesn't stop it (the build keeps running in the
-			// background), and reopening the editor to save again would start a second, concurrent `up`
-			// on the same project — racing the first on the registry and on each VM name.
+			// While saving it cancels `up`, and the editor stays open until that is done: dismissing alone
+			// wouldn't stop it, and saving again would race it on the registry and on each VM name.
 			Button("Cancel") {
-				self.dismiss()
+				if self.isSaving, let savingProject {
+					ComposeUpProgressStore.shared.cancel(savingProject)
+				} else {
+					self.dismiss()
+				}
 			}
 			.withButtonStyle(.bordered)
-			.disabled(self.isSaving)
+			.disabled(self.isSaving && self.savingProject.flatMap { ComposeUpProgressStore.shared.states[$0] }?.cancelling == true)
 
 			Button {
 				self.save()
@@ -215,11 +226,26 @@ struct ComposeEditorView: View {
 			return
 		}
 
-		self.isSaving = true
+		let upKey = ComposeUpProgressStore.shared.key(compose.name)
 
-		Task {
+		guard let progress = ComposeUpProgressStore.shared.begin(upKey) else {
+			alertError(String(localized: "Failed to start compose project"), String(format: String(localized: "\"%@\" is already starting"), compose.name))
+			return
+		}
+
+		self.isSaving = true
+		self.savingProject = upKey
+
+		Task { @MainActor in
+			defer {
+				ComposeUpProgressStore.shared.end(upKey)
+			}
+
 			do {
-				let reply = try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode)
+				let reply = try await ComposeUpProgressStore.shared.run(upKey) {
+					try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode, progress: progress)
+				}
+				let cancelled = ComposeUpProgressStore.shared.states[upKey]?.cancelling == true
 
 				await MainActor.run {
 					self.isSaving = false
@@ -228,7 +254,8 @@ struct ComposeEditorView: View {
 						self.onSaved?()
 						self.dismiss()
 					} else {
-						alertError(String(localized: "Failed to start compose project"), reply.reason)
+						// The editor stays open, with its text
+						alertError(cancelled ? String(localized: "Compose up cancelled") : String(localized: "Failed to start compose project"), reply.reason)
 					}
 				}
 			} catch {

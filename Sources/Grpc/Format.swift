@@ -729,7 +729,12 @@ extension CakeAgentLib.Format {
 		return self.renderSingle(data)
 	}
 	
+	/// As text, one row per project like the apps show them; JSON keeps the whole reply.
 	public func render(_ data: ComposeReplyList) -> String {
+		if self == .text && data.success {
+			return self.renderList(data.composeFiles.sorted { $0.name < $1.name }.map { ComposeProjectRepresentation($0) })
+		}
+
 		return self.renderSingle(data)
 	}
 }

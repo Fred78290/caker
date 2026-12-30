@@ -9,6 +9,154 @@ import CakedLib
 import GRPCLib
 import SwiftUI
 
+/// What the `compose up` running for each project is doing. Shared, so that a project started from the menu bar
+/// or the detail pane also shows it in the list.
+@MainActor
+@Observable
+final class ComposeUpProgressStore {
+	static let shared = ComposeUpProgressStore()
+
+	/// A project of one service: another one can have a project of the same name.
+	struct Key: Hashable {
+		let service: String
+		let project: String
+	}
+
+	/// `project` on the service the app is connected to now. An `up` keeps the key it started with.
+	func key(_ project: String) -> Key {
+		let connection = AppState.shared.connectionManager
+
+		return Key(service: "\(connection.connectionMode) \(connection.serviceURL?.absoluteString ?? "")", project: project)
+	}
+
+	struct State: Equatable {
+		var step = String(localized: "Starting compose project…")
+		var detail = ""
+		var fraction: Double? = nil
+		var cancelling = false
+	}
+
+	private(set) var states: [Key: State] = [:]
+	@ObservationIgnored private var ups: [Key: Task<ComposeReplyUp, Error>] = [:]
+
+	/// Runs the `up` of `name` in a task that `cancel` can stop.
+	func run(_ name: Key, _ up: @escaping () async throws -> ComposeReplyUp) async throws -> ComposeReplyUp {
+		let task = Task { try await up() }
+
+		self.ups[name] = task
+
+		defer {
+			self.ups[name] = nil
+		}
+
+		return try await task.value
+	}
+
+	/// Asks the running `up` of `name` to stop and undo what it did: it then ends with its own reply.
+	func cancel(_ name: Key) {
+		guard var state = self.states[name], state.cancelling == false, let task = self.ups[name] else {
+			return
+		}
+
+		state.cancelling = true
+		state.step = String(localized: "Cancelling compose up…")
+		state.detail = ""
+		state.fraction = nil
+		self.states[name] = state
+
+		task.cancel()
+	}
+
+	/// Marks `name` as coming up. Returns what to give `ComposeHandler.up`, nil when an `up` of the project
+	/// is already followed.
+	func begin(_ name: Key) -> ComposeHandler.ProgressCallback? {
+		guard self.states[name] == nil else {
+			return nil
+		}
+
+		self.states[name] = State()
+
+		// The main queue, not a `Task`: updates must stay in order, and before `end`.
+		return { progress in
+			DispatchQueue.main.async {
+				MainActor.assumeIsolated {
+					self.report(progress, for: name)
+				}
+			}
+		}
+	}
+
+	func end(_ name: Key) {
+		self.states[name] = nil
+	}
+
+	private func report(_ progress: ComposeProgress, for name: Key) {
+		guard var state = self.states[name] else {
+			return
+		}
+
+		switch progress {
+		case .step(let message):
+			state = State(step: message, cancelling: state.cancelling)
+		case .substep(let message):
+			state.detail = message
+			state.fraction = nil
+		case .fraction(let fraction):
+			state.fraction = fraction
+		}
+
+		self.states[name] = state
+	}
+}
+
+/// The current step of a `compose up`, with its progress bar.
+struct ComposeProgressView: View {
+	let state: ComposeUpProgressStore.State
+	/// Shows a Cancel button. Nil where the view already has one.
+	var cancel: (() -> Void)? = nil
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 4) {
+			HStack(spacing: 6) {
+				Text(self.state.step)
+					.font(.system(size: 11, weight: .medium))
+
+				if let fraction = self.state.fraction {
+					Text(fraction, format: .percent.precision(.fractionLength(0)))
+						.font(.system(size: 11, design: .monospaced))
+						.foregroundStyle(.secondary)
+				}
+
+				if let cancel {
+					Spacer()
+
+					Button("Cancel", action: cancel)
+						.withButtonStyle(.bordered)
+						.controlSize(.small)
+						.disabled(self.state.cancelling)
+						.help(String(localized: "Stop this compose up and delete the VMs it created"))
+				}
+			}
+			.lineLimit(1)
+
+			if let fraction = self.state.fraction {
+				ProgressView(value: fraction)
+			} else {
+				ProgressView()
+					.progressViewStyle(.linear)
+			}
+
+			if self.state.detail.isEmpty == false {
+				Text(self.state.detail)
+					.font(.system(size: 10))
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.truncationMode(.middle)
+			}
+		}
+	}
+}
+
 /// Lists registered compose projects and lets the user add/start/stop/delete them — the `HomeView`
 /// sidebar category for `caker`'s Compose subsystem (`Sources/cakedlib/ComposeFile.swift`/
 /// `Sources/cakedlib/Handlers/ComposeHandler.swift`).
@@ -144,7 +292,9 @@ struct ComposeView: View {
 	@ViewBuilder
 	private func row(_ project: ComposeReplyList.ComposeInfo) -> some View {
 		let action = self.busyProjects[project.name] ?? .none
-		let busy = action != .none
+		let upKey = ComposeUpProgressStore.shared.key(project.name)
+		let progress = ComposeUpProgressStore.shared.states[upKey]
+		let busy = action != .none || progress != nil
 
 		HStack(spacing: 12) {
 			ZStack {
@@ -169,6 +319,12 @@ struct ComposeView: View {
 				}
 				.font(.system(size: 11))
 				.foregroundStyle(.secondary)
+
+				if let progress {
+					ComposeProgressView(state: progress) {
+						ComposeUpProgressStore.shared.cancel(upKey)
+					}
+				}
 			}
 
 			Spacer()
@@ -190,7 +346,7 @@ struct ComposeView: View {
 					self.actionIcon(
 						project.primaryAction == .start ? "play.fill" : "stop.fill",
 						color: project.primaryAction == .start ? .green : .orange,
-						running: action == .start || action == .stop
+						running: action == .start || action == .stop || progress != nil
 					)
 				}
 				.withButtonStyle(.borderless)
@@ -313,17 +469,31 @@ struct ComposeView: View {
 	static func start(_ project: ComposeReplyList.ComposeInfo, onDone: @escaping () -> Void, onCancel: (() -> Void)? = nil) {
 		let client = AppState.shared.connectionManager.serviceClient
 		let runMode = AppState.shared.connectionManager.connectionMode.runMode
+		let upKey = ComposeUpProgressStore.shared.key(project.name)
 
-		Task {
+		Task { @MainActor in
+			// Already coming up: a second `up` would race the first one.
+			guard let progress = ComposeUpProgressStore.shared.begin(upKey) else {
+				onCancel?()
+				return
+			}
+
+			defer {
+				ComposeUpProgressStore.shared.end(upKey)
+			}
+
 			do {
-				let reply = try await ComposeHandler.up(client: client, name: project.name, runMode: runMode)
+				let reply = try await ComposeUpProgressStore.shared.run(upKey) {
+					try await ComposeHandler.up(client: client, name: project.name, runMode: runMode, progress: progress)
+				}
+				let cancelled = ComposeUpProgressStore.shared.states[upKey]?.cancelling == true
 
 				await MainActor.run {
 					if reply.success {
 						onDone()
 					} else {
 						onCancel?()
-						alertError(String(localized: "Failed to start compose project"), reply.reason)
+						alertError(cancelled ? String(localized: "Compose up cancelled") : String(localized: "Failed to start compose project"), reply.reason)
 					}
 				}
 			} catch {

@@ -54,6 +54,47 @@ final class LiveServiceTests: XCTestCase {
 		await connection.close()
 	}
 
+	/// Also needs `CAKER_MOBILE_TEST_SLOW_IMAGE`, the URL of an image whose download doesn't end: nothing is built.
+	func testCancellingComposeUp() async throws {
+		let (profile, password) = try server()
+
+		guard let image = ProcessInfo.processInfo.environment["CAKER_MOBILE_TEST_SLOW_IMAGE"] else {
+			throw XCTSkip("CAKER_MOBILE_TEST_SLOW_IMAGE is not set")
+		}
+
+		let connection = try CakedConnection(profile: profile, secrets: try secrets(password: password))
+		let definition = "name: cancel-test\nservices:\n  web:\n    image: \(image)\n"
+		let up = Task {
+			try await connection.composeUp(definition: definition)
+		}
+
+		// Also when an assertion throws: the service keeps an `up` going after its client is gone
+		addTeardownBlock {
+			up.cancel()
+			_ = await up.result
+			await connection.close()
+		}
+
+		try await Task.sleep(for: .seconds(5))
+
+		let running = try await connection.tasks()
+
+		XCTAssertTrue(running.contains { $0.title == "compose up cancel-test" }, "\(running)")
+
+		up.cancel()
+
+		do {
+			try await up.value
+			XCTFail("a cancelled up must not succeed")
+		} catch {
+			XCTAssertEqual(error as? CakedClientError, .cancelled("Cancelled"))
+		}
+
+		let projects = try await connection.composeProjects()
+
+		XCTAssertFalse(projects.contains { $0.name == "cancel-test" })
+	}
+
 	func testWrongPasswordIsRefused() async throws {
 		let (profile, password) = try server()
 

@@ -152,6 +152,7 @@ public typealias Caked_NetworkRequestNetworkMode = Caked_Caked.NetworkRequest.Ne
 
 public typealias Caked_ComposeRequest = Caked_Caked.ComposeRequest
 public typealias Caked_ComposeReply = Caked_Caked.ComposeReply
+public typealias Caked_ComposeUpStreamReply = Caked_Caked.ComposeReply.ComposeUpStreamReply
 
 public typealias Caked_ProvisionRequest = Caked_Caked.VMRequest.ProvisionRequest
 public typealias Caked_ProvisionedReply = Caked_VirtualMachineReply.ProvisionedReply

@@ -11,6 +11,7 @@ import CakedLib
 import Foundation
 import GRPC
 import GRPCLib
+import Synchronization
 import Yams
 
 // MARK: - Parent command
@@ -44,38 +45,73 @@ struct ComposeUp: AsyncGrpcParsableCommand {
 	var waitIPTimeout: Int = CakedLib.ComposeHandler.defaultTimeout
 
 	func run(client: CakedServiceClient, arguments: [String], callOptions: CallOptions?) async throws -> String {
-		if let appName = self.compose.name {
-			let reply = try await client.compose(
-				.with {
-					$0.up = .with {
-						$0.appName = appName
-						$0.waitIptimeout = Int32(waitIPTimeout)
-						$0.services = self.compose.services
-						$0.replaceDefinition = false  // keep the already-registered project definition
-					}
-				},
-				callOptions: callOptions
-			).response.get().compose.up
+		let taskID = UUID()
+		let request = try self.request(taskID: taskID)
 
-			return options.format.render(ComposeReplyUp(reply))
-		} else {
-			let compose = try loadCompose()
-			let composeDatas = try Data(YAMLEncoder().encode(compose).utf8)
-
-			let reply = try await client.compose(
-				.with {
-					$0.up = .with {
-						$0.datas = composeDatas
-						$0.waitIptimeout = Int32(waitIPTimeout)
-						$0.services = self.compose.services
-						$0.replaceDefinition = true  // the file is the user's own definition
-					}
-				},
-				callOptions: callOptions
-			).response.get().compose.up
-
-			return options.format.render(ComposeReplyUp(reply))
+		// Ctrl-C asks caked to cancel the task, which undoes what `up` did
+		return try await Client.cancellingTaskOnInterrupt(
+			client: client, callOptions: callOptions, taskID: taskID, attemptTimeLimit: CakedServiceClient.longCancelTaskTimeLimit,
+			succeeded: { (reply: ComposeReplyUp) in reply.success },
+			render: { self.options.format.render($0) }
+		) {
+			try await self.up(client: client, request: request, callOptions: callOptions)
 		}
+	}
+
+	private func request(taskID: UUID) throws -> Caked_ComposeRequest.ComposeRequestUp {
+		var request = Caked_ComposeRequest.ComposeRequestUp.with {
+			$0.waitIptimeout = Int32(waitIPTimeout)
+			$0.services = self.compose.services
+			$0.taskID = taskID.uuidString
+		}
+
+		if let appName = self.compose.name {
+			request.appName = appName
+			request.replaceDefinition = false  // keep the already-registered project definition
+		} else {
+			request.datas = try Data(YAMLEncoder().encode(loadCompose()).utf8)
+			request.replaceDefinition = true  // the file is the user's own definition
+		}
+
+		return request
+	}
+
+	private func up(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, callOptions: CallOptions?) async throws -> ComposeReplyUp {
+		// One per step: it remembers the percentages already shown, and each download starts again
+		let context = Mutex(ProgressObserver.ProgressHandlerContext())
+		let reply = Mutex<ComposeReplyUp?>(nil)
+		let call = client.composeUp(request, callOptions: callOptions) { message in
+			switch message.current {
+			case .step(let step):
+				context.withLock { $0 = ProgressObserver.ProgressHandlerContext() }
+				ProgressObserver.progressHandler(.step(step))
+			case .substep(let substep):
+				ProgressObserver.progressHandler(.substep(substep))
+			case .progress(let fraction):
+				ProgressObserver.progressHandler(.progress(context.withLock { $0 }, fraction))
+			case .up(let up):
+				reply.withLock { $0 = ComposeReplyUp(up) }
+			default:
+				break
+			}
+		}
+		let status = try await call.status.get()
+
+		// A caked that predates `ComposeUp` only has the silent call
+		if status.code == .unimplemented {
+			return try await ComposeReplyUp(client.compose(.with { $0.up = request }, callOptions: callOptions).response.get().compose.up)
+		}
+
+		guard status.isOk else {
+			throw status
+		}
+
+		// Not `status`: an OK one would exit with 0 and nothing done
+		guard let reply = reply.withLock({ $0 }) else {
+			throw ServiceError(String(localized: "The service gave no reply"))
+		}
+
+		return reply
 	}
 
 	private func loadCompose() throws -> ComposeFile {
@@ -141,44 +177,37 @@ struct ComposeDown: GrpcParsableCommand {
 struct ComposePs: GrpcParsableCommand {
 	static let configuration = CommandConfiguration(
 		commandName: "ps",
-		abstract: String(localized: "List service status"),
-		discussion: String(localized: "Shows the status of services registered under this compose project.")
+		abstract: String(localized: "List projects, or the services of one"),
+		discussion: String(localized: "Without a name, lists the registered compose projects and how many of their services run. With a name, lists the services of that project.")
 	)
 
 	@OptionGroup(title: String(localized: "Client options"))
 	var options: Client.Options
 
-	@OptionGroup(title: String(localized: "Compose options"))
-	var compose: ComposeOptions
+	@Argument(help: ArgumentHelp(String(localized: "Name of the registered compose project (default: list the projects)"), valueName: "name"))
+	var name: String? = nil
+
+	@Argument(help: ArgumentHelp(String(localized: "Services to show (default: all)")))
+	var services: [String] = []
 
 	func run(client: CakedServiceClient, arguments: [String], callOptions: CallOptions?) throws -> String {
-		let appName = try self.appName()
+		guard let name else {
+			let reply = try client.compose(.with { $0.ls = .init() }, callOptions: callOptions).response.wait().compose.ls
+
+			return options.format.render(ComposeReplyList(reply))
+		}
+
 		let reply = try client.compose(
 			.with {
 				$0.ps = .with {
-					$0.name = appName
-					$0.services = self.compose.services
+					$0.name = name
+					$0.services = self.services
 				}
 			},
 			callOptions: callOptions
 		).response.wait().compose.ps
 
 		return options.format.render(ComposeReplyPs(reply))
-	}
-
-	private func appName() throws -> String {
-		if let name = self.compose.name {
-			return name
-		} else {
-			let compose = try loadCompose()
-
-			return compose.name
-		}
-	}
-
-	private func loadCompose() throws -> ComposeFile {
-		if let path = self.compose.file { return try ComposeFile.load(fromFile: path) }
-		return try ComposeFile.load()
 	}
 }
 

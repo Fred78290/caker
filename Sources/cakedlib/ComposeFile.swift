@@ -525,6 +525,7 @@ public struct ComposeService: Codable {
 	/// list) and after `write_files` (the "init" stage) — regardless of what order these sections
 	/// appear in the generated YAML, so "post" here means exactly what it says: after packages are
 	/// installed and files are written.
+	/// `defaultAutostart` is the parent `ComposeFile`'s, used when the service has no `autostart` of its own.
 	/// `composeNetworks` is the parent `ComposeFile`'s top-level `networks:` section — needed so a
 	/// service's own `networks: [name, ...]` list can be resolved against each name's `driver`/`name`
 	/// definition (see `ComposeNetwork.bridgedAttachmentName(networkKey:)`) rather than being handed
@@ -534,7 +535,7 @@ public struct ComposeService: Codable {
 	/// a physical interface, or the default bridged interface under that literal name, so the VM
 	/// silently came up with no network attachment for it at all (`CakeConfig.collectNetworks` just
 	/// logs a warning and drops the device).
-	public func toBuildOptions(name: String, composeNetworks: [String: ComposeNetwork?]?) throws -> (options: BuildOptions, cleanup: [URL]) {
+	public func toBuildOptions(name: String, composeNetworks: [String: ComposeNetwork?]?, defaultAutostart: Bool = true) throws -> (options: BuildOptions, cleanup: [URL]) {
 		let memoryMB = parseMemoryMB(deploy?.resources?.limits?.memory ?? "") ?? 2048
 		var filesToClean: [URL] = []
 		var mounts: [DirectorySharingAttachment] = []
@@ -613,7 +614,7 @@ public struct ComposeService: Codable {
 			user: self.user ?? "admin",
 			password: self.password ?? "admin",
 			clearPassword: self.sshPasswordAuth ?? false,
-			autostart: autostart ?? false,
+			autostart: autostart ?? defaultAutostart,
 			nested: nested ?? false,
 			netIfnames: self.netIfnames ?? true,
 			image: imageReference,
@@ -766,6 +767,12 @@ public struct ComposeFile: Codable {
 	public var version: String?
 	public var services: [String: ComposeService] = [:]
 	public var networks: [String: ComposeNetwork?]?
+	/// Caker extension: whether the project's VMs start with `caked`. Unset means yes; a service's own
+	/// `autostart` wins.
+	public var autostart: Bool?
+
+	/// What a service without its own `autostart` gets.
+	public var defaultAutostart: Bool { self.autostart ?? true }
 
 	public init(name: String, services: [String: ComposeService] = [:]) {
 		self.name = name

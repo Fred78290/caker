@@ -110,7 +110,13 @@ public class DirWatcher {
 	var streamRef: FSEventStreamRef?
 	var hasStarted: Bool { streamRef != nil }
 
-	public init(_ paths: [String]) { filePaths = paths }
+	/// Whether what this process does itself is left out.
+	let ignoreSelf: Bool
+
+	public init(_ paths: [String], ignoreSelf: Bool = true) {
+		self.filePaths = paths
+		self.ignoreSelf = ignoreSelf
+	}
 
 	/**
 	* - Parameters:
@@ -192,7 +198,7 @@ extension DirWatcher {
 				filePaths as CFArray,
 				FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
 				0,
-				UInt32(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagIgnoreSelf)
+				UInt32(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | (ignoreSelf ? kFSEventStreamCreateFlagIgnoreSelf : 0))
 			)
 		else {
 			return

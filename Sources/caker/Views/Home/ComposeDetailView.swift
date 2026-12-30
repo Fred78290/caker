@@ -25,6 +25,12 @@ struct ComposeDetailView: View {
 			VStack(alignment: .leading, spacing: 24) {
 				self.header
 
+				if let progress = ComposeUpProgressStore.shared.states[ComposeUpProgressStore.shared.key(self.project.name)] {
+					ComposeProgressView(state: progress) {
+						ComposeUpProgressStore.shared.cancel(ComposeUpProgressStore.shared.key(self.project.name))
+					}
+				}
+
 				if self.loading {
 					HStack {
 						Spacer()
@@ -94,6 +100,7 @@ struct ComposeDetailView: View {
 						.foregroundStyle(self.project.primaryAction == .start ? .green : .orange)
 				}
 				.withButtonStyle(.borderless)
+				.disabled(ComposeUpProgressStore.shared.states[ComposeUpProgressStore.shared.key(self.project.name)] != nil)
 				.help(
 					self.project.primaryAction == .start
 						? String(localized: "Start this project's services")

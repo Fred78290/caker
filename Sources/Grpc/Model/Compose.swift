@@ -32,6 +32,77 @@ public struct ComposeReplyUp: Codable {
 	}
 }
 
+/// What `compose up` is doing, for a client to show while it waits for the result.
+public enum ComposeProgress: Codable, Sendable, Equatable {
+	case step(String)
+	case substep(String)
+	/// Fraction completed of the current step, 0...1.
+	case fraction(Double)
+
+	/// Nil for the last message of the stream, which carries the result.
+	public init?(_ from: Caked_ComposeUpStreamReply) {
+		switch from.current {
+		case .step(let message):
+			self = .step(message)
+		case .substep(let message):
+			self = .substep(message)
+		case .progress(let fraction):
+			self = .fraction(fraction)
+		default:
+			return nil
+		}
+	}
+
+	public var caked: Caked_ComposeUpStreamReply {
+		.with {
+			switch self {
+			case .step(let message):
+				$0.step = message
+			case .substep(let message):
+				$0.substep = message
+			case .fraction(let fraction):
+				$0.progress = fraction
+			}
+		}
+	}
+}
+
+/// Turns the progress of the builds `compose up` runs into `ComposeProgress`: the end of one build is not the end
+/// of `up`, and a download fraction is only passed on when its percentage changes.
+public final class ComposeProgressReporter: @unchecked Sendable {
+	private let lock = NSLock()
+	private let send: (ComposeProgress) -> Void
+	private var lastPercent = -1
+
+	public init(_ send: @escaping (ComposeProgress) -> Void) {
+		self.send = send
+	}
+
+	public func report(_ value: ProgressObserver.ProgressValue) {
+		self.lock.lock()
+		defer { self.lock.unlock() }
+
+		switch value {
+		case .step(let message):
+			self.lastPercent = -1
+			self.send(.step(message))
+		case .substep(let message):
+			self.send(.substep(message))
+		case .progress(_, let value) where value.isFinite:
+			// Limited first: converting a huge value to `Int` traps.
+			let fraction = min(max(value, 0), 1)
+			let percent = Int(100 * fraction)
+
+			if percent != self.lastPercent {
+				self.lastPercent = percent
+				self.send(.fraction(fraction))
+			}
+		default:
+			break
+		}
+	}
+}
+
 public struct ComposeReplyDown: Codable {
 	public var name: String
 	public var success: Bool
@@ -141,6 +212,17 @@ public struct ComposeReplyPs: Codable {
 			$0.reason = self.reason
 			$0.services = self.services.map { $0.caked }
 		}
+	}
+}
+
+/// A row of the project table of `compose ps` and `compose ls`.
+public struct ComposeProjectRepresentation: Codable {
+	public var name: String
+	public var status: String
+
+	public init(_ from: ComposeReplyList.ComposeInfo) {
+		self.name = from.name
+		self.status = from.statusSummary
 	}
 }
 

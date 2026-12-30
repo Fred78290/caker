@@ -4,6 +4,7 @@
 //
 
 import XCTest
+import CakeAgentLib
 import Foundation
 import Yams
 import GRPCLib
@@ -1766,5 +1767,40 @@ final class ComposeTest: XCTestCase {
 		try run()
 
 		XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), expected)
+	}
+}
+
+/// `compose ps` takes a project, not a compose file: alone it lists the projects.
+final class ComposePsTests: XCTestCase {
+	func testPsTakesAnOptionalProjectAndItsServices() throws {
+		let all = try ComposePs.parse([])
+
+		XCTAssertNil(all.name)
+		XCTAssertEqual(all.services, [])
+
+		let one = try ComposePs.parse(["myapp", "mariadb"])
+
+		XCTAssertEqual(one.name, "myapp")
+		XCTAssertEqual(one.services, ["mariadb"])
+	}
+
+	func testProjectsRenderAsOneSortedRowEach() {
+		let running = ComposeServiceInfo(name: "db", image: "ubuntu:26.04", status: "provisioned", running: true)
+		let stopped = ComposeServiceInfo(name: "web", image: "ubuntu:26.04", status: "provisioned", running: false)
+		let reply = ComposeReplyList(
+			composeFiles: [
+				ComposeReplyList.ComposeInfo(name: "zulu", services: [stopped]),
+				ComposeReplyList.ComposeInfo(name: "alpha", services: [running, stopped], composeDatas: Data("name: alpha".utf8)),
+			],
+			success: true,
+			reason: "")
+		let text = Format.text.render(reply)
+
+		XCTAssertTrue(text.contains(reply.composeFiles[1].statusSummary), text)
+		XCTAssertLessThan(text.range(of: "alpha")!.lowerBound, text.range(of: "zulu")!.lowerBound, text)
+		XCTAssertFalse(text.contains("composeDatas".uppercased()), text)
+		XCTAssertFalse(text.contains("ubuntu"), text)
+		// JSON keeps everything, for scripts
+		XCTAssertTrue(Format.json.render(reply).contains("composeDatas"))
 	}
 }

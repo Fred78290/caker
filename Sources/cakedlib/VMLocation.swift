@@ -810,7 +810,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 			if pid.0 && pid.1 == Home.cakedCommandName {
 				if let pid = pid.2 {
-					try self.stopVMRun(pid, runMode: runMode)
+					try self.stopVMRun(pid, force: force, runMode: runMode)
 
 					let started = try startAgain?(self) ?? StartHandler.startVM(
 						location: self,
@@ -989,7 +989,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		func killVMRun() throws {
 			if let vmrun {
-				try self.stopVMRun(vmrun, runMode: runMode)
+				try self.stopVMRun(vmrun, force: force, runMode: runMode)
 			}
 		}
 
@@ -1101,6 +1101,15 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		return (runningIP, vm)
 	}
 
+	/// Set around a start whose caller cancels its task to give up on it: the wait for the IP then ends.
+	@TaskLocal public static var stopsIPWaitWhenCancelled = false
+
+	private static func checkIPWaitCancellation() throws {
+		if Self.stopsIPWaitWhenCancelled {
+			try Task.checkCancellation()
+		}
+	}
+
 	public func waitIPWithLease(config: CakeConfig, wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil) throws -> String {
 		let start: Date = Date.now
 		let macAddress = config.macAddress ?? String.empty
@@ -1116,6 +1125,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let networkNames = config.qualifiedNetworks.map(\.network)
 
 		repeat {
+			try Self.checkIPWaitCancellation()
+
 			// A VM just launched (`startedProcess`) only writes its PID file once it runs: the process check below covers
 			// it. Otherwise the VM already runs, and a PID file that no longer names a live process means it stopped.
 			if startedProcess == nil, self.pidFile.isPIDRunning().running == false {
@@ -1183,6 +1194,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		var count = 0
 
 		repeat {
+			try Self.checkIPWaitCancellation()
+
 			if let startedProcess = startedProcess, startedProcess.isRunning == false {
 				throw ShellError(terminationStatus: -1, error: String(localized: "Caked vmrun process is not running"), message: String.empty)
 			}
@@ -2095,18 +2108,33 @@ extension VMLocation {
 
 	/// Asks the `vmrun` process `processID` to stop, and waits for it to be gone: asking returns at once, while the process
 	/// keeps the VM's disk, and removes `run.pid` once more as it exits.
-	private func stopVMRun(_ processID: pid_t, runMode: Utils.RunMode) throws {
+	/// `force` powers the VM off (`vmrun` gets SIGHUP). Without it `vmrun` gets SIGINT and asks the guest to shut down,
+	/// which a guest that is busy or still booting can ignore for longer than the wait.
+	private func stopVMRun(_ processID: pid_t, force: Bool, runMode: Utils.RunMode) throws {
 		if Bundle.isApplicationSandboxed {
+			// Only a child can be signaled from the sandbox: `vmrun` signals itself
 			guard let client = try VMRunHandler.serviceMode.client(location: self, runMode: runMode) else {
 				throw ServiceError(String(localized: "VM service is not running"))
 			}
 
-			let reply = try client.signal(signal: .shutdown)
+			func ask(_ signal: SignalType) throws {
+				let reply = try client.signal(signal: signal)
 
-			if reply.success == false {
-				throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
+				if reply.success == false {
+					throw ServiceError(String(localized: "Failed to stop VM \(name), \(reply.reason)"))
+				}
 			}
-		} else if kill(processID, SIGINT) != 0 {
+
+			if force {
+				// A `vmrun` that quits at once may not answer: its exit is what tells. One started before this signal
+				// existed refuses it, and is asked the old way
+				if let reply = try? client.signal(signal: .forceStop), reply.success == false {
+					try ask(.shutdown)
+				}
+			} else {
+				try ask(.shutdown)
+			}
+		} else if kill(processID, force ? SIGHUP : SIGINT) != 0 {
 			throw ServiceError(String(localized: "Failed to stop VM \(name), \(String(cString: strerror(errno)))"))
 		}
 

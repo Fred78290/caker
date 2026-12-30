@@ -31,6 +31,7 @@ public enum SignalType: Int32, CaseIterable {
 	case shutdown // = 1
 	case requestStop // = 2
 	case suspend // = 3
+	case forceStop // = 4
 }
 
 public protocol VMRunServiceClient {

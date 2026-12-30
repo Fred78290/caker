@@ -195,6 +195,9 @@ public nonisolated struct Caked_Caked: Sendable {
       /// its name. false (also what a client predating this field sends): keep the registered definition.
       public var replaceDefinition: Bool = false
 
+      /// Names the `up` in the task list, so the client can cancel it. caked makes one up when empty.
+      public var taskID: String = String()
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public nonisolated enum OneOf_Compose: Equatable, Sendable {
@@ -339,6 +342,62 @@ public nonisolated struct Caked_Caked: Sendable {
       public var reason: String = String()
 
       public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+      public init() {}
+    }
+
+    public nonisolated struct ComposeUpStreamReply: Sendable {
+      // SwiftProtobuf.Message conformance is added in an extension below. See the
+      // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+      // methods supported on all messages.
+
+      public var current: Caked_Caked.ComposeReply.ComposeUpStreamReply.OneOf_Current? = nil
+
+      /// fraction completed of the current step, 0...1
+      public var progress: Double {
+        get {
+          if case .progress(let v)? = current {return v}
+          return 0
+        }
+        set {current = .progress(newValue)}
+      }
+
+      public var step: String {
+        get {
+          if case .step(let v)? = current {return v}
+          return String()
+        }
+        set {current = .step(newValue)}
+      }
+
+      public var substep: String {
+        get {
+          if case .substep(let v)? = current {return v}
+          return String()
+        }
+        set {current = .substep(newValue)}
+      }
+
+      /// the last message
+      public var up: Caked_Caked.ComposeReply.ComposeReplyUp {
+        get {
+          if case .up(let v)? = current {return v}
+          return Caked_Caked.ComposeReply.ComposeReplyUp()
+        }
+        set {current = .up(newValue)}
+      }
+
+      public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+      public nonisolated enum OneOf_Current: Equatable, Sendable {
+        /// fraction completed of the current step, 0...1
+        case progress(Double)
+        case step(String)
+        case substep(String)
+        /// the last message
+        case up(Caked_Caked.ComposeReply.ComposeReplyUp)
+
+      }
 
       public init() {}
     }
@@ -7387,7 +7446,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.ComposeRequest.protoMessageName + ".ComposeRequestUp"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}datas\0\u{1}waitIPTimeout\0\u{1}services\0\u{1}replaceDefinition\0\u{1}appName\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}datas\0\u{1}waitIPTimeout\0\u{1}services\0\u{1}replaceDefinition\0\u{1}appName\0\u{1}taskId\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7414,6 +7473,7 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
           self.compose = .appName(v)
         }
       }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.taskID) }()
       default: break
       }
     }
@@ -7439,6 +7499,9 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
     try { if case .appName(let v)? = self.compose {
       try visitor.visitSingularStringField(value: v, fieldNumber: 5)
     } }()
+    if !self.taskID.isEmpty {
+      try visitor.visitSingularStringField(value: self.taskID, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7447,6 +7510,7 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
     if lhs.waitIptimeout != rhs.waitIptimeout {return false}
     if lhs.services != rhs.services {return false}
     if lhs.replaceDefinition != rhs.replaceDefinition {return false}
+    if lhs.taskID != rhs.taskID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7755,6 +7819,92 @@ nonisolated extension Caked_Caked.ComposeReply.ComposeReplyUp: SwiftProtobuf.Mes
     if lhs.name != rhs.name {return false}
     if lhs.success != rhs.success {return false}
     if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Caked_Caked.ComposeReply.ComposeUpStreamReply: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Caked_Caked.ComposeReply.protoMessageName + ".ComposeUpStreamReply"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}progress\0\u{1}step\0\u{1}substep\0\u{1}up\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Double?
+        try decoder.decodeSingularDoubleField(value: &v)
+        if let v = v {
+          if self.current != nil {try decoder.handleConflictingOneOf()}
+          self.current = .progress(v)
+        }
+      }()
+      case 2: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.current != nil {try decoder.handleConflictingOneOf()}
+          self.current = .step(v)
+        }
+      }()
+      case 3: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.current != nil {try decoder.handleConflictingOneOf()}
+          self.current = .substep(v)
+        }
+      }()
+      case 4: try {
+        var v: Caked_Caked.ComposeReply.ComposeReplyUp?
+        var hadOneofValue = false
+        if let current = self.current {
+          hadOneofValue = true
+          if case .up(let m) = current {v = m; self.current = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.current = .up(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    switch self.current {
+    case .progress?: try {
+      guard case .progress(let v)? = self.current else { preconditionFailure() }
+      try visitor.visitSingularDoubleField(value: v, fieldNumber: 1)
+    }()
+    case .step?: try {
+      guard case .step(let v)? = self.current else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 2)
+    }()
+    case .substep?: try {
+      guard case .substep(let v)? = self.current else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    }()
+    case .up?: try {
+      guard case .up(let v)? = self.current else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Caked_Caked.ComposeReply.ComposeUpStreamReply, rhs: Caked_Caked.ComposeReply.ComposeUpStreamReply) -> Bool {
+    if lhs.current != rhs.current {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

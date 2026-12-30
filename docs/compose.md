@@ -23,8 +23,8 @@ cakectl compose init
 # Éditer compose.yml, puis démarrer tous les services
 cakectl compose up
 
-# Vérifier le statut
-cakectl compose ps
+# Vérifier le statut (myapp : le `name:` de votre compose.yml)
+cakectl compose ps myapp
 
 # Arrêter tous les services
 cakectl compose down
@@ -48,6 +48,7 @@ Lorsque `-f` n'est pas spécifié, Caker recherche un fichier compose dans le r�
 
 ```yaml
 name: myproject          # nom du projet — également utilisé comme préfixe du nom de VM
+autostart: true          # extension Caker : les VM du projet démarrent avec caked (défaut true)
 
 services:
   app:
@@ -80,7 +81,7 @@ services:
     user: ubuntu         # nom d'utilisateur invité pour exec/sh
     password: ubuntu     # mot de passe invité
     nested: false         # activer la virtualisation imbriquée
-    autostart: false      # démarrer cette VM au démarrage de caked
+    autostart: false      # ne pas démarrer cette VM avec caked (l'emporte sur `autostart` à la racine)
     disk_format: raw      # format du disque (défaut : format par défaut de Caker)
     ifnames: true         # noms d'interfaces réseau prévisibles (défaut true)
     dynamic_port_forwarding: false  # redirection de ports dynamique (défaut false)
@@ -220,6 +221,12 @@ post_commands:
 
 `packages`, `write_files`, `post_commands` et `environment` partagent le même document cloud-init `user-data` — tous sont combinés en un seul fichier lors de la construction (y compris le fichier `/etc/environment` généré par `environment`, fusionné dans la même clé `write_files:` que vos propres entrées), vous pouvez donc les utiliser ensemble sans conflit.
 
+### Démarrage automatique (`autostart`)
+
+Les VM créées par compose démarrent avec `caked`. Le champ `autostart: false` à la racine du fichier le désactive pour tout le projet ; le champ `autostart` d'un service l'emporte sur celui de la racine.
+
+Le réglage est appliqué à la construction de la VM : une VM existante le garde, on le change avec `cakectl configure <vm> --autostart false`. `compose down` ne le modifie pas : une VM dont le démarrage automatique est activé redémarre au prochain lancement de `caked`.
+
 ### Autres extensions VM
 
 Quelques extensions VM Caker supplémentaires, toutes facultatives :
@@ -240,6 +247,13 @@ Quand `user`/`password` sont omis, l'invité est créé avec `admin`/`admin`.
 
 Crée les VM qui manquent, puis démarre les services dans l'ordre de `depends_on` : aucune VM n'est démarrée tant qu'elles ne sont pas toutes construites.
 
+Un service n'est démarré qu'une fois **cloud-init terminé** dans la VM du précédent (et pas seulement son IP connue) : ses `packages` et `post_commands` ont alors été exécutés, sauf dans les cas ci-dessous. `up` attend aussi la fin du dernier.
+
+- Si cloud-init se termine avec des erreurs, une partie de ce travail a pu échouer : `up` continue et le signale dans son message (voir `/var/log/cloud-init-output.log` dans la VM).
+- Si cloud-init tourne encore après 30 minutes, si la VM s'arrête, ou si l'agent d'une VM nouvellement construite ne répond pas pendant la durée de `--wait-ip-timeout`, `up` échoue et les services suivants ne sont pas démarrés.
+- Pour une VM qui existait déjà et dont l'agent ne répond pas, la fin de cloud-init reste inconnue : `up` le signale et continue.
+- Les VM sans cloud-init (macOS, Windows, ISO installée à la main) ne sont pas attendues.
+
 ```
 cakectl compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
 caked    compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
@@ -257,6 +271,26 @@ Si une construction échoue, rien n'est démarré. Si `up` échoue (construction
 Avec `-n/--name`, `up` ne lit aucun fichier : il démarre le projet déjà enregistré tel qu'il est (sa définition enregistrée n'est pas modifiée). C'est ce que font les actions **Démarrer** de la barre latérale et de la barre de menus de Caker.app (sans service `caked`, l'application exécute pour cela le `caked compose up -n <name>` qu'elle embarque). Il faut que le projet figure dans `compose ls`, sinon `up` échoue avec `compose <name> not found`.
 
 Le fichier lu par `up` remplace la définition enregistrée pour ce projet, donc un service **ajouté** au fichier depuis le dernier `up` est construit et démarré. Une VM déjà construite, elle, n'est jamais reconstruite : son matériel, son disque, son réseau et sa configuration cloud-init sont fixés à la création. Si la définition d'un tel service a changé, `up` se contente de le démarrer et l'indique dans son message — pour appliquer le changement, supprimez-le (`compose rm`) puis relancez `compose up`. De même, un service **retiré** du fichier garde sa VM (qui n'est plus atteinte par `down`/`rm`/`ps`, puisqu'ils parcourent la définition courante) et `up` le signale.
+
+Un seul `up` à la fois par projet : tant qu'il tourne, un second est refusé (`« <projet> » est déjà en cours de démarrage`).
+
+#### Annuler un `up`
+
+Un `up` en cours peut être annulé. Il défait alors ce qu'il a fait :
+
+- les VM qu'il a **créées** sont arrêtées et **supprimées** ;
+- les VM qui existaient déjà et qu'il a **démarrées** sont arrêtées de force (comme `stop --force`), et conservées ;
+- les VM qui tournaient déjà avant lui restent en marche.
+
+Le registre des projets revient à son état précédent (un nouveau projet n'est pas enregistré). Si une VM ne peut pas être arrêtée ou supprimée, elle reste dans le projet et le message le dit : `compose rm --stop` la retire. L'annulation prend effet tout de suite pendant une construction ou le démarrage d'une VM créée par ce `up` ; pendant le démarrage d'une VM existante, elle attend qu'il se termine pour arrêter la VM. L'arrêt forcé équivaut à couper le courant : ce que la VM n'avait pas encore écrit sur son disque est perdu.
+
+Pour annuler :
+
+- `cakectl compose up` et `caked compose up` : `Ctrl-C` (un second `Ctrl-C` quitte sans attendre la fin de l'annulation) ;
+- avec un service `caked` : l'`up` figure dans les tâches (`compose up <projet>`), à annuler avec `cakectl tasks cancel <id>` ou dans la catégorie **Tâches** de Caker.app ;
+- dans Caker.app : le bouton **Annuler** de l'éditeur Compose, ou celui affiché avec la progression dans la liste et le panneau de détail.
+
+Perdre la connexion au service (fermer Caker.app, couper le réseau) n'annule **pas** un `up` mené par `caked`.
 
 ### `compose down`
 
@@ -276,20 +310,17 @@ caked    compose down [-f <file> | -n <name>] [--force] [services...]
 
 ### `compose ps`
 
-Affiche le statut des services enregistrés sous ce projet compose.
-
-La sortie liste les services (nom, image, statut) ; si le projet n'est pas enregistré ou si l'appel échoue, elle affiche la raison de l'échec.
+Sans argument, liste les projets enregistrés et le nombre de leurs services en cours d'exécution, comme la liste Compose de Caker.app et de l'application iOS. Avec le nom d'un projet, liste ses services (nom, image, statut, en cours ou non). La commande ne lit aucun fichier compose.
 
 ```
-cakectl compose ps [-f <file> | -n <name>] [services...]
-caked    compose ps [-f <file> | -n <name>] [services...]
+cakectl compose ps [<name> [services...]]
+caked    compose ps [<name> [services...]]
 ```
 
-| Option | Défaut | Description |
+| Argument | Défaut | Description |
 | --- | --- | --- |
-| `-f, --file <path>` | détection auto | Chemin du fichier compose |
-| `-n, --name <name>` | — | Nom d'un projet déjà enregistré (voir `compose ls`) ; utilisé à la place du fichier |
-| `[services...]` | tous | Limiter à des services nommés spécifiques |
+| `<name>` | — | Nom d'un projet enregistré ; sans lui, la liste des projets |
+| `[services...]` | tous | Limiter à des services nommés du projet |
 
 ### `compose rm`
 
@@ -528,8 +559,8 @@ cakectl compose init
 # Edit compose.yml, then start all services
 cakectl compose up
 
-# Check status
-cakectl compose ps
+# Check status (myapp: the `name:` of your compose.yml)
+cakectl compose ps myapp
 
 # Stop all services
 cakectl compose down
@@ -553,6 +584,7 @@ When `-f` is not specified, Caker looks for a compose file in the current direct
 
 ```yaml
 name: myproject          # project name — also used as VM name prefix
+autostart: true          # Caker extension: the project's VMs start with caked (default true)
 
 services:
   app:
@@ -585,7 +617,7 @@ services:
     user: ubuntu         # guest username for exec/sh
     password: ubuntu     # guest password
     nested: false        # enable nested virtualisation
-    autostart: false     # start this VM when caked starts
+    autostart: false     # don't start this VM with caked (wins over the root `autostart`)
     disk_format: raw     # disk format (default: Caker's default format)
     ifnames: true        # predictable network interface names (default true)
     dynamic_port_forwarding: false  # dynamic port forwarding (default false)
@@ -725,6 +757,12 @@ post_commands:
 
 `packages`, `write_files`, `post_commands`, and `environment` all share the same cloud-init `user-data` document — they're combined into one file at build time (including the `/etc/environment` file `environment` itself generates, merged into the same `write_files:` key as your own entries), so you can use them together without conflict.
 
+### Autostart (`autostart`)
+
+VMs created by compose start with `caked`. `autostart: false` at the root of the file turns that off for the whole project; a service's own `autostart` wins over the root one.
+
+It is applied when the VM is built: an existing VM keeps its setting, change it with `cakectl configure <vm> --autostart false`. `compose down` doesn't change it: a VM with autostart on starts again the next time `caked` starts.
+
 ### Other VM extensions
 
 A few more optional Caker VM extensions:
@@ -745,6 +783,13 @@ When `user`/`password` are omitted, the guest is created with `admin`/`admin`.
 
 Create the missing VMs, then start the services in `depends_on` order: no VM is started until all of them are built.
 
+A service is started only once **cloud-init has ended** in the VM of the previous one (not merely once its IP is known): its `packages` and `post_commands` have then run, except in the cases below. `up` waits for the last one too.
+
+- If cloud-init ends with errors, part of that work may have failed: `up` goes on and says so in its output (see `/var/log/cloud-init-output.log` in the VM).
+- If cloud-init is still running after 30 minutes, if the VM stops, or if the agent of a newly built VM stays silent for the `--wait-ip-timeout` duration, `up` fails and the next services are not started.
+- For a VM that already existed and whose agent stays silent, the end of cloud-init is unknown: `up` says so and goes on.
+- VMs without cloud-init (macOS, Windows, a hand-installed ISO) are not waited for.
+
 ```
 cakectl compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
 caked    compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
@@ -762,6 +807,26 @@ If a build fails, nothing is started. When `up` fails (building or starting), th
 With `-n/--name`, `up` reads no file: it starts the already-registered project as it is, leaving its registered definition untouched. This is what the **Start** actions in Caker.app's sidebar and menu bar do (with no `caked` service, the app does it by running the `caked compose up -n <name>` it embeds). The project must appear in `compose ls`, otherwise `up` fails with `compose <name> not found`.
 
 The file `up` reads replaces the definition registered for that project, so a service **added** to the file since the last `up` is built and started. A VM that is already built is never rebuilt, though: its hardware, disk, network and cloud-init configuration are fixed when it is created. If such a service's definition has changed, `up` only starts it and says so in its output — to apply the change, remove it (`compose rm`) and run `compose up` again. Likewise, a service **removed** from the file keeps its VM (which `down`/`rm`/`ps` no longer reach, since they walk the current definition) and `up` points that out.
+
+Only one `up` at a time per project: while it runs, a second one is refused (`"<project>" is already starting`).
+
+#### Cancelling `up`
+
+A running `up` can be cancelled. It then undoes what it did:
+
+- the VMs it **created** are stopped and **deleted**;
+- the VMs that already existed and that it **started** are force-stopped (like `stop --force`), and kept;
+- the VMs that were running before it keep running.
+
+The project registry goes back to what it was (a new project is not registered). A VM that can't be stopped or deleted stays in the project and the message says so: `compose rm --stop` removes it. The cancel takes effect at once during a build or during the start of a VM this `up` created; while an existing VM is starting, it waits for that to end, then stops the VM. A forced stop is like cutting the power: what the VM had not yet written to its disk is lost.
+
+To cancel:
+
+- `cakectl compose up` and `caked compose up`: `Ctrl-C` (a second `Ctrl-C` quits without waiting for the cancel to finish);
+- with a `caked` service: the `up` is listed in the tasks (`compose up <project>`); cancel it with `cakectl tasks cancel <id>` or from Caker.app's **Tasks** category;
+- in Caker.app: the **Cancel** button of the Compose Editor, or the one shown with the progress in the list and the detail pane.
+
+Losing the connection to the service (closing Caker.app, a network drop) does **not** cancel an `up` that `caked` runs.
 
 ### `compose down`
 
@@ -781,20 +846,17 @@ caked    compose down [-f <file> | -n <name>] [--force] [services...]
 
 ### `compose ps`
 
-Show status of services registered under this compose project.
-
-The output lists the services (name, image, status); when the project isn't registered or the call fails, it prints the failure reason instead.
+Without an argument, lists the registered projects and how many of their services run, like the Compose list of Caker.app and of the iOS app. With a project name, lists its services (name, image, status, running or not). The command reads no compose file.
 
 ```
-cakectl compose ps [-f <file> | -n <name>] [services...]
-caked    compose ps [-f <file> | -n <name>] [services...]
+cakectl compose ps [<name> [services...]]
+caked    compose ps [<name> [services...]]
 ```
 
-| Flag | Default | Description |
+| Argument | Default | Description |
 | --- | --- | --- |
-| `-f, --file <path>` | auto-detect | Path to compose file |
-| `-n, --name <name>` | — | Name of an already-registered project (see `compose ls`); used instead of the file |
-| `[services...]` | all | Limit to specific named services |
+| `<name>` | — | Name of a registered project; without it, the list of projects |
+| `[services...]` | all | Limit to some services of the project |
 
 ### `compose rm`
 

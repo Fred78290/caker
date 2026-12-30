@@ -393,20 +393,24 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		let eventLoop = self.group.next()
 		let runMode = self.runMode
 
-		let task = Task<Caked_Reply, Never> {
-			await withTaskCancellationHandler(
-				operation: {
-					var command = command
-					return await command.run(on: eventLoop, runMode: runMode)
-				},
-				onCancel: {
-					Task.sync {
-						await onCancel()
-					}
-				})
+		let registered = self.register(id, title: title, onCancel: onCancel) {
+			Task<Caked_Reply, Never> {
+				await withTaskCancellationHandler(
+					operation: {
+						var command = command
+						return await command.run(on: eventLoop, runMode: runMode)
+					},
+					onCancel: {
+						Task.sync {
+							await onCancel()
+						}
+					})
+			}
 		}
 
-		self.runningTasks.withLock { $0[id] = RunningTask(title: title, task: task, onCancel: onCancel) }
+		guard let task = registered else {
+			throw ServiceError(String(format: String(localized: "A task with id %@ is already running"), id.uuidString))
+		}
 
 		// Close a race where `stop()` flips `shutdown` and snapshots `runningTasks` before this call
 		// registers its task.
@@ -419,6 +423,22 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		}
 
 		return await task.value
+	}
+
+	/// Starts a task and registers it under `id`, unless one already runs under it: nothing is started then, as it
+	/// could be neither listed nor cancelled, and the first one could no longer be either.
+	private func register(_ id: UUID, title: String, onCancel: @escaping @Sendable () async -> Void, start: () -> Task<Caked_Reply, Never>) -> Task<Caked_Reply, Never>? {
+		self.runningTasks.withLock { tasks in
+			guard tasks[id] == nil else {
+				return nil
+			}
+
+			let task = start()
+
+			tasks[id] = RunningTask(title: title, task: task, onCancel: onCancel)
+
+			return task
+		}
 	}
 
 	/// The raw gRPC-native slice of `runningTasks`, as `TaskEntry` values — with no `LXDOperationStore`
@@ -875,7 +895,86 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 	}
 
 	func compose(request: Caked_ComposeRequest, context: GRPCAsyncServerCallContext) async throws -> Caked_Reply {
+		// `up` through this silent call is a task too: it can be listed and cancelled
+		if case .up(let up) = request.compose {
+			guard self.shutdown.withLock({ !$0 }) else {
+				throw ServiceError(String(localized: "Service is shutting down"))
+			}
+
+			return try await self.composeUp(up)
+		}
+
 		return try self.execute(command: request)
+	}
+
+	func composeUp(request: Caked_ComposeRequest.ComposeRequestUp, responseStream: GRPCAsyncResponseStreamWriter<Caked_ComposeUpStreamReply>, context: GRPCAsyncServerCallContext) async throws {
+		guard self.shutdown.withLock({ !$0 }) else {
+			throw ServiceError(String(localized: "Service is shutting down"))
+		}
+
+		let (stream, continuation) = AsyncStream.makeStream(of: Caked_ComposeUpStreamReply.self)
+
+		// A client that went away doesn't stop `up`, as with the `Compose` call: what it can't receive is dropped.
+		async let sent: Void = {
+			for await message in stream {
+				try? await responseStream.send(message)
+			}
+		}()
+
+		let reporter = ComposeProgressReporter { continuation.yield($0.caked) }
+		let reply = try await self.composeUp(request) { value in
+			ProgressObserver.progressHandler(value)
+			reporter.report(value)
+		}
+
+		continuation.yield(.with { $0.up = reply.compose.up })
+		continuation.finish()
+
+		await sent
+	}
+
+	func composeUp(_ request: Caked_ComposeRequest.ComposeRequestUp, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> Caked_Reply {
+		// Refused, not replaced: a client cancels with the id it sent
+		let id = try self.taskID(request.taskID)
+		let command = ComposeHandler.Up(request: request, progressHandler: progressHandler)
+		let eventLoop = self.group.next()
+		let runMode = self.runMode
+
+		let reply = await self.executeDetached(title: "compose up \(command.projectName)", id: id) {
+			var command = command
+
+			return await command.run(on: eventLoop, runMode: runMode)
+		}
+
+		return reply ?? Caked_Reply.with {
+			$0.compose = .with {
+				$0.up = .with {
+					$0.name = command.projectName
+					$0.success = false
+					$0.reason = String(format: String(localized: "A task with id %@ is already running"), id.uuidString)
+				}
+			}
+		}
+	}
+
+	/// A task listed and cancellable like those of `executeCancellable`, but not tied to the call that asked for it:
+	/// gRPC cancels a handler's task when its client goes away, and that must not undo a `compose up`.
+	/// Nil, and `operation` isn't run, when a task already runs under `id`.
+	func executeDetached(title: String, id: UUID, _ operation: @escaping @Sendable () async -> Caked_Reply) async -> Caked_Reply? {
+		guard let task = self.register(id, title: title, onCancel: {}, start: { Task { await operation() } }) else {
+			return nil
+		}
+
+		// Close the race with `stop()`, as `executeCancellable` does
+		if self.shutdown.withLock({ $0 }) {
+			task.cancel()
+		}
+
+		defer {
+			_ = self.runningTasks.withLock { $0.removeValue(forKey: id) }
+		}
+
+		return await task.value
 	}
 
 	func provision(request: Caked_ProvisionRequest, responseStream: Caked_ResponseProvisionStreamReply, context: GRPCAsyncServerCallContext) async throws {

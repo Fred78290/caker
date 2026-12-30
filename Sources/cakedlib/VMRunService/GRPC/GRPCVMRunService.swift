@@ -498,6 +498,8 @@ class GRPCVMRunService: VMRunService, @unchecked Sendable, Vmrun_ServiceAsyncPro
 		switch request.type {
 		case .shutdown:
 			result = kill(getpid(), SIGINT)
+		case .forceStop:
+			result = kill(getpid(), SIGHUP)
 		case .suspend:
 			result = kill(getpid(), SIGUSR1)
 		case .requestStop:

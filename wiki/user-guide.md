@@ -329,7 +329,8 @@ cakectl compose up
 ```
 
 ```bash
-cakectl compose ps
+cakectl compose ps          # les projets
+cakectl compose ps myapp    # les services d'un projet (son `name:` dans compose.yml, ici myapp)
 ```
 
 ```bash
@@ -818,7 +819,8 @@ cakectl compose up
 ```
 
 ```bash
-cakectl compose ps
+cakectl compose ps          # the projects
+cakectl compose ps myapp    # the services of a project (its `name:` in compose.yml, here myapp)
 ```
 
 ```bash
