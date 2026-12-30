@@ -257,8 +257,7 @@ private struct ComposeUpProgressView: View {
 			if let fraction = state.fraction {
 				ProgressView(value: min(max(fraction, 0), 1))
 			} else {
-				ProgressView()
-					.progressViewStyle(.linear)
+				IndeterminateProgressBar()
 			}
 
 			if state.detail.isEmpty == false {
@@ -268,6 +267,33 @@ private struct ComposeUpProgressView: View {
 					.lineLimit(1)
 					.truncationMode(.middle)
 			}
+		}
+	}
+}
+
+/// A bar with no value, sliding like the Mac's: iOS draws a linear `ProgressView` without a value as an empty, still track.
+private struct IndeterminateProgressBar: View {
+	private static let period: TimeInterval = 1.4
+	/// Share of the track taken by the sliding part.
+	private static let segment = 0.35
+
+	var body: some View {
+		// Positioned from the date, so a redraw of the row (a new step or detail) doesn't restart the slide
+		TimelineView(.animation) { context in
+			GeometryReader { geometry in
+				let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period
+
+				Capsule()
+					.fill(.tint)
+					.frame(width: geometry.size.width * Self.segment)
+					.offset(x: geometry.size.width * ((1 + Self.segment) * phase - Self.segment))
+			}
+		}
+		.frame(height: 4)
+		.background(.quaternary)
+		.clipShape(Capsule())
+		.accessibilityRepresentation {
+			ProgressView()
 		}
 	}
 }
