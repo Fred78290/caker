@@ -49,8 +49,22 @@ struct CertificatesView: View {
 					}
 				}.frame(width: geom.size.width, height: geom.size.height)
 			} else {
-				List(self.certificates, selection: $navigationModel.selectedCertificate) { certificate in
+				// `id: \.self`: the selection is a record, and `List` only selects rows whose ID has the selection's type
+				List(self.certificates, id: \.self, selection: $navigationModel.selectedCertificate) { certificate in
 					self.row(certificate)
+				}
+				.contextMenu(forSelectionType: ClientCertificateRecord.self) { selection in
+					if let certificate = selection.first {
+						Button("Renew…", systemImage: "arrow.triangle.2.circlepath") {
+							self.creation = .init(renewing: certificate)
+						}
+
+						Button("Delete…", systemImage: "trash", role: .destructive) {
+							Self.confirmAndDelete(certificate) {
+								self.refresh()
+							}
+						}
+					}
 				}
 				.listStyle(.inset(alternatesRowBackgrounds: true))
 				.frame(size: geom.size)
@@ -147,17 +161,6 @@ struct CertificatesView: View {
 		}
 		.padding(.vertical, 4)
 		.contentShape(Rectangle())
-		.contextMenu {
-			Button("Renew…", systemImage: "arrow.triangle.2.circlepath") {
-				self.creation = .init(renewing: certificate)
-			}
-
-			Button("Delete…", systemImage: "trash", role: .destructive) {
-				Self.confirmAndDelete(certificate) {
-					self.refresh()
-				}
-			}
-		}
 	}
 
 	private func actionIcon(_ systemName: String, color: Color) -> some View {
@@ -214,6 +217,11 @@ struct CertificatesView: View {
 				DispatchQueue.main.async {
 					if self.certificates != certificates {
 						self.certificates = certificates
+					}
+
+					// Deleted here or by another client: the Delete button must not stay on it
+					if let selected = self.navigationModel.selectedCertificate, certificates.contains(selected) == false {
+						self.navigationModel.selectedCertificate = nil
 					}
 
 					self.loadError = nil
