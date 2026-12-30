@@ -87,6 +87,26 @@ public struct BuildHandler {
 		}
 	}
 
+	/// Held by the build writing into a VM's final folder, so that no other one of that name does: nil when one
+	/// already is, in this process or another.
+	static func lockFinalLocation(_ location: VMLocation, runMode: Utils.RunMode) throws -> FileLock? {
+		let directory = try Home(runMode: runMode).temporaryDirectory
+		let lockURL = directory.appendingPathComponent("\(location.rootURL.lastPathComponent).lock", isDirectory: false)
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+		// O_EXCL never replaces an existing file: every build locks the same one
+		let created = open(lockURL.path(percentEncoded: false), O_WRONLY | O_CREAT | O_EXCL, 0o600)
+
+		if created >= 0 {
+			close(created)
+		}
+
+		let lock = try FileLock(lockURL: lockURL)
+
+		return try lock.trylock() ? lock : nil
+	}
+
 	public static func build(options: BuildOptions, runMode: Utils.RunMode, queue: DispatchQueue? = nil, progressHandler: @escaping ProgressObserver.BuildProgressHandler) async -> BuildedReply {
 		if options.name.count > URL.maxVirtualMachineNameLength {
 			return BuildedReply(name: options.name, builded: false, reason: String(localized: "Virtual machine name \(String(options.name)) is limited to \(URL.maxVirtualMachineNameLength) characters"))
@@ -126,6 +146,20 @@ public struct BuildHandler {
 			let location = storageLocation.location(options.name)
 			let tempVMLocation = directLocation ? location : try VMLocation.tempDirectory(options.identifier, runMode: runMode)
 			let tmpVMDirLock: FileLock?
+			var finalLocationLock: FileLock? = nil
+
+			if directLocation {
+				guard let lock = try lockFinalLocation(location, runMode: runMode) else {
+					return BuildedReply(name: options.name, builded: false, reason: String(format: String(localized: "VM %@ is already being built"), options.name))
+				}
+
+				finalLocationLock = lock
+
+				// Another build may have finished since the first check
+				if storageLocation.exists(options.name) {
+					return BuildedReply(name: options.name, builded: false, reason: String(localized: "VM already exists"))
+				}
+			}
 
 			// Only then is it this build's to remove
 			let createdHere = directLocation && FileManager.default.fileExists(atPath: tempVMLocation.rootURL.path(percentEncoded: false)) == false
@@ -148,6 +182,9 @@ public struct BuildHandler {
 				} else {
 					removeUnfinishedBuild(tempVMLocation, createdHere: createdHere)
 				}
+
+				// Only now: what was just removed must not have been another build's
+				try? finalLocationLock?.unlock()
 			}
 
 			try await withTaskCancellationHandler(

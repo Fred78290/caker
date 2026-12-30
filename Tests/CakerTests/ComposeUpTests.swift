@@ -307,6 +307,39 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertTrue(reply.reason.contains("compose-order-cache was replaced"), reply.reason)
 	}
 
+	func testCancellingKeepsTheRecordOfAVirtualMachineThatCannotBeRead() async throws {
+		let recorder = Recorder()
+
+		// While `db` builds, the `cache` this `up` has just built loses its disk
+		recorder.whileBuilding = { name in
+			guard name == "compose-order-db" else {
+				return
+			}
+
+			try? FileManager.default.removeItem(at: StorageLocation(runMode: .user).location("compose-order-cache").diskURL)
+			withUnsafeCurrentTask { $0?.cancel() }
+		}
+
+		let (status, reply) = await cancellableUp(ComposeFileDatabase.ComposeFileStatus(composeFile: stack()), recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertFalse(recorder.events.contains("delete compose-order-cache"), "\(recorder.events)")
+		XCTAssertEqual(status.installed.keys.sorted(), ["cache"])
+		XCTAssertTrue(reply.reason.contains("Failed to read VM compose-order-cache"), reply.reason)
+	}
+
+	func testOnlyOneBuildAtATimeWritesIntoAFinalLocation() throws {
+		let storage = StorageLocation(runMode: .user)
+		let first = try XCTUnwrap(BuildHandler.lockFinalLocation(storage.location("mac"), runMode: .user))
+
+		XCTAssertNil(try BuildHandler.lockFinalLocation(storage.location("mac"), runMode: .user))
+		XCTAssertNotNil(try BuildHandler.lockFinalLocation(storage.location("other"), runMode: .user))
+
+		try first.unlock()
+
+		XCTAssertNotNil(try BuildHandler.lockFinalLocation(storage.location("mac"), runMode: .user))
+	}
+
 	func testOnlyTheUnfinishedFolderThisBuildMadeIsRemoved() throws {
 		let storage = StorageLocation(runMode: .user)
 		let complete = try Self.makeVirtualMachine("complete", runMode: .user)

@@ -106,13 +106,18 @@ public struct ComposeHandler {
 			return operations.isRunning(location)
 		}
 
+		// Gone only once its folder is: a VM that is there but can't be read is reported, and stays for `rm`
+		func isGone(_ name: String) -> Bool {
+			FileManager.default.fileExists(atPath: storage.location(name).rootURL.path(percentEncoded: false)) == false
+		}
+
 		// Whether the VM of that name is still the one of `up`. What was done about one that isn't is in `rollback`.
 		func isOurs(_ name: String, _ instanceID: String) -> Bool {
-			guard let location = try? storage.find(name) else {
+			guard isGone(name) == false else {
 				return false
 			}
 
-			guard let config = try? location.loadConfig() else {
+			guard let location = try? storage.find(name), let config = try? location.loadConfig() else {
 				rollback.failures.append(String(format: String(localized: "Failed to read VM %@, it was left as it is"), name))
 
 				return false
@@ -157,7 +162,7 @@ public struct ComposeHandler {
 		}
 
 		for (serviceName, vmName, instanceID) in built.reversed() {
-			guard storage.exists(vmName) else {
+			guard isGone(vmName) == false else {
 				// Removed by someone else: nothing left to undo
 				compose.installed[serviceName] = nil
 				continue

@@ -297,6 +297,16 @@
         }
       }
     },
+    "VM %@ is already being built" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La VM %@ est déjà en cours de création"
+          }
+        }
+      }
+    },
     "VM %@ was replaced, it was left as it is" : {
       "localizations" : {
         "fr" : {
