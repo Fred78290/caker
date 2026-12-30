@@ -70,6 +70,8 @@ final class ComposeUpTests: XCTestCase {
 		var cancelAt: String? = nil
 		var running: Set<String> = []
 		var failingDelete: String? = nil
+		/// How the cloud-init of a VM ends, `finished` unless said otherwise.
+		var cloudInit: [String: ComposeHandler.CloudInitOutcome] = [:]
 
 		private func record(_ event: String) {
 			self.events.append(event)
@@ -110,6 +112,11 @@ final class ComposeUpTests: XCTestCase {
 					self.record("start \(location.name) \(built ? "new" : "existing")")
 
 					return StartedReply(name: location.name, ip: "", started: started, reason: started ? "" : "no IP")
+				},
+				waitCloudInit: { location, _, _ in
+					self.record("cloud-init \(location.name)")
+
+					return self.cloudInit[location.name] ?? .finished
 				},
 				isRunning: { self.running.contains($0.name) },
 				stop: { name, force, _ in
@@ -160,7 +167,9 @@ final class ComposeUpTests: XCTestCase {
 			recorder.events,
 			[
 				"build compose-order-cache", "build compose-order-db", "build compose-order-web",
-				"start compose-order-cache new", "start compose-order-db new", "start compose-order-web new",
+				"start compose-order-cache new", "cloud-init compose-order-cache",
+				"start compose-order-db new", "cloud-init compose-order-db",
+				"start compose-order-web new", "cloud-init compose-order-web",
 			])
 		XCTAssertEqual(status.installed.keys.sorted(), ["cache", "db", "web"])
 	}
@@ -261,8 +270,10 @@ final class ComposeUpTests: XCTestCase {
 			recorder.events,
 			[
 				"build compose-order-web",
-				"start compose-order-cache existing", "start compose-order-db existing", "start compose-order-web new",
-				"stop compose-order-cache graceful",
+				"start compose-order-cache existing", "cloud-init compose-order-cache",
+				"start compose-order-db existing", "cloud-init compose-order-db",
+				"start compose-order-web new",
+				"stop compose-order-cache forced",
 				"stop compose-order-web forced", "delete compose-order-web",
 			])
 		XCTAssertEqual(after.installed.keys.sorted(), ["cache", "db"])
@@ -475,7 +486,7 @@ final class ComposeUpTests: XCTestCase {
 			}
 		}
 
-		XCTAssertEqual(steps.count, 6, "\(steps)")
+		XCTAssertEqual(steps.count, 9, "\(steps)")
 		XCTAssertTrue(steps.first?.contains("cache") == true, "\(steps)")
 		XCTAssertTrue(steps.last?.contains("web") == true, "\(steps)")
 	}
@@ -586,7 +597,9 @@ final class ComposeUpTests: XCTestCase {
 			recorder.events,
 			[
 				"build compose-order-db", "build compose-order-web",
-				"start compose-order-cache existing", "start compose-order-db new", "start compose-order-web new",
+				"start compose-order-cache existing", "cloud-init compose-order-cache",
+				"start compose-order-db new", "cloud-init compose-order-db",
+				"start compose-order-web new", "cloud-init compose-order-web",
 			])
 	}
 
@@ -622,6 +635,152 @@ final class ComposeUpTests: XCTestCase {
 
 		XCTAssertTrue(reply.reason.contains("compose-order-cache"), reply.reason)
 		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-db new", "start compose-order-web new"])
+	}
+
+	// MARK: - Cloud-init
+
+	func testAServiceWhoseCloudInitDoesNotEndHoldsTheNextOnesBack() async {
+		for outcome in [ComposeHandler.CloudInitOutcome.timedOut, .stopped, .unreachable] {
+			var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+			let recorder = Recorder()
+
+			recorder.cloudInit["compose-order-cache"] = outcome
+
+			let reply = await up(&status, recorder)
+
+			XCTAssertFalse(reply.success, "\(outcome)")
+			XCTAssertTrue(reply.reason.contains("compose-order-cache"), reply.reason)
+			XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-cache new"], "\(outcome)")
+
+			for service in ["cache", "db", "web"] {
+				try? FileManager.default.removeItem(at: StorageLocation(runMode: .user).location("compose-order-\(service)").rootURL)
+			}
+		}
+	}
+
+	func testCloudInitErrorsAreReportedButDoNotStopUp() async {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+
+		recorder.cloudInit["compose-order-db"] = .failed
+
+		let reply = await up(&status, recorder)
+
+		XCTAssertTrue(reply.success, reply.reason)
+		XCTAssertTrue(reply.reason.contains("cloud-init-output.log"), reply.reason)
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }.count, 3)
+	}
+
+	func testASilentAgentDoesNotHoldBackTheServicesAfterAnExistingVM() async throws {
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+		let recorder = Recorder()
+
+		try Self.makeVirtualMachine("compose-order-cache", runMode: .user)
+		status.installed["cache"] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-order-cache")
+		recorder.cloudInit["compose-order-cache"] = .unreachable
+
+		let reply = await up(&status, recorder)
+
+		XCTAssertTrue(reply.success, reply.reason)
+		XCTAssertTrue(reply.reason.contains("compose-order-cache"), reply.reason)
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }.count, 3)
+	}
+
+	func testCancellingDuringCloudInitUndoesUp() async {
+		let recorder = Recorder()
+
+		recorder.cancelAt = "cloud-init compose-order-cache"
+
+		let (status, reply) = await cancellableUp(ComposeFileDatabase.ComposeFileStatus(composeFile: stack()), recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-cache new"])
+		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("delete") }.count, 3)
+		XCTAssertTrue(status.installed.isEmpty)
+	}
+
+	private func wait(_ states: [String?], timeout: TimeInterval = 5, unanswered: TimeInterval = 5, running: Bool = true) async -> ComposeHandler.CloudInitOutcome {
+		var states = states
+
+		return await ComposeHandler.waitCloudInit(unansweredTimeout: unanswered, timeout: timeout, interval: 0.01, isRunning: { running }) {
+			let state = states.count > 1 ? states.removeFirst() : states[0]
+
+			guard let state else {
+				throw ServiceError("no agent")
+			}
+
+			return state
+		}
+	}
+
+	func testTheWaitForCloudInitLastsUntilItEnds() async {
+		let finished = await wait(["running\n", nil, "running\n", "done\n"])
+		let none = await wait(["none\n"])
+		let failed = await wait(["running\n", "error\n"])
+		let unreachable = await wait([nil], unanswered: 0.05)
+		let timedOut = await wait(["running"], timeout: 0.05)
+		let stopped = await wait(["running"], running: false)
+		let cancelled = await Task {
+			withUnsafeCurrentTask { $0?.cancel() }
+
+			return await self.wait(["running"])
+		}.value
+
+		XCTAssertEqual(finished, .finished)
+		XCTAssertEqual(none, .finished)
+		XCTAssertEqual(failed, .failed)
+		XCTAssertEqual(unreachable, .unreachable)
+		XCTAssertEqual(timedOut, .timedOut)
+		XCTAssertEqual(stopped, .stopped)
+		XCTAssertEqual(cancelled, .cancelled)
+	}
+
+	/// The script the guest runs, with a stand-in `cloud-init`.
+	func testTheGuestSaysWhereCloudInitIs() throws {
+		let tool = self.home.appendingPathComponent("cloud-init")
+		let result = self.home.appendingPathComponent("result.json")
+
+		/// `errors` is the list the result file holds once the boot is over, nil while it isn't.
+		func ask(_ status: String?, errors: String?) throws -> String {
+			try? FileManager.default.removeItem(at: tool)
+			try? FileManager.default.removeItem(at: result)
+
+			if let status {
+				try "#!/bin/sh\necho 'status: \(status)'\n".write(to: tool, atomically: true, encoding: .utf8)
+				try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path(percentEncoded: false))
+			}
+
+			if let errors {
+				try "{\n \"v1\": {\n  \"datasource\": \"NoCloud\",\n  \"errors\": \(errors)\n }\n}\n".write(to: result, atomically: true, encoding: .utf8)
+			}
+
+			let process = Process()
+			let output = Pipe()
+
+			process.executableURL = URL(fileURLWithPath: "/bin/sh")
+			process.arguments = ["-c", ComposeHandler.cloudInitProbe(resultPath: result.path(percentEncoded: false))]
+			process.environment = ["PATH": "\(self.home.path(percentEncoded: false)):/usr/bin:/bin"]
+			process.standardOutput = output
+			try process.run()
+
+			let data = output.fileHandleForReading.readDataToEndOfFile()
+
+			process.waitUntilExit()
+
+			return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+		}
+
+		let failure = "[\n   \"('scripts_user', RuntimeError())\"\n  ]"
+
+		XCTAssertEqual(try ask(nil, errors: nil), "none")
+		XCTAssertEqual(try ask("disabled", errors: nil), "none")
+		XCTAssertEqual(try ask("running", errors: nil), "running")
+		XCTAssertEqual(try ask("done", errors: nil), "running", "between two stages")
+		XCTAssertEqual(try ask("error", errors: nil), "running", "errors can be reported before the end")
+		XCTAssertEqual(try ask("done", errors: "[]"), "done")
+		XCTAssertEqual(try ask("degraded done", errors: "[]"), "done")
+		XCTAssertEqual(try ask("error", errors: failure), "error")
+		XCTAssertEqual(try ask("running", errors: failure), "error", "the status can lag behind the result file")
 	}
 
 	// MARK: - `.app` mode

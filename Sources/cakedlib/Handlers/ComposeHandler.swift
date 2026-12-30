@@ -7,11 +7,14 @@
 
 import CakeAgentLib
 import Foundation
+import GRPC
 import GRPCLib
 import Yams
 
 public struct ComposeHandler {
 	public static let defaultTimeout: Int = 300
+	/// How long `up` lets the cloud-init of one service run: it installs packages, and may upgrade the whole guest.
+	static let cloudInitTimeout: TimeInterval = 1800
 
 	// "default" is deliberately not in this set — see `provisionNetworks` below, it now needs to
 	// resolve/validate to caker's own default bridged interface rather than being skipped outright.
@@ -23,6 +26,10 @@ public struct ComposeHandler {
 		var build: (BuildOptions, Utils.RunMode, @escaping ProgressObserver.BuildProgressHandler) async -> BuildedReply
 		/// `built` is true for a VM this `up` has just built.
 		var start: (_ location: VMLocation, _ built: Bool, _ waitIPTimeout: Int, _ runMode: Utils.RunMode) -> StartedReply
+		/// Returns once the cloud-init of a started VM has ended. `unansweredTimeout` is how long its agent may stay silent.
+		var waitCloudInit: (_ location: VMLocation, _ unansweredTimeout: Int, _ runMode: Utils.RunMode) async -> CloudInitOutcome = { location, unansweredTimeout, runMode in
+			await ComposeHandler.waitCloudInit(location: location, unansweredTimeout: unansweredTimeout, runMode: runMode)
+		}
 		// What undoing a cancelled `up` does with a VM
 		var isRunning: (_ location: VMLocation) -> Bool = { $0.status.isRunning }
 		var stop: (_ name: String, _ force: Bool, _ runMode: Utils.RunMode) -> StoppedObject = { name, force, runMode in
@@ -43,17 +50,123 @@ public struct ComposeHandler {
 
 					// A cancelled `up` deletes this VM, so there is no reason to let it finish booting.
 					return VMLocation.$stopsIPWaitWhenCancelled.withValue(true) {
-						StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+						StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .service, gcd: false, recoveryMode: false, runMode: runMode)
 					}
 				}
 
-				return StartHandler.startVM(location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+				return StartHandler.startVM(location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .service, gcd: false, recoveryMode: false, runMode: runMode)
 			}
 		)
 	}
 
+	// MARK: - Cloud-init
+
+	enum CloudInitOutcome: Equatable {
+		/// Ended, or there is none to wait for.
+		case finished
+		/// Ended, but reported errors.
+		case failed
+		/// Its agent didn't tell.
+		case unreachable
+		case timedOut
+		case stopped
+		case cancelled
+	}
+
+	/// What the guest is asked: `running`, `done`, `error` or `none`. `cloud-init status` alone can report `done`
+	/// between two stages, so only the result file written at the end of the last one means this boot is over, and its
+	/// list of errors says how it went: a status read apart from it could still be the one of the running boot.
+	static func cloudInitProbe(resultPath: String = "/run/cloud-init/result.json") -> String {
+		"""
+		command -v cloud-init >/dev/null 2>&1 || { echo none; exit 0; }
+		if [ -f '\(resultPath)' ]; then
+			if tr -d ' \\n' < '\(resultPath)' | grep -q '"errors":\\[\\]'; then echo done; else echo error; fi
+		elif cloud-init status 2>/dev/null | grep -q '^status: *disabled'; then echo none
+		else echo running
+		fi
+		"""
+	}
+
+	/// Asks `probe` until cloud-init has ended. It throws while the agent doesn't answer.
+	static func waitCloudInit(unansweredTimeout: TimeInterval, timeout: TimeInterval = cloudInitTimeout, interval: TimeInterval = 3, isRunning: () -> Bool, probe: () async throws -> String) async -> CloudInitOutcome {
+		let start = Date()
+		var answered = start
+
+		while Task.isCancelled == false {
+			if isRunning() == false {
+				return .stopped
+			}
+
+			do {
+				let state = try await probe().trimmingCharacters(in: .whitespacesAndNewlines)
+
+				answered = Date()
+
+				switch state {
+				case "done", "none":
+					return .finished
+				case "error":
+					return .failed
+				default:
+					break
+				}
+			} catch {
+				Logger("ComposeHandler").debug("Cloud-init state not read: \(error)")
+
+				if Date().timeIntervalSince(answered) >= unansweredTimeout {
+					return .unreachable
+				}
+			}
+
+			if Date().timeIntervalSince(start) >= timeout {
+				return .timedOut
+			}
+
+			try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+		}
+
+		return .cancelled
+	}
+
+	private static func waitCloudInit(location: VMLocation, unansweredTimeout: Int, runMode: Utils.RunMode) async -> CloudInitOutcome {
+		guard let config = try? location.loadConfig() else {
+			return .unreachable
+		}
+
+		// Neither macOS nor Windows guests have it, nor an ISO installed by hand
+		guard config.os == .linux && config.isWindowsGuest == false && config.useCloudInit else {
+			return .finished
+		}
+
+		guard config.agent else {
+			return .unreachable
+		}
+
+		let script = cloudInitProbe()
+
+		return await waitCloudInit(unansweredTimeout: TimeInterval(unansweredTimeout), isRunning: { location.status.isRunning }) {
+			// The call blocks its thread until the guest answers
+			try await withCheckedThrowingContinuation { continuation in
+				DispatchQueue.global().async {
+					continuation.resume(
+						with: Result {
+							let connection = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: location, timeout: 10, runMode: runMode, retries: .upTo(1))
+							let reply = try connection.run(command: script, callOptions: CallOptions(timeLimit: .timeout(.seconds(10))))
+
+							guard reply.exitCode == 0 else {
+								throw ServiceError(String(decoding: reply.stderr, as: UTF8.self))
+							}
+
+							return String(decoding: reply.stdout, as: UTF8.self)
+						})
+				}
+			}
+		}
+	}
+
 	/// Provisions missing compose networks, builds every service's VM that doesn't exist yet, then starts them
-	/// all in depends_on order: nothing starts until everything is built.
+	/// all in depends_on order: nothing starts until everything is built, and a service only once the cloud-init
+	/// of the previous one has ended.
 	///
 	/// Cancelling the task that runs it undoes what it did: the VMs it built are stopped and deleted, the ones it
 	/// only started are stopped and kept.
@@ -92,8 +205,9 @@ public struct ComposeHandler {
 		}
 	}
 
-	/// Stops the VMs in `started`, then stops and deletes the ones in `built`, each in reverse start order. A VM is
-	/// only touched while it still has the instance ID `up` saw.
+	/// Stops the VMs in `started`, then stops and deletes the ones in `built`, each in reverse start order. Every
+	/// stop is forced: a cancel doesn't wait for guests that are still booting. A VM is only touched while it still
+	/// has the instance ID `up` saw.
 	private static func rollback(built: [(serviceName: String, vmName: String, instanceID: String)], started: [(vmName: String, instanceID: String)], compose: inout ComposeFileDatabase.ComposeFileStatus, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: ProgressObserver.BuildProgressHandler) -> Rollback {
 		let storage = StorageLocation(runMode: runMode)
 		var rollback = Rollback()
@@ -133,16 +247,16 @@ public struct ComposeHandler {
 		}
 
 		// Returns why the VM is still running, nil once it isn't
-		func stop(_ name: String, force: Bool) -> String? {
+		func stop(_ name: String) -> String? {
 			guard isRunning(name) else {
 				return nil
 			}
 
 			progressHandler(.step(String(format: String(localized: "Cancelling: stopping %@"), name)))
 
-			let result = operations.stop(name, force, runMode)
+			let result = operations.stop(name, true, runMode)
 
-			if result.stopped && waitUntilStopped([name], timeout: force ? 15 : 120, isRunning: isRunning).isEmpty {
+			if result.stopped && waitUntilStopped([name], timeout: 15, isRunning: isRunning).isEmpty {
 				return nil
 			}
 
@@ -154,7 +268,7 @@ public struct ComposeHandler {
 				continue
 			}
 
-			if let failure = stop(name, force: false) {
+			if let failure = stop(name) {
 				rollback.failures.append(failure)
 			} else {
 				rollback.stopped.append(name)
@@ -177,8 +291,7 @@ public struct ComposeHandler {
 				continue
 			}
 
-			// Forced: nothing in a VM that is about to be deleted is worth a clean shutdown
-			if let failure = stop(vmName, force: true) {
+			if let failure = stop(vmName) {
 				rollback.failures.append(failure)
 				continue
 			}
@@ -352,6 +465,43 @@ public struct ComposeHandler {
 
 				if reply.started == false {
 					return ComposeReplyUp(name: appName, success: false, reason: String(format: String(localized: "Compose failed to start %@, %@"), serviceName, reply.reason))
+				}
+
+				// An IP only says the guest has booted: what it installs and configures is done when cloud-init ends
+				progressHandler(.step(String(format: String(localized: "Waiting for cloud-init of service %@"), serviceName)))
+
+				let cloudInit = await operations.waitCloudInit(location, waitIPTimeout, runMode)
+
+				if Task.isCancelled {
+					return cancelled(&compose)
+				}
+
+				let failure: String?
+
+				switch cloudInit {
+				case .finished, .cancelled:
+					failure = nil
+				case .failed:
+					warning.append(String(format: String(localized: "Service %@: cloud-init ended with errors, see /var/log/cloud-init-output.log in the VM %@"), serviceName, vmName))
+					failure = nil
+				case .unreachable:
+					let reason = String(format: String(localized: "Service %@: the agent of the VM %@ didn't answer, the end of cloud-init is unknown"), serviceName, vmName)
+
+					// A VM that already existed was set up before: it isn't a reason to hold the others back
+					if built {
+						failure = reason
+					} else {
+						warning.append(reason)
+						failure = nil
+					}
+				case .timedOut:
+					failure = String(format: String(localized: "Service %@: cloud-init of the VM %@ is still running after %ld minutes"), serviceName, vmName, Int(Self.cloudInitTimeout / 60))
+				case .stopped:
+					failure = String(format: String(localized: "Service %@: the VM %@ stopped before the end of cloud-init"), serviceName, vmName)
+				}
+
+				if let failure {
+					return ComposeReplyUp(name: appName, success: false, reason: (warning + [failure]).joined(separator: "\n"))
 				}
 
 				if built == false && changedServices.contains(serviceName) {

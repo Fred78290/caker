@@ -241,6 +241,13 @@ Quand `user`/`password` sont omis, l'invité est créé avec `admin`/`admin`.
 
 Crée les VM qui manquent, puis démarre les services dans l'ordre de `depends_on` : aucune VM n'est démarrée tant qu'elles ne sont pas toutes construites.
 
+Un service n'est démarré qu'une fois **cloud-init terminé** dans la VM du précédent (et pas seulement son IP connue) : ses `packages` et `post_commands` ont alors été exécutés, sauf dans les cas ci-dessous. `up` attend aussi la fin du dernier.
+
+- Si cloud-init se termine avec des erreurs, une partie de ce travail a pu échouer : `up` continue et le signale dans son message (voir `/var/log/cloud-init-output.log` dans la VM).
+- Si cloud-init tourne encore après 30 minutes, si la VM s'arrête, ou si l'agent d'une VM nouvellement construite ne répond pas pendant la durée de `--wait-ip-timeout`, `up` échoue et les services suivants ne sont pas démarrés.
+- Pour une VM qui existait déjà et dont l'agent ne répond pas, la fin de cloud-init reste inconnue : `up` le signale et continue.
+- Les VM sans cloud-init (macOS, Windows, ISO installée à la main) ne sont pas attendues.
+
 ```
 cakectl compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
 caked    compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
@@ -264,10 +271,10 @@ Le fichier lu par `up` remplace la définition enregistrée pour ce projet, donc
 Un `up` en cours peut être annulé. Il défait alors ce qu'il a fait :
 
 - les VM qu'il a **créées** sont arrêtées et **supprimées** ;
-- les VM qui existaient déjà et qu'il a **démarrées** sont arrêtées, et conservées ;
+- les VM qui existaient déjà et qu'il a **démarrées** sont arrêtées de force (comme `stop --force`), et conservées ;
 - les VM qui tournaient déjà avant lui restent en marche.
 
-Le registre des projets revient à son état précédent (un nouveau projet n'est pas enregistré). Si une VM ne peut pas être arrêtée ou supprimée, elle reste dans le projet et le message le dit : `compose rm --stop` la retire. L'annulation prend effet tout de suite pendant une construction ou le démarrage d'une VM créée par ce `up` ; pendant le démarrage d'une VM existante, elle attend qu'il se termine pour arrêter la VM proprement.
+Le registre des projets revient à son état précédent (un nouveau projet n'est pas enregistré). Si une VM ne peut pas être arrêtée ou supprimée, elle reste dans le projet et le message le dit : `compose rm --stop` la retire. L'annulation prend effet tout de suite pendant une construction ou le démarrage d'une VM créée par ce `up` ; pendant le démarrage d'une VM existante, elle attend qu'il se termine pour arrêter la VM. L'arrêt forcé équivaut à couper le courant : ce que la VM n'avait pas encore écrit sur son disque est perdu.
 
 Pour annuler :
 
@@ -771,6 +778,13 @@ When `user`/`password` are omitted, the guest is created with `admin`/`admin`.
 
 Create the missing VMs, then start the services in `depends_on` order: no VM is started until all of them are built.
 
+A service is started only once **cloud-init has ended** in the VM of the previous one (not merely once its IP is known): its `packages` and `post_commands` have then run, except in the cases below. `up` waits for the last one too.
+
+- If cloud-init ends with errors, part of that work may have failed: `up` goes on and says so in its output (see `/var/log/cloud-init-output.log` in the VM).
+- If cloud-init is still running after 30 minutes, if the VM stops, or if the agent of a newly built VM stays silent for the `--wait-ip-timeout` duration, `up` fails and the next services are not started.
+- For a VM that already existed and whose agent stays silent, the end of cloud-init is unknown: `up` says so and goes on.
+- VMs without cloud-init (macOS, Windows, a hand-installed ISO) are not waited for.
+
 ```
 cakectl compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
 caked    compose up [-f <file> | -n <name>] [--wait-ip-timeout <seconds>] [services...]
@@ -794,10 +808,10 @@ The file `up` reads replaces the definition registered for that project, so a se
 A running `up` can be cancelled. It then undoes what it did:
 
 - the VMs it **created** are stopped and **deleted**;
-- the VMs that already existed and that it **started** are stopped, and kept;
+- the VMs that already existed and that it **started** are force-stopped (like `stop --force`), and kept;
 - the VMs that were running before it keep running.
 
-The project registry goes back to what it was (a new project is not registered). A VM that can't be stopped or deleted stays in the project and the message says so: `compose rm --stop` removes it. The cancel takes effect at once during a build or during the start of a VM this `up` created; while an existing VM is starting, it waits for that to end, to stop the VM cleanly.
+The project registry goes back to what it was (a new project is not registered). A VM that can't be stopped or deleted stays in the project and the message says so: `compose rm --stop` removes it. The cancel takes effect at once during a build or during the start of a VM this `up` created; while an existing VM is starting, it waits for that to end, then stops the VM. A forced stop is like cutting the power: what the VM had not yet written to its disk is lost.
 
 To cancel:
 
