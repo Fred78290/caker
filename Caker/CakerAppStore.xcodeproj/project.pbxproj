@@ -727,6 +727,7 @@
 		9BE7F1B3302CCAB50006F53F /* ProvisionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BE7F1B2302CCAB50006F53F /* ProvisionOptions.swift */; };
 		9BEAA2462F38FCEE005ACC9D /* ProgressObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAA2452F38FCEE005ACC9D /* ProgressObserver.swift */; };
 		9BEAA4302F3D022A005ACC9D /* FileMonitor in Frameworks */ = {isa = PBXBuildFile; productRef = 9BEAA42F2F3D022A005ACC9D /* FileMonitor */; };
+		9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 9BC0DE012FF0000000A1B2C3 /* SwiftTerm */; };
 		9BEBC6CE2DF4400A0092B196 /* ExecuteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B72DF4400A0092B196 /* ExecuteHandler.swift */; };
 		9BEBC6CF2DF4400A0092B196 /* WaitIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B02DF4400A0092B196 /* WaitIP.swift */; };
 		9BEBC6D12DF4400A0092B196 /* LaunchHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6BA2DF4400A0092B196 /* LaunchHandler.swift */; };
@@ -2376,6 +2377,7 @@
 				9BEBC8032DF440BF0092B196 /* CakeAgentLib in Frameworks */,
 				9BB1492A2EC876640094D950 /* ContainerizationIO in Frameworks */,
 				9BEAA4302F3D022A005ACC9D /* FileMonitor in Frameworks */,
+				9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */,
 				9BEBC7DD2DF440BF0092B196 /* GRPC in Frameworks */,
 				9BEBC7E32DF440BF0092B196 /* NIOCore in Frameworks */,
 				9BEBC7BD2DF440BF0092B196 /* AsyncAlgorithms in Frameworks */,
@@ -4146,6 +4148,7 @@
 				9BB149292EC876640094D950 /* ContainerizationIO */,
 				9B3C92402EE2F19A00FA8D28 /* RoyalVNCKitStatic */,
 				9BEAA42F2F3D022A005ACC9D /* FileMonitor */,
+				9BC0DE012FF0000000A1B2C3 /* SwiftTerm */,
 				9BC1F9992F6D475800A83B33 /* Subprocess */,
 				9BCE820E3074DD6500414C1F /* Gzip */,
 			);
@@ -6777,6 +6780,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9BD2F3A1301DDA6200DF99FE /* XCRemoteSwiftPackageReference "LogManager" */;
 			productName = LogManager;
+		};
+		9BC0DE012FF0000000A1B2C3 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9B91237F2E29253A006DD682 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
 		};
 		9BEAA42F2F3D022A005ACC9D /* FileMonitor */ = {
 			isa = XCSwiftPackageProductDependency;
