@@ -16,6 +16,19 @@ import SwiftUI
 final class ComposeUpProgressStore {
 	static let shared = ComposeUpProgressStore()
 
+	/// A project of one service: another one can have a project of the same name.
+	struct Key: Hashable {
+		let service: String
+		let project: String
+	}
+
+	/// `project` on the service the app is connected to now. An `up` keeps the key it started with.
+	func key(_ project: String) -> Key {
+		let connection = AppState.shared.connectionManager
+
+		return Key(service: "\(connection.connectionMode) \(connection.serviceURL?.absoluteString ?? "")", project: project)
+	}
+
 	struct State: Equatable {
 		var step = String(localized: "Starting compose project…")
 		var detail = ""
@@ -23,11 +36,11 @@ final class ComposeUpProgressStore {
 		var cancelling = false
 	}
 
-	private(set) var states: [String: State] = [:]
-	@ObservationIgnored private var ups: [String: Task<ComposeReplyUp, Error>] = [:]
+	private(set) var states: [Key: State] = [:]
+	@ObservationIgnored private var ups: [Key: Task<ComposeReplyUp, Error>] = [:]
 
 	/// Runs the `up` of `name` in a task that `cancel` can stop.
-	func run(_ name: String, _ up: @escaping () async throws -> ComposeReplyUp) async throws -> ComposeReplyUp {
+	func run(_ name: Key, _ up: @escaping () async throws -> ComposeReplyUp) async throws -> ComposeReplyUp {
 		let task = Task { try await up() }
 
 		self.ups[name] = task
@@ -40,7 +53,7 @@ final class ComposeUpProgressStore {
 	}
 
 	/// Asks the running `up` of `name` to stop and undo what it did: it then ends with its own reply.
-	func cancel(_ name: String) {
+	func cancel(_ name: Key) {
 		guard var state = self.states[name], state.cancelling == false, let task = self.ups[name] else {
 			return
 		}
@@ -56,7 +69,7 @@ final class ComposeUpProgressStore {
 
 	/// Marks `name` as coming up. Returns what to give `ComposeHandler.up`, nil when an `up` of the project
 	/// is already followed.
-	func begin(_ name: String) -> ComposeHandler.ProgressCallback? {
+	func begin(_ name: Key) -> ComposeHandler.ProgressCallback? {
 		guard self.states[name] == nil else {
 			return nil
 		}
@@ -73,11 +86,11 @@ final class ComposeUpProgressStore {
 		}
 	}
 
-	func end(_ name: String) {
+	func end(_ name: Key) {
 		self.states[name] = nil
 	}
 
-	private func report(_ progress: ComposeProgress, for name: String) {
+	private func report(_ progress: ComposeProgress, for name: Key) {
 		guard var state = self.states[name] else {
 			return
 		}
@@ -279,7 +292,8 @@ struct ComposeView: View {
 	@ViewBuilder
 	private func row(_ project: ComposeReplyList.ComposeInfo) -> some View {
 		let action = self.busyProjects[project.name] ?? .none
-		let progress = ComposeUpProgressStore.shared.states[project.name]
+		let upKey = ComposeUpProgressStore.shared.key(project.name)
+		let progress = ComposeUpProgressStore.shared.states[upKey]
 		let busy = action != .none || progress != nil
 
 		HStack(spacing: 12) {
@@ -308,7 +322,7 @@ struct ComposeView: View {
 
 				if let progress {
 					ComposeProgressView(state: progress) {
-						ComposeUpProgressStore.shared.cancel(project.name)
+						ComposeUpProgressStore.shared.cancel(upKey)
 					}
 				}
 			}
@@ -455,23 +469,24 @@ struct ComposeView: View {
 	static func start(_ project: ComposeReplyList.ComposeInfo, onDone: @escaping () -> Void, onCancel: (() -> Void)? = nil) {
 		let client = AppState.shared.connectionManager.serviceClient
 		let runMode = AppState.shared.connectionManager.connectionMode.runMode
+		let upKey = ComposeUpProgressStore.shared.key(project.name)
 
 		Task { @MainActor in
 			// Already coming up: a second `up` would race the first one.
-			guard let progress = ComposeUpProgressStore.shared.begin(project.name) else {
+			guard let progress = ComposeUpProgressStore.shared.begin(upKey) else {
 				onCancel?()
 				return
 			}
 
 			defer {
-				ComposeUpProgressStore.shared.end(project.name)
+				ComposeUpProgressStore.shared.end(upKey)
 			}
 
 			do {
-				let reply = try await ComposeUpProgressStore.shared.run(project.name) {
+				let reply = try await ComposeUpProgressStore.shared.run(upKey) {
 					try await ComposeHandler.up(client: client, name: project.name, runMode: runMode, progress: progress)
 				}
-				let cancelled = ComposeUpProgressStore.shared.states[project.name]?.cancelling == true
+				let cancelled = ComposeUpProgressStore.shared.states[upKey]?.cancelling == true
 
 				await MainActor.run {
 					if reply.success {

@@ -90,12 +90,16 @@ public struct BuildHandler {
 	/// Held by the build writing into a VM's final folder, so that no other one of that name does: nil when one
 	/// already is, in this process or another.
 	static func lockFinalLocation(_ location: VMLocation, runMode: Utils.RunMode) throws -> FileLock? {
-		let directory = try Home(runMode: runMode).temporaryDirectory
-		let lockURL = directory.appendingPathComponent("\(location.rootURL.lastPathComponent).lock", isDirectory: false)
+		try tryLock(location.rootURL.lastPathComponent, in: Home(runMode: runMode).temporaryDirectory)
+	}
+
+	/// The lock of `name` in `directory`, nil when it is already held, in this process or another.
+	static func tryLock(_ name: String, in directory: URL) throws -> FileLock? {
+		let lockURL = directory.appendingPathComponent("\(name).lock", isDirectory: false)
 
 		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-		// O_EXCL never replaces an existing file: every build locks the same one
+		// O_EXCL never replaces an existing file: everyone locks the same one
 		let created = open(lockURL.path(percentEncoded: false), O_WRONLY | O_CREAT | O_EXCL, 0o600)
 
 		if created >= 0 {

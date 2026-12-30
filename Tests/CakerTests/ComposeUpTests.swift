@@ -637,6 +637,24 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertEqual(recorder.events.filter { $0.hasPrefix("start") }, ["start compose-order-db new", "start compose-order-web new"])
 	}
 
+	func testAProjectComesUpOnlyOnceAtATime() async throws {
+		let database = try Home(runMode: .user).composeFileDatabase()
+		let recorder = Recorder()
+		let held = try XCTUnwrap(ComposeHandler.lock(project: "order", runMode: .user))
+		let refused = try await ComposeHandler.up(database: database, compose: stack(), replaceDefinition: true, services: [], waitIPTimeout: 1, runMode: .user, operations: recorder.operations)
+
+		XCTAssertFalse(refused.success)
+		XCTAssertTrue(refused.reason.contains("order"), refused.reason)
+		XCTAssertTrue(recorder.events.isEmpty, "\(recorder.events)")
+		XCTAssertNil(database.get("order"))
+
+		try held.unlock()
+
+		let reply = try await ComposeHandler.up(database: database, compose: stack(), replaceDefinition: true, services: [], waitIPTimeout: 1, runMode: .user, operations: recorder.operations)
+
+		XCTAssertTrue(reply.success, reply.reason)
+	}
+
 	// MARK: - Cloud-init
 
 	func testAServiceWhoseCloudInitDoesNotEndHoldsTheNextOnesBack() async {

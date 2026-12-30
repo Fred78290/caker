@@ -77,16 +77,18 @@ struct ComposeUp: AsyncGrpcParsableCommand {
 	}
 
 	private func up(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, callOptions: CallOptions?) async throws -> ComposeReplyUp {
-		let context = ProgressObserver.ProgressHandlerContext()
+		// One per step: it remembers the percentages already shown, and each download starts again
+		let context = Mutex(ProgressObserver.ProgressHandlerContext())
 		let reply = Mutex<ComposeReplyUp?>(nil)
 		let call = client.composeUp(request, callOptions: callOptions) { message in
 			switch message.current {
 			case .step(let step):
+				context.withLock { $0 = ProgressObserver.ProgressHandlerContext() }
 				ProgressObserver.progressHandler(.step(step))
 			case .substep(let substep):
 				ProgressObserver.progressHandler(.substep(substep))
 			case .progress(let fraction):
-				ProgressObserver.progressHandler(.progress(context, fraction))
+				ProgressObserver.progressHandler(.progress(context.withLock { $0 }, fraction))
 			case .up(let up):
 				reply.withLock { $0 = ComposeReplyUp(up) }
 			default:
@@ -100,8 +102,13 @@ struct ComposeUp: AsyncGrpcParsableCommand {
 			return try await ComposeReplyUp(client.compose(.with { $0.up = request }, callOptions: callOptions).response.get().compose.up)
 		}
 
-		guard status.isOk, let reply = reply.withLock({ $0 }) else {
+		guard status.isOk else {
 			throw status
+		}
+
+		// Not `status`: an OK one would exit with 0 and nothing done
+		guard let reply = reply.withLock({ $0 }) else {
+			throw ServiceError(String(localized: "The service gave no reply"))
 		}
 
 		return reply

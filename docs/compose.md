@@ -272,6 +272,8 @@ Avec `-n/--name`, `up` ne lit aucun fichier : il démarre le projet déjà enreg
 
 Le fichier lu par `up` remplace la définition enregistrée pour ce projet, donc un service **ajouté** au fichier depuis le dernier `up` est construit et démarré. Une VM déjà construite, elle, n'est jamais reconstruite : son matériel, son disque, son réseau et sa configuration cloud-init sont fixés à la création. Si la définition d'un tel service a changé, `up` se contente de le démarrer et l'indique dans son message — pour appliquer le changement, supprimez-le (`compose rm`) puis relancez `compose up`. De même, un service **retiré** du fichier garde sa VM (qui n'est plus atteinte par `down`/`rm`/`ps`, puisqu'ils parcourent la définition courante) et `up` le signale.
 
+Un seul `up` à la fois par projet : tant qu'il tourne, un second est refusé (`« <projet> » est déjà en cours de démarrage`).
+
 #### Annuler un `up`
 
 Un `up` en cours peut être annulé. Il défait alors ce qu'il a fait :
@@ -808,6 +810,8 @@ If a build fails, nothing is started. When `up` fails (building or starting), th
 With `-n/--name`, `up` reads no file: it starts the already-registered project as it is, leaving its registered definition untouched. This is what the **Start** actions in Caker.app's sidebar and menu bar do (with no `caked` service, the app does it by running the `caked compose up -n <name>` it embeds). The project must appear in `compose ls`, otherwise `up` fails with `compose <name> not found`.
 
 The file `up` reads replaces the definition registered for that project, so a service **added** to the file since the last `up` is built and started. A VM that is already built is never rebuilt, though: its hardware, disk, network and cloud-init configuration are fixed when it is created. If such a service's definition has changed, `up` only starts it and says so in its output — to apply the change, remove it (`compose rm`) and run `compose up` again. Likewise, a service **removed** from the file keeps its VM (which `down`/`rm`/`ps` no longer reach, since they walk the current definition) and `up` points that out.
+
+Only one `up` at a time per project: while it runs, a second one is refused (`"<project>" is already starting`).
 
 #### Cancelling `up`
 

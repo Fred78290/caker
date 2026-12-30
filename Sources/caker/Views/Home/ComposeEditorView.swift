@@ -39,7 +39,7 @@ struct ComposeEditorView: View {
 	@State private var showQuickAdd: Bool = false
 	@State private var validationTask: Task<Void, Never>? = nil
 	/// The project being saved, whose progress is shown.
-	@State private var savingProject: String? = nil
+	@State private var savingProject: ComposeUpProgressStore.Key? = nil
 
 	init(client: CakedServiceClient?, runMode: Utils.RunMode, existingProject: ComposeReplyList.ComposeInfo? = nil, initialText: String? = nil, templateName: String? = nil, onSaved: (() -> Void)? = nil) {
 		self.client = client
@@ -171,7 +171,7 @@ struct ComposeEditorView: View {
 				}
 			}
 			.withButtonStyle(.bordered)
-			.disabled(self.isSaving && ComposeUpProgressStore.shared.states[self.savingProject ?? ""]?.cancelling == true)
+			.disabled(self.isSaving && self.savingProject.flatMap { ComposeUpProgressStore.shared.states[$0] }?.cancelling == true)
 
 			Button {
 				self.save()
@@ -226,24 +226,26 @@ struct ComposeEditorView: View {
 			return
 		}
 
-		guard let progress = ComposeUpProgressStore.shared.begin(compose.name) else {
+		let upKey = ComposeUpProgressStore.shared.key(compose.name)
+
+		guard let progress = ComposeUpProgressStore.shared.begin(upKey) else {
 			alertError(String(localized: "Failed to start compose project"), String(format: String(localized: "\"%@\" is already starting"), compose.name))
 			return
 		}
 
 		self.isSaving = true
-		self.savingProject = compose.name
+		self.savingProject = upKey
 
 		Task { @MainActor in
 			defer {
-				ComposeUpProgressStore.shared.end(compose.name)
+				ComposeUpProgressStore.shared.end(upKey)
 			}
 
 			do {
-				let reply = try await ComposeUpProgressStore.shared.run(compose.name) {
+				let reply = try await ComposeUpProgressStore.shared.run(upKey) {
 					try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode, progress: progress)
 				}
-				let cancelled = ComposeUpProgressStore.shared.states[compose.name]?.cancelling == true
+				let cancelled = ComposeUpProgressStore.shared.states[upKey]?.cancelling == true
 
 				await MainActor.run {
 					self.isSaving = false

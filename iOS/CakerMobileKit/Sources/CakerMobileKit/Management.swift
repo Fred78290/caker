@@ -1339,20 +1339,21 @@ extension CakedConnection {
 
 			return try await call.value
 		} onCancel: {
-			let task = Task {
-				// Retried: the cancel can arrive before caked has registered the task
-				for _ in 0..<20 where finished.withLock({ $0 }) == false {
-					if (try? await self.cancelTask(id: taskID)) != nil {
-						return true
+			// Stored as it starts: the reply to the cancelled call looks for it
+			canceller.withLock { task in
+				task = Task {
+					// Retried: the cancel can arrive before caked has registered the task
+					for _ in 0..<20 where finished.withLock({ $0 }) == false {
+						if (try? await self.cancelTask(id: taskID)) != nil {
+							return true
+						}
+
+						try? await Task.sleep(for: .milliseconds(500))
 					}
 
-					try? await Task.sleep(for: .milliseconds(500))
+					return false
 				}
-
-				return false
 			}
-
-			canceller.withLock { $0 = task }
 		}
 
 		guard reply.success else {

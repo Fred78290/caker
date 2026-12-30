@@ -548,6 +548,14 @@ public struct ComposeHandler {
 	}
 
 	static func up(database: ComposeFileDatabase, compose: ComposeFile, replaceDefinition: Bool, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
+		guard let lock = try lock(project: compose.name, runMode: runMode) else {
+			return alreadyStarting(compose.name)
+		}
+
+		defer {
+			try? lock.unlock()
+		}
+
 		let registered = database.get(compose.name)
 		let previous = replaceDefinition ? database.get(compose.name) : nil
 		var status = statusForUp(database: database, compose: compose, replaceDefinition: replaceDefinition)
@@ -596,6 +604,14 @@ public struct ComposeHandler {
 	/// failure, so the next `up` doesn't try to re-create VMs that now exist. Behind the app's "Start" action
 	/// and `compose up -n <name>`; throws if no project is registered under `name`.
 	public static func up(database: ComposeFileDatabase, name: String, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
+		guard let lock = try lock(project: name, runMode: runMode) else {
+			return alreadyStarting(name)
+		}
+
+		defer {
+			try? lock.unlock()
+		}
+
 		guard var status = database.get(name) else {
 			throw ServiceError(String(format: String(localized: "compose %@ not found"), name))
 		}
@@ -615,6 +631,19 @@ public struct ComposeHandler {
 		}
 
 		return reply
+	}
+
+	/// Held for as long as a project comes up: two `up` of one project would undo and overwrite each other's work.
+	/// Nil when one already runs, in this process or another.
+	static func lock(project name: String, runMode: Utils.RunMode) throws -> FileLock? {
+		// Beside the registry it protects, not in `tmp`: the lock files stay
+		let directory = try Home(runMode: runMode).composeFileDb.deletingLastPathComponent().appendingPathComponent("compose-locks", isDirectory: true)
+
+		return try BuildHandler.tryLock(name.replacingOccurrences(of: "/", with: "%2F"), in: directory)
+	}
+
+	private static func alreadyStarting(_ name: String) -> ComposeReplyUp {
+		ComposeReplyUp(name: name, success: false, reason: String(format: String(localized: "\"%@\" is already starting"), name))
 	}
 
 	/// The registry after a cancelled `up`: as it was before, or with what could not be undone.
