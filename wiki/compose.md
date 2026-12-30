@@ -17,7 +17,7 @@ cakectl compose init
 # Éditer compose.yml, puis démarrer tous les services
 cakectl compose up
 
-# Vérifier le statut
+# Vérifier le statut (myapp : le `name:` de votre compose.yml)
 cakectl compose ps myapp
 
 # Arrêter tous les services
@@ -553,7 +553,7 @@ cakectl compose init
 # Edit compose.yml, then start all services
 cakectl compose up
 
-# Check status
+# Check status (myapp: the `name:` of your compose.yml)
 cakectl compose ps myapp
 
 # Stop all services
