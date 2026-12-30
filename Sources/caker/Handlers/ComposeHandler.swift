@@ -71,9 +71,36 @@ extension ComposeHandler {
 			}, progress: progress)
 	}
 
-	/// `up` through `caked`, with its progress when asked. A `caked` that predates `ComposeUp` only has the
-	/// silent `Compose` call.
+	/// `up` through `caked`. Cancelling the calling task cancels it there, and still returns its reply.
 	private static func up(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, progress: ProgressCallback?) async throws -> ComposeReplyUp {
+		var request = request
+		let taskID = UUID().uuidString
+		let finished = OSAllocatedUnfairLock(initialState: false)
+
+		request.taskID = taskID
+
+		return try await withTaskCancellationHandler {
+			defer {
+				finished.withLock { $0 = true }
+			}
+
+			return try await send(client: client, request: request, progress: progress)
+		} onCancel: {
+			Task.detached {
+				// Retried: the cancel can arrive before caked has registered the task
+				for _ in 0..<20 where finished.withLock({ $0 }) == false {
+					if let reply = try? await client.cancelTask(.with { $0.id = taskID }).response.get(), reply.tasks.cancelled.success {
+						return
+					}
+
+					try? await Task.sleep(for: .milliseconds(500))
+				}
+			}
+		}
+	}
+
+	/// With its progress when asked. A `caked` that predates `ComposeUp` only has the silent `Compose` call.
+	private static func send(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, progress: ProgressCallback?) async throws -> ComposeReplyUp {
 		if let progress {
 			let result = OSAllocatedUnfairLock<ComposeReplyUp?>(initialState: nil)
 			let call = client.composeUp(request) { message in
@@ -226,10 +253,27 @@ extension ComposeHandler {
 			arguments.append(contentsOf: services)
 		}
 
+		// Cancelling `up` is asking the child to, then waiting for it to have undone what it did
+		let cancelFile = replyFile.deletingPathExtension().appendingPathExtension("cancel")
+
+		if command == "up" {
+			arguments.insert("--cancel-file=\(cancelFile.path(percentEncoded: false))", at: 2)
+		}
+
+		defer {
+			try? FileManager.default.removeItem(at: cancelFile)
+		}
+
 		var launchError: Error? = nil
 
 		do {
-			try await run(executable ?? Bundle.main.caked(), command: command, arguments: arguments, runMode: runMode)
+			try await withTaskCancellationHandler {
+				try await run(executable ?? Bundle.main.caked(), command: command, arguments: arguments, runMode: runMode)
+			} onCancel: {
+				if command == "up" {
+					_ = FileManager.default.createFile(atPath: cancelFile.path(percentEncoded: false), contents: nil)
+				}
+			}
 		} catch {
 			launchError = error
 		}

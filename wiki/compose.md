@@ -259,6 +259,24 @@ Avec `-n/--name`, `up` ne lit aucun fichier : il démarre le projet déjà enreg
 
 Le fichier lu par `up` remplace la définition enregistrée pour ce projet, donc un service **ajouté** au fichier depuis le dernier `up` est construit et démarré. Une VM déjà construite, elle, n'est jamais reconstruite : son matériel, son disque, son réseau et sa configuration cloud-init sont fixés à la création. Si la définition d'un tel service a changé, `up` se contente de le démarrer et l'indique dans son message — pour appliquer le changement, supprimez-le (`compose rm`) puis relancez `compose up`. De même, un service **retiré** du fichier garde sa VM (qui n'est plus atteinte par `down`/`rm`/`ps`, puisqu'ils parcourent la définition courante) et `up` le signale.
 
+#### Annuler un `up`
+
+Un `up` en cours peut être annulé. Il défait alors ce qu'il a fait :
+
+- les VM qu'il a **créées** sont arrêtées et **supprimées** ;
+- les VM qui existaient déjà et qu'il a **démarrées** sont arrêtées, et conservées ;
+- les VM qui tournaient déjà avant lui restent en marche.
+
+Le registre des projets revient à son état précédent (un nouveau projet n'est pas enregistré). Si une VM ne peut pas être arrêtée ou supprimée, elle reste dans le projet et le message le dit : `compose rm --stop` la retire. L'annulation prend effet tout de suite pendant une construction ou le démarrage d'une VM créée par ce `up` ; pendant le démarrage d'une VM existante, elle attend qu'il se termine pour arrêter la VM proprement.
+
+Pour annuler :
+
+- `cakectl compose up` et `caked compose up` : `Ctrl-C` (un second `Ctrl-C` quitte sans attendre la fin de l'annulation) ;
+- avec un service `caked` : l'`up` figure dans les tâches (`compose up <projet>`), à annuler avec `cakectl tasks cancel <id>` ou dans la catégorie **Tâches** de Caker.app ;
+- dans Caker.app : le bouton **Annuler** de l'éditeur Compose, ou celui affiché avec la progression dans la liste et le panneau de détail.
+
+Perdre la connexion au service (fermer Caker.app, couper le réseau) n'annule **pas** un `up` mené par `caked`.
+
 ### `compose down`
 
 Arrête les services dans l'ordre inverse de `depends_on`.
@@ -770,6 +788,24 @@ If a build fails, nothing is started. When `up` fails (building or starting), th
 With `-n/--name`, `up` reads no file: it starts the already-registered project as it is, leaving its registered definition untouched. This is what the **Start** actions in Caker.app's sidebar and menu bar do (with no `caked` service, the app does it by running the `caked compose up -n <name>` it embeds). The project must appear in `compose ls`, otherwise `up` fails with `compose <name> not found`.
 
 The file `up` reads replaces the definition registered for that project, so a service **added** to the file since the last `up` is built and started. A VM that is already built is never rebuilt, though: its hardware, disk, network and cloud-init configuration are fixed when it is created. If such a service's definition has changed, `up` only starts it and says so in its output — to apply the change, remove it (`compose rm`) and run `compose up` again. Likewise, a service **removed** from the file keeps its VM (which `down`/`rm`/`ps` no longer reach, since they walk the current definition) and `up` points that out.
+
+#### Cancelling `up`
+
+A running `up` can be cancelled. It then undoes what it did:
+
+- the VMs it **created** are stopped and **deleted**;
+- the VMs that already existed and that it **started** are stopped, and kept;
+- the VMs that were running before it keep running.
+
+The project registry goes back to what it was (a new project is not registered). A VM that can't be stopped or deleted stays in the project and the message says so: `compose rm --stop` removes it. The cancel takes effect at once during a build or during the start of a VM this `up` created; while an existing VM is starting, it waits for that to end, to stop the VM cleanly.
+
+To cancel:
+
+- `cakectl compose up` and `caked compose up`: `Ctrl-C` (a second `Ctrl-C` quits without waiting for the cancel to finish);
+- with a `caked` service: the `up` is listed in the tasks (`compose up <project>`); cancel it with `cakectl tasks cancel <id>` or from Caker.app's **Tasks** category;
+- in Caker.app: the **Cancel** button of the Compose Editor, or the one shown with the progress in the list and the detail pane.
+
+Losing the connection to the service (closing Caker.app, a network drop) does **not** cancel an `up` that `caked` runs.
 
 ### `compose down`
 

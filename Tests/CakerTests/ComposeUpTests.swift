@@ -66,13 +66,25 @@ final class ComposeUpTests: XCTestCase {
 		var autostart: [String: Bool] = [:]
 		var failingBuild: String? = nil
 		var failingStart: String? = nil
+		/// The event at which the task running `up` is cancelled.
+		var cancelAt: String? = nil
+		var running: Set<String> = []
+		var failingDelete: String? = nil
+
+		private func record(_ event: String) {
+			self.events.append(event)
+
+			if event == self.cancelAt {
+				withUnsafeCurrentTask { $0?.cancel() }
+			}
+		}
 		/// What someone else does while a VM builds.
 		var whileBuilding: ((String) -> Void)? = nil
 
 		var operations: ComposeHandler.VirtualMachineOperations {
 			ComposeHandler.VirtualMachineOperations(
 				build: { options, runMode, _ in
-					self.events.append("build \(options.name)")
+					self.record("build \(options.name)")
 					self.autostart[options.name] = options.autostart
 					self.whileBuilding?(options.name)
 
@@ -89,11 +101,33 @@ final class ComposeUpTests: XCTestCase {
 					return BuildedReply(name: options.name, builded: true, reason: "")
 				},
 				start: { location, built, _, _ in
-					self.events.append("start \(location.name) \(built ? "new" : "existing")")
-
 					let started = location.name != self.failingStart
 
+					if started {
+						self.running.insert(location.name)
+					}
+
+					self.record("start \(location.name) \(built ? "new" : "existing")")
+
 					return StartedReply(name: location.name, ip: "", started: started, reason: started ? "" : "no IP")
+				},
+				isRunning: { self.running.contains($0.name) },
+				stop: { name, force, _ in
+					self.record("stop \(name) \(force ? "forced" : "graceful")")
+					self.running.remove(name)
+
+					return StoppedObject(name: name, stopped: true, reason: "")
+				},
+				delete: { name, runMode in
+					self.record("delete \(name)")
+
+					let deleted = name != self.failingDelete
+
+					if deleted {
+						try? FileManager.default.removeItem(at: StorageLocation(runMode: runMode).location(name).rootURL)
+					}
+
+					return DeleteReply(objects: [DeletedObject(source: "vm", name: name, deleted: deleted, reason: deleted ? "" : "disk is locked")], success: true, reason: "")
 				})
 		}
 	}
@@ -176,6 +210,136 @@ final class ComposeUpTests: XCTestCase {
 		let installed = Dictionary(uniqueKeysWithValues: previous.services.keys.map { ($0, ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: $0)) })
 
 		XCTAssertEqual(ComposeHandler.changedServices(previous: before, current: current, installed: installed), ["cache", "db"])
+	}
+
+	// MARK: - Cancel
+
+	/// Runs `up` in a task of its own: the one a recorder cancels.
+	private func cancellableUp(_ status: ComposeFileDatabase.ComposeFileStatus, _ recorder: Recorder) async -> (status: ComposeFileDatabase.ComposeFileStatus, reply: ComposeReplyUp) {
+		await Task {
+			var status = status
+			let reply = await self.up(&status, recorder)
+
+			return (status, reply)
+		}.value
+	}
+
+	func testCancellingWhileBuildingDeletesWhatWasBuiltAndStartsNothing() async throws {
+		let recorder = Recorder()
+
+		recorder.cancelAt = "build compose-order-db"
+
+		let (status, reply) = await cancellableUp(ComposeFileDatabase.ComposeFileStatus(composeFile: stack()), recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(
+			recorder.events,
+			["build compose-order-cache", "build compose-order-db", "delete compose-order-db", "delete compose-order-cache"])
+		XCTAssertTrue(status.installed.isEmpty)
+		XCTAssertFalse(StorageLocation(runMode: .user).exists("compose-order-cache"))
+		XCTAssertTrue(reply.reason.contains("compose-order-cache"), reply.reason)
+	}
+
+	func testCancellingWhileStartingStopsWhatUpStartedAndOnlyDeletesWhatItBuilt() async throws {
+		// `cache` and `db` exist already; `db` is running before `up`
+		var status = ComposeFileDatabase.ComposeFileStatus(composeFile: stack())
+
+		for service in ["cache", "db"] {
+			try Self.makeVirtualMachine("compose-order-\(service)", runMode: .user)
+			status.installed[service] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: "i-compose-order-\(service)")
+		}
+
+		let recorder = Recorder()
+
+		recorder.running = ["compose-order-db"]
+		recorder.cancelAt = "start compose-order-web new"
+
+		let (after, reply) = await cancellableUp(status, recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(
+			recorder.events,
+			[
+				"build compose-order-web",
+				"start compose-order-cache existing", "start compose-order-db existing", "start compose-order-web new",
+				"stop compose-order-cache graceful",
+				"stop compose-order-web forced", "delete compose-order-web",
+			])
+		XCTAssertEqual(after.installed.keys.sorted(), ["cache", "db"])
+		XCTAssertEqual(recorder.running, ["compose-order-db"])
+		XCTAssertTrue(StorageLocation(runMode: .user).exists("compose-order-cache"))
+	}
+
+	func testAVirtualMachineThatCannotBeDeletedStaysInTheProject() async {
+		let recorder = Recorder()
+
+		recorder.cancelAt = "build compose-order-db"
+		recorder.failingDelete = "compose-order-db"
+
+		let (status, reply) = await cancellableUp(ComposeFileDatabase.ComposeFileStatus(composeFile: stack()), recorder)
+
+		XCTAssertEqual(status.installed.keys.sorted(), ["db"])
+		XCTAssertTrue(reply.reason.contains("disk is locked"), reply.reason)
+	}
+
+	func testACancelledUpLeavesTheRegistryAsItFoundIt() async throws {
+		let database = try Home(runMode: .user).composeFileDatabase()
+		let recorder = Recorder()
+
+		recorder.cancelAt = "build compose-order-db"
+
+		// A new project is not registered
+		_ = try await Task {
+			try await ComposeHandler.up(database: database, compose: self.stack(), replaceDefinition: true, services: [], waitIPTimeout: 1, runMode: .user, operations: recorder.operations)
+		}.value
+
+		XCTAssertNil(database.get("order"))
+
+		// A registered one keeps its definition and its VMs
+		_ = try await ComposeHandler.up(database: database, compose: stack(), replaceDefinition: true, services: ["cache"], waitIPTimeout: 1, runMode: .user, operations: Recorder().operations)
+
+		var edited = stack()
+
+		edited.services["cache"]?.image = "ubuntu:24.04"
+
+		let second = Recorder()
+
+		second.cancelAt = "build compose-order-db"
+
+		let replacement = edited
+
+		_ = try await Task {
+			try await ComposeHandler.up(database: database, compose: replacement, replaceDefinition: true, services: [], waitIPTimeout: 1, runMode: .user, operations: second.operations)
+		}.value
+
+		let registered = try XCTUnwrap(database.get("order"))
+
+		XCTAssertEqual(registered.installed.keys.sorted(), ["cache"])
+		XCTAssertEqual(registered.composeFile.services["cache"]?.image, "ubuntu:26.04")
+	}
+
+	func testTheWaitForAnIPEndsWhenTheTaskIsCancelledAndTheStartAsksForIt() async throws {
+		let location = try Self.makeVirtualMachine("booting", runMode: .user)
+		let config = try location.config()
+
+		config.macAddress = "52:54:00:00:00:01"
+		try config.save()
+		try location.writePID()
+
+		let waiting = Task {
+			try VMLocation.$stopsIPWaitWhenCancelled.withValue(true) {
+				try location.waitIPWithLease(config: config, wait: 30, runMode: .user)
+			}
+		}
+
+		try await Task.sleep(for: .milliseconds(300))
+		waiting.cancel()
+
+		do {
+			_ = try await waiting.value
+			XCTFail("the wait went on")
+		} catch is CancellationError {
+		}
 	}
 
 	func testEachVMIsRecordedAsSoonAsItIsBuilt() async {
@@ -285,6 +449,42 @@ final class ComposeUpTests: XCTestCase {
 
 		XCTAssertTrue(reply.success, reply.reason)
 		XCTAssertEqual(reported.withLock { $0 }, [.step("building"), .fraction(0.5)])
+	}
+
+	/// `.app` mode: cancelling the task asks the child to stop, and its reply is still the result.
+	func testAppModeCancelsTheChildAndWaitsForItsReply() async throws {
+		let caked = self.home.appendingPathComponent("fake-caked")
+
+		try """
+		#!/bin/sh
+		for argument in "$@"; do
+			case "$argument" in
+				--cancel-file=*) cancel="${argument#*=}" ;;
+				--reply-file=*) reply="${argument#*=}" ;;
+			esac
+		done
+		for attempt in $(seq 100); do
+			if [ -e "$cancel" ]; then
+				echo '{"name":"followed","success":false,"reason":"Cancelled"}' > "$reply"
+				exit 0
+			fi
+			sleep 0.1
+		done
+		echo '{"name":"followed","success":true,"reason":"never cancelled"}' > "$reply"
+		""".write(to: caked, atomically: true, encoding: .utf8)
+		try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: caked.path(percentEncoded: false))
+
+		let up = Task {
+			try await ComposeHandler.upWithCaked(name: "followed", services: [], waitIPTimeout: 1, runMode: .app, executable: caked)
+		}
+
+		try await Task.sleep(for: .milliseconds(500))
+		up.cancel()
+
+		let reply = try await up.value
+
+		XCTAssertFalse(reply.success)
+		XCTAssertEqual(reply.reason, "Cancelled")
 	}
 
 	func testAFailedBuildStartsNothingAndKeepsWhatWasBuilt() async {

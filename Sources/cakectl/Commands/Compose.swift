@@ -11,6 +11,7 @@ import CakedLib
 import Foundation
 import GRPC
 import GRPCLib
+import Synchronization
 import Yams
 
 // MARK: - Parent command
@@ -44,38 +45,66 @@ struct ComposeUp: AsyncGrpcParsableCommand {
 	var waitIPTimeout: Int = CakedLib.ComposeHandler.defaultTimeout
 
 	func run(client: CakedServiceClient, arguments: [String], callOptions: CallOptions?) async throws -> String {
-		if let appName = self.compose.name {
-			let reply = try await client.compose(
-				.with {
-					$0.up = .with {
-						$0.appName = appName
-						$0.waitIptimeout = Int32(waitIPTimeout)
-						$0.services = self.compose.services
-						$0.replaceDefinition = false  // keep the already-registered project definition
-					}
-				},
-				callOptions: callOptions
-			).response.get().compose.up
+		let taskID = UUID()
+		let request = try self.request(taskID: taskID)
 
-			return options.format.render(ComposeReplyUp(reply))
-		} else {
-			let compose = try loadCompose()
-			let composeDatas = try Data(YAMLEncoder().encode(compose).utf8)
-
-			let reply = try await client.compose(
-				.with {
-					$0.up = .with {
-						$0.datas = composeDatas
-						$0.waitIptimeout = Int32(waitIPTimeout)
-						$0.services = self.compose.services
-						$0.replaceDefinition = true  // the file is the user's own definition
-					}
-				},
-				callOptions: callOptions
-			).response.get().compose.up
-
-			return options.format.render(ComposeReplyUp(reply))
+		// Ctrl-C asks caked to cancel the task, which undoes what `up` did
+		return try await Client.cancellingTaskOnInterrupt(
+			client: client, callOptions: callOptions, taskID: taskID, attemptTimeLimit: CakedServiceClient.longCancelTaskTimeLimit,
+			succeeded: { (reply: ComposeReplyUp) in reply.success },
+			render: { self.options.format.render($0) }
+		) {
+			try await self.up(client: client, request: request, callOptions: callOptions)
 		}
+	}
+
+	private func request(taskID: UUID) throws -> Caked_ComposeRequest.ComposeRequestUp {
+		var request = Caked_ComposeRequest.ComposeRequestUp.with {
+			$0.waitIptimeout = Int32(waitIPTimeout)
+			$0.services = self.compose.services
+			$0.taskID = taskID.uuidString
+		}
+
+		if let appName = self.compose.name {
+			request.appName = appName
+			request.replaceDefinition = false  // keep the already-registered project definition
+		} else {
+			request.datas = try Data(YAMLEncoder().encode(loadCompose()).utf8)
+			request.replaceDefinition = true  // the file is the user's own definition
+		}
+
+		return request
+	}
+
+	private func up(client: CakedServiceClient, request: Caked_ComposeRequest.ComposeRequestUp, callOptions: CallOptions?) async throws -> ComposeReplyUp {
+		let context = ProgressObserver.ProgressHandlerContext()
+		let reply = Mutex<ComposeReplyUp?>(nil)
+		let call = client.composeUp(request, callOptions: callOptions) { message in
+			switch message.current {
+			case .step(let step):
+				ProgressObserver.progressHandler(.step(step))
+			case .substep(let substep):
+				ProgressObserver.progressHandler(.substep(substep))
+			case .progress(let fraction):
+				ProgressObserver.progressHandler(.progress(context, fraction))
+			case .up(let up):
+				reply.withLock { $0 = ComposeReplyUp(up) }
+			default:
+				break
+			}
+		}
+		let status = try await call.status.get()
+
+		// A caked that predates `ComposeUp` only has the silent call
+		if status.code == .unimplemented {
+			return try await ComposeReplyUp(client.compose(.with { $0.up = request }, callOptions: callOptions).response.get().compose.up)
+		}
+
+		guard status.isOk, let reply = reply.withLock({ $0 }) else {
+			throw status
+		}
+
+		return reply
 	}
 
 	private func loadCompose() throws -> ComposeFile {

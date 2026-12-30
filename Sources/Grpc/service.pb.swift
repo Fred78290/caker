@@ -195,6 +195,9 @@ public nonisolated struct Caked_Caked: Sendable {
       /// its name. false (also what a client predating this field sends): keep the registered definition.
       public var replaceDefinition: Bool = false
 
+      /// Names the `up` in the task list, so the client can cancel it. caked makes one up when empty.
+      public var taskID: String = String()
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public nonisolated enum OneOf_Compose: Equatable, Sendable {
@@ -7443,7 +7446,7 @@ nonisolated extension Caked_Caked.ComposeRequest: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.ComposeRequest.protoMessageName + ".ComposeRequestUp"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}datas\0\u{1}waitIPTimeout\0\u{1}services\0\u{1}replaceDefinition\0\u{1}appName\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}datas\0\u{1}waitIPTimeout\0\u{1}services\0\u{1}replaceDefinition\0\u{1}appName\0\u{1}taskId\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7470,6 +7473,7 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
           self.compose = .appName(v)
         }
       }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.taskID) }()
       default: break
       }
     }
@@ -7495,6 +7499,9 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
     try { if case .appName(let v)? = self.compose {
       try visitor.visitSingularStringField(value: v, fieldNumber: 5)
     } }()
+    if !self.taskID.isEmpty {
+      try visitor.visitSingularStringField(value: self.taskID, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7503,6 +7510,7 @@ nonisolated extension Caked_Caked.ComposeRequest.ComposeRequestUp: SwiftProtobuf
     if lhs.waitIptimeout != rhs.waitIptimeout {return false}
     if lhs.services != rhs.services {return false}
     if lhs.replaceDefinition != rhs.replaceDefinition {return false}
+    if lhs.taskID != rhs.taskID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

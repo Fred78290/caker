@@ -41,17 +41,22 @@ struct ComposeListView: View {
 			}
 
 			ForEach(session.composeProjects) { project in
-				ComposeRow(project: project, isBusy: busy.contains(project.name))
+				ComposeRow(session: session, project: project, isBusy: busy.contains(project.name))
 					.listRow(selecting: project.name, in: $selection)
 					.rowSwipeActions(edge: .leading) {
-						if project.runningCount > 0 {
+						if session.composeUps[project.name] != nil {
+							Button("Cancel Start", systemImage: "xmark") {
+								session.cancelComposeUp(project.name)
+							}
+							.tint(.red)
+						} else if project.runningCount > 0 {
 							Button("Stop", systemImage: "stop.fill") {
 								ComposeActions.run(session, project.name, busy: $busy) { try await $0.composeDown(name: project.name) }
 							}
 							.tint(.orange)
 						} else {
 							Button("Start", systemImage: "play.fill") {
-								ComposeActions.run(session, project.name, busy: $busy) { try await $0.composeUp(name: project.name) }
+								ComposeActions.start(session, project.name)
 							}
 							.tint(.green)
 						}
@@ -62,8 +67,14 @@ struct ComposeListView: View {
 						}
 					}
 					.contextMenu {
-						Button("Start", systemImage: "play.fill") {
-							ComposeActions.run(session, project.name, busy: $busy) { try await $0.composeUp(name: project.name) }
+						if session.composeUps[project.name] != nil {
+							Button("Cancel Start", systemImage: "xmark", role: .destructive) {
+								session.cancelComposeUp(project.name)
+							}
+						} else {
+							Button("Start", systemImage: "play.fill") {
+								ComposeActions.start(session, project.name)
+							}
 						}
 
 						Button("Stop", systemImage: "stop.fill") {
@@ -177,6 +188,7 @@ struct ComposeListView: View {
 }
 
 private struct ComposeRow: View {
+	let session: ServerSession
 	let project: ComposeProject
 	let isBusy: Bool
 
@@ -193,6 +205,17 @@ private struct ComposeRow: View {
 				Text("\(project.runningCount)/\(project.services.count) running")
 					.font(.caption)
 					.foregroundStyle(.secondary)
+
+				if let up = session.composeUps[project.name] {
+					#if os(tvOS)
+					// The row is the button on Apple TV: Cancel is in its menu and on the project's page.
+					ComposeUpProgressView(state: up)
+					#else
+					ComposeUpProgressView(state: up) {
+						session.cancelComposeUp(project.name)
+					}
+					#endif
+				}
 			}
 
 			Spacer()
@@ -204,8 +227,70 @@ private struct ComposeRow: View {
 	}
 }
 
+/// The current step of a `compose up`, with its progress bar, and Cancel.
+private struct ComposeUpProgressView: View {
+	let state: ServerSession.ComposeUpState
+	var cancel: (() -> Void)?
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 4) {
+			HStack {
+				Text(state.step)
+					.font(.caption)
+					.lineLimit(2)
+
+				if let fraction = state.fraction {
+					Text(min(max(fraction, 0), 1), format: .percent.precision(.fractionLength(0)))
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+
+				Spacer()
+
+				if let cancel {
+					Button("Cancel", role: .destructive, action: cancel)
+						.buttonStyle(.bordered)
+						.disabled(state.cancelling)
+				}
+			}
+
+			if let fraction = state.fraction {
+				ProgressView(value: min(max(fraction, 0), 1))
+			} else {
+				ProgressView()
+					.progressViewStyle(.linear)
+			}
+
+			if state.detail.isEmpty == false {
+				Text(state.detail)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.truncationMode(.middle)
+			}
+		}
+	}
+}
+
 /// Runs a compose call, marking the project busy, then reloads the list. Failures go to the session's alert.
 enum ComposeActions {
+	/// `up` of a registered project: followed by the session, which can cancel it.
+	@MainActor
+	static func start(_ session: ServerSession, _ name: String) {
+		Task {
+			do {
+				try await session.startComposeProject(name)
+			} catch {
+				// A cancel the user asked for is only worth an alert when it says what it undid, on further lines.
+				if session.cancelledComposeUps.contains(name) == false || error.localizedDescription.contains("\n") {
+					session.lastError = "\(name): \(error.localizedDescription)"
+				}
+			}
+
+			try? await session.reloadComposeProjects()
+		}
+	}
+
 	@MainActor
 	static func run(_ session: ServerSession, _ name: String, busy: Binding<Set<String>>, _ action: @escaping (CakedConnection) async throws -> Void) {
 		busy.wrappedValue.insert(name)
@@ -251,9 +336,18 @@ struct ComposeDetailView: View {
 						}
 					}
 
+					if let up = session.composeUps[name] {
+						ComposeUpProgressView(state: up)
+
+						Button("Cancel Start", systemImage: "xmark", role: .destructive) {
+							session.cancelComposeUp(name)
+						}
+						.disabled(up.cancelling)
+					}
+
 					HStack(spacing: 10) {
 						Button("Start", systemImage: "play.fill") {
-							ComposeActions.run(session, name, busy: $busy) { try await $0.composeUp(name: name) }
+							ComposeActions.start(session, name)
 						}
 
 						Button("Stop", systemImage: "stop.fill") {
@@ -271,7 +365,7 @@ struct ComposeDetailView: View {
 					}
 					.buttonStyle(.bordered)
 					.labelStyle(.iconOnly)
-					.disabled(busy.contains(name))
+					.disabled(busy.contains(name) || session.composeUps[name] != nil)
 				} footer: {
 					Text("Start builds the services that have no VM yet and starts the others.")
 				}
@@ -366,6 +460,7 @@ struct ComposeEditorView: View {
 	@Environment(\.dismiss) private var dismiss
 	@State private var text: String
 	@State private var running = false
+	@State private var startingName = ""
 	@State private var failure: String?
 
 	init(session: ServerSession, text: String, onStarted: @escaping (String) -> Void) {
@@ -424,8 +519,10 @@ struct ComposeEditorView: View {
 				#endif
 
 				VStack(alignment: .leading, spacing: 6) {
-					if running {
-						ProgressView("Starting \(projectName ?? "")… Building VMs can take several minutes.")
+					if running, let up = session.composeUps[startingName] {
+						ComposeUpProgressView(state: up)
+					} else if running {
+						ProgressView()
 					} else if let failure {
 						Label(failure, systemImage: "xmark.octagon.fill")
 							.foregroundStyle(.red)
@@ -446,8 +543,15 @@ struct ComposeEditorView: View {
 			.inlineNavigationTitle()
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
-					Button("Cancel") { dismiss() }
-						.disabled(running)
+					// While starting it cancels `up`, and the editor stays until that is done.
+					Button("Cancel") {
+						if running {
+							session.cancelComposeUp(startingName)
+						} else {
+							dismiss()
+						}
+					}
+					.disabled(running && session.composeUps[startingName]?.cancelling == true)
 				}
 
 				ToolbarItem(placement: .confirmationAction) {
@@ -466,11 +570,12 @@ struct ComposeEditorView: View {
 		let name = projectName ?? ""
 
 		running = true
+		startingName = name
 		failure = nil
 
 		Task {
 			do {
-				try await session.call { try await $0.composeUp(definition: definition) }
+				try await session.startComposeProject(name, definition: definition)
 				try? await session.reloadComposeProjects()
 				onStarted(name)
 				dismiss()
@@ -594,6 +699,7 @@ private struct ComposeTemplateView: View {
 				TextField("Project name", text: $projectName)
 					.textInputAutocapitalization(.never)
 					.autocorrectionDisabled()
+					.disabled(running)
 			} header: {
 				Text("Project")
 			} footer: {
@@ -606,19 +712,19 @@ private struct ComposeTemplateView: View {
 			}
 
 			Section {
-				Button {
-					start()
-				} label: {
-					if running {
-						HStack {
-							ProgressView()
-							Text("Starting… Building VMs can take several minutes.")
-						}
-					} else {
-						Label("Start", systemImage: "play.fill")
+				if running, let up = session.composeUps[projectName] {
+					ComposeUpProgressView(state: up)
+
+					Button("Cancel Start", systemImage: "xmark", role: .destructive) {
+						session.cancelComposeUp(projectName)
 					}
+					.disabled(up.cancelling)
+				} else {
+					Button("Start", systemImage: "play.fill") {
+						start()
+					}
+					.disabled(text == nil || running)
 				}
-				.disabled(text == nil || running)
 
 				Button("Edit Before Starting", systemImage: "pencil") {
 					editing = text
@@ -661,7 +767,7 @@ private struct ComposeTemplateView: View {
 
 		Task {
 			do {
-				try await session.call { try await $0.composeUp(definition: text) }
+				try await session.startComposeProject(name, definition: text)
 				try? await session.reloadComposeProjects()
 				onStarted(name)
 			} catch {

@@ -6,6 +6,7 @@
 //
 import CakedProtocol
 import Foundation
+import Synchronization
 import GRPC
 
 public typealias ProtoImageSource = Caked_Caked.Configuration.ImageSource
@@ -1031,6 +1032,14 @@ public struct NetworkSettings: Sendable, Equatable {
 
 // MARK: - Compose
 
+/// What a `compose up` is doing.
+public enum ComposeUpEvent: Sendable, Equatable {
+	case step(String)
+	case substep(String)
+	/// Fraction completed of the current step, 0...1.
+	case progress(Double)
+}
+
 public struct ComposeServiceSummary: Identifiable, Hashable, Sendable {
 	public var id: String { name }
 
@@ -1289,28 +1298,90 @@ extension CakedConnection {
 
 	/// Starts a project from a definition (YAML): builds the services that have no VM yet, starts the others. The
 	/// definition replaces the one registered under the same name (`compose up -f`).
-	public func composeUp(definition: String) async throws {
+	///
+	/// Cancelling the calling task cancels it in the service, which deletes the VMs it created and stops the ones it
+	/// started; the call then fails with what was undone.
+	public func composeUp(definition: String, progress: @escaping @Sendable (ComposeUpEvent) -> Void = { _ in }) async throws {
 		try await composeUp(.with {
 			$0.datas = Data(definition.utf8)
 			$0.replaceDefinition = true
 			$0.waitIptimeout = 180
-		}, name: String(localized: "the project"))
+		}, name: String(localized: "the project"), progress: progress)
 	}
 
-	/// Starts a registered project with its registered definition (`compose up -n`).
-	public func composeUp(name: String) async throws {
+	/// Starts a registered project with its registered definition (`compose up -n`). Cancelled like the other one.
+	public func composeUp(name: String, progress: @escaping @Sendable (ComposeUpEvent) -> Void = { _ in }) async throws {
 		try await composeUp(.with {
 			$0.appName = name
 			$0.waitIptimeout = 180
-		}, name: name)
+		}, name: name, progress: progress)
 	}
 
-	private func composeUp(_ up: Caked_Caked.ComposeRequest.ComposeRequestUp, name: String) async throws {
-		let reply = try await client.compose(.with { $0.up = up }, callOptions: longCall).compose.up
+	private func composeUp(_ up: Caked_Caked.ComposeRequest.ComposeRequestUp, name: String, progress: @escaping @Sendable (ComposeUpEvent) -> Void) async throws {
+		var request = up
+		let taskID = UUID().uuidString
+		let finished = Mutex(false)
+
+		request.taskID = taskID
+
+		// In a task of its own: cancelling the one that reads an RPC ends the call, and loses the reply that says
+		// what the cancel undid.
+		let call = Task { [request] in
+			try await self.sendComposeUp(request, progress: progress)
+		}
+
+		let reply = try await withTaskCancellationHandler {
+			defer {
+				finished.withLock { $0 = true }
+			}
+
+			return try await call.value
+		} onCancel: {
+			Task {
+				// Retried: the cancel can arrive before caked has registered the task
+				for _ in 0..<20 where finished.withLock({ $0 }) == false {
+					if (try? await self.cancelTask(id: taskID)) != nil {
+						return
+					}
+
+					try? await Task.sleep(for: .milliseconds(500))
+				}
+			}
+		}
 
 		guard reply.success else {
 			throw Self.failure(reply.reason, fallback: String(localized: "Unable to start \(name)"))
 		}
+	}
+
+	/// With its progress, or silently from a caked that predates `ComposeUp`.
+	private func sendComposeUp(_ request: Caked_Caked.ComposeRequest.ComposeRequestUp, progress: @Sendable (ComposeUpEvent) -> Void) async throws -> Caked_Caked.ComposeReply.ComposeReplyUp {
+		var reply: Caked_Caked.ComposeReply.ComposeReplyUp?
+
+		do {
+			for try await message in client.composeUp(request, callOptions: longCall) {
+				switch message.current {
+				case .step(let step):
+					progress(.step(step))
+				case .substep(let step):
+					progress(.substep(step))
+				case .progress(let fraction):
+					progress(.progress(fraction))
+				case .up(let up):
+					reply = up
+				case .none:
+					break
+				}
+			}
+		} catch let status as GRPCStatus where status.code == .unimplemented {
+			return try await client.compose(.with { $0.up = request }, callOptions: longCall).compose.up
+		}
+
+		guard let reply else {
+			throw CakedClientError.failed(String(localized: "The service gave no reply"))
+		}
+
+		return reply
 	}
 
 	public func composeDown(name: String, force: Bool = false) async throws {

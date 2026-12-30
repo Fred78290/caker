@@ -1101,6 +1101,15 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		return (runningIP, vm)
 	}
 
+	/// Set around a start whose caller cancels its task to give up on it: the wait for the IP then ends.
+	@TaskLocal public static var stopsIPWaitWhenCancelled = false
+
+	private static func checkIPWaitCancellation() throws {
+		if Self.stopsIPWaitWhenCancelled {
+			try Task.checkCancellation()
+		}
+	}
+
 	public func waitIPWithLease(config: CakeConfig, wait: Int, runMode: Utils.RunMode, startedProcess: ProcessWithSharedFileHandle? = nil) throws -> String {
 		let start: Date = Date.now
 		let macAddress = config.macAddress ?? String.empty
@@ -1116,6 +1125,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		let networkNames = config.qualifiedNetworks.map(\.network)
 
 		repeat {
+			try Self.checkIPWaitCancellation()
+
 			// A VM just launched (`startedProcess`) only writes its PID file once it runs: the process check below covers
 			// it. Otherwise the VM already runs, and a PID file that no longer names a live process means it stopped.
 			if startedProcess == nil, self.pidFile.isPIDRunning().running == false {
@@ -1183,6 +1194,8 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		var count = 0
 
 		repeat {
+			try Self.checkIPWaitCancellation()
+
 			if let startedProcess = startedProcess, startedProcess.isRunning == false {
 				throw ShellError(terminationStatus: -1, error: String(localized: "Caked vmrun process is not running"), message: String.empty)
 			}

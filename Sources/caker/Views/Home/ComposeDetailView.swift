@@ -26,7 +26,9 @@ struct ComposeDetailView: View {
 				self.header
 
 				if let progress = ComposeUpProgressStore.shared.states[self.project.name] {
-					ComposeProgressView(state: progress)
+					ComposeProgressView(state: progress) {
+						ComposeUpProgressStore.shared.cancel(self.project.name)
+					}
 				}
 
 				if self.loading {

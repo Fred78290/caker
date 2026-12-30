@@ -60,8 +60,39 @@ struct ComposeUp: AsyncParsableCommand {
 	@Option(name: .customLong("progress-file"), help: ArgumentHelp(visibility: .private))
 	var progressFile: String? = nil
 
+	/// Caker.app creates this file to cancel `up`: in the sandbox it can't signal the process.
+	@Option(name: .customLong("cancel-file"), help: ArgumentHelp(visibility: .private))
+	var cancelFile: String? = nil
+
 	mutating func validate() throws {
 		Logger.setLevel(common.logLevel)
+	}
+
+	/// `up` in a task that Ctrl-C and the cancel file cancel, which undoes what it did.
+	private func cancellableUp() async throws -> ComposeReplyUp {
+		let up = Task { try await self.up() }
+		let interrupt = Root.cancelOnInterrupt { up.cancel() }
+		let watcher = Task {
+			guard let cancelFile else {
+				return
+			}
+
+			while Task.isCancelled == false {
+				if FileManager.default.fileExists(atPath: cancelFile) {
+					up.cancel()
+					return
+				}
+
+				try? await Task.sleep(for: .milliseconds(200))
+			}
+		}
+
+		defer {
+			watcher.cancel()
+			interrupt.cancel()
+		}
+
+		return try await up.value
 	}
 
 	private func progressHandler() throws -> ProgressObserver.BuildProgressHandler {
@@ -84,7 +115,7 @@ struct ComposeUp: AsyncParsableCommand {
 
 	func run() async throws {
 		do {
-			let reply = try await up()
+			let reply = try await cancellableUp()
 
 			try replyTo.write(reply)
 			Logger.appendNewLine(self.common.format.render(reply))

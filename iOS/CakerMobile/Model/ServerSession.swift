@@ -376,6 +376,90 @@ final class ServerSession {
 		composeProjects = try await call { try await $0.composeProjects() }
 	}
 
+	/// A `compose up` this app is running.
+	struct ComposeUpState: Equatable {
+		var step: String
+		var detail = ""
+		var fraction: Double?
+		var cancelling = false
+	}
+
+	/// By project name, so that the list, the project's page and the editor all follow the same one.
+	private(set) var composeUps: [String: ComposeUpState] = [:]
+	@ObservationIgnored private var composeUpTasks: [String: Task<Void, Error>] = [:]
+	/// The projects whose last `up` the user cancelled.
+	@ObservationIgnored private(set) var cancelledComposeUps: Set<String> = []
+
+	/// `compose up` of `name`, from `definition` or from the registered one. `cancelComposeUp` stops it.
+	func startComposeProject(_ name: String, definition: String? = nil) async throws {
+		guard composeUpTasks[name] == nil else {
+			throw CakedClientError.failed(String(localized: "\(name) is already starting"))
+		}
+
+		// The main queue, not a `Task`: updates must stay in order
+		let progress: @Sendable (ComposeUpEvent) -> Void = { event in
+			DispatchQueue.main.async {
+				MainActor.assumeIsolated {
+					self.report(event, for: name)
+				}
+			}
+		}
+
+		let task = Task {
+			try await self.call { connection in
+				if let definition {
+					try await connection.composeUp(definition: definition, progress: progress)
+				} else {
+					try await connection.composeUp(name: name, progress: progress)
+				}
+			}
+		}
+
+		cancelledComposeUps.remove(name)
+		composeUps[name] = ComposeUpState(step: String(localized: "Starting \(name)…"))
+		composeUpTasks[name] = task
+
+		defer {
+			composeUps[name] = nil
+			composeUpTasks[name] = nil
+		}
+
+		try await task.value
+	}
+
+	/// Asks the service to stop the `up` of `name` and to undo what it did: the call then fails with what was undone.
+	func cancelComposeUp(_ name: String) {
+		guard var state = composeUps[name], state.cancelling == false else {
+			return
+		}
+
+		state.cancelling = true
+		state.step = String(localized: "Cancelling…")
+		state.detail = ""
+		state.fraction = nil
+		composeUps[name] = state
+		cancelledComposeUps.insert(name)
+		composeUpTasks[name]?.cancel()
+	}
+
+	private func report(_ event: ComposeUpEvent, for name: String) {
+		guard var state = composeUps[name] else {
+			return
+		}
+
+		switch event {
+		case .step(let step):
+			state = ComposeUpState(step: step, cancelling: state.cancelling)
+		case .substep(let step):
+			state.detail = step
+			state.fraction = nil
+		case .progress(let fraction):
+			state.fraction = fraction
+		}
+
+		composeUps[name] = state
+	}
+
 	func reloadNetworks() async throws {
 		networkList = try await call { try await $0.networks() }
 	}

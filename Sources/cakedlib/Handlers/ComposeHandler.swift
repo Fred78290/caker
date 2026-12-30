@@ -23,6 +23,14 @@ public struct ComposeHandler {
 		var build: (BuildOptions, Utils.RunMode, @escaping ProgressObserver.BuildProgressHandler) async -> BuildedReply
 		/// `built` is true for a VM this `up` has just built.
 		var start: (_ location: VMLocation, _ built: Bool, _ waitIPTimeout: Int, _ runMode: Utils.RunMode) -> StartedReply
+		// What undoing a cancelled `up` does with a VM
+		var isRunning: (_ location: VMLocation) -> Bool = { $0.status.isRunning }
+		var stop: (_ name: String, _ force: Bool, _ runMode: Utils.RunMode) -> StoppedObject = { name, force, runMode in
+			StopHandler.stopVM(name: name, force: force, runMode: runMode)
+		}
+		var delete: (_ name: String, _ runMode: Utils.RunMode) -> DeleteReply = { name, runMode in
+			DeleteHandler.delete(all: false, names: [name], runMode: runMode)
+		}
 
 		static let live = VirtualMachineOperations(
 			build: { options, runMode, progressHandler in
@@ -33,7 +41,10 @@ public struct ComposeHandler {
 				if built {
 					Logger("ComposeHandler").info("Start compose service: \(location.name)")
 
-					return StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+					// A cancelled `up` deletes this VM, so there is no reason to let it finish booting.
+					return VMLocation.$stopsIPWaitWhenCancelled.withValue(true) {
+						StartHandler.startVM(on: Utilities.group.next(), location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
+					}
 				}
 
 				return StartHandler.startVM(location: location, screenSize: nil, vncPassword: nil, vncPort: nil, waitIPTimeout: waitIPTimeout, startMode: .background, gcd: false, recoveryMode: false, runMode: runMode)
@@ -44,6 +55,9 @@ public struct ComposeHandler {
 	/// Provisions missing compose networks, builds every service's VM that doesn't exist yet, then starts them
 	/// all in depends_on order: nothing starts until everything is built.
 	///
+	/// Cancelling the task that runs it undoes what it did: the VMs it built are stopped and deleted, the ones it
+	/// only started are stopped and kept.
+	///
 	/// `changedServices` names services whose definition just changed but whose VM already exists: `up` only
 	/// ever *starts* such a VM (its hardware, disk, network and cloud-init are fixed when it is built), so each
 	/// gets a warning saying the edit did not take effect rather than silently doing nothing.
@@ -51,10 +65,115 @@ public struct ComposeHandler {
 		await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, recorded: recorded, operations: .live, progressHandler: progressHandler)
 	}
 
+	/// What a cancelled `up` could not undo is left in the registry entry, so that `rm` can still reach it.
+	struct Rollback {
+		var deleted: [String] = []
+		var stopped: [String] = []
+		var failures: [String] = []
+
+		var complete: Bool {
+			self.failures.isEmpty
+		}
+
+		var reason: String {
+			var lines = [String(localized: "Cancelled")]
+
+			if self.deleted.isEmpty == false {
+				lines.append(String(format: String(localized: "Deleted VMs: %@"), self.deleted.joined(separator: ", ")))
+			}
+
+			if self.stopped.isEmpty == false {
+				lines.append(String(format: String(localized: "Stopped VMs: %@"), self.stopped.joined(separator: ", ")))
+			}
+
+			return (lines + self.failures).joined(separator: "\n")
+		}
+	}
+
+	/// Stops the VMs in `started`, then stops and deletes the ones in `built`, each in reverse start order.
+	private static func rollback(built: [(serviceName: String, vmName: String)], started: [String], compose: inout ComposeFileDatabase.ComposeFileStatus, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: ProgressObserver.BuildProgressHandler) -> Rollback {
+		let storage = StorageLocation(runMode: runMode)
+		var rollback = Rollback()
+
+		func isRunning(_ name: String) -> Bool {
+			guard let location = try? storage.find(name) else {
+				return false
+			}
+
+			return operations.isRunning(location)
+		}
+
+		// Returns why the VM is still running, nil once it isn't
+		func stop(_ name: String, force: Bool) -> String? {
+			guard isRunning(name) else {
+				return nil
+			}
+
+			progressHandler(.step(String(format: String(localized: "Cancelling: stopping %@"), name)))
+
+			let result = operations.stop(name, force, runMode)
+
+			if result.stopped && waitUntilStopped([name], timeout: force ? 15 : 120, isRunning: isRunning).isEmpty {
+				return nil
+			}
+
+			return isRunning(name) ? String(format: String(localized: "Failed to stop VM %@, %@"), name, result.reason) : nil
+		}
+
+		for name in started.reversed() {
+			if let failure = stop(name, force: false) {
+				rollback.failures.append(failure)
+			} else {
+				rollback.stopped.append(name)
+			}
+		}
+
+		for (serviceName, vmName) in built.reversed() {
+			// Forced: nothing in a VM that is about to be deleted is worth a clean shutdown
+			if let failure = stop(vmName, force: true) {
+				rollback.failures.append(failure)
+				continue
+			}
+
+			progressHandler(.step(String(format: String(localized: "Cancelling: deleting %@"), vmName)))
+
+			let result = operations.delete(vmName, runMode)
+
+			if result.success && result.objects.allSatisfy({ $0.deleted }) {
+				compose.installed[serviceName] = nil
+				rollback.deleted.append(vmName)
+			} else {
+				let reason = result.objects.first(where: { $0.deleted == false })?.reason ?? result.reason
+
+				rollback.failures.append(String(format: String(localized: "Failed to delete VM %@, %@"), vmName, reason))
+			}
+		}
+
+		return rollback
+	}
+
 	static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String> = [], runMode: Utils.RunMode, recorded: (ComposeFileDatabase.ComposeFileStatus) -> Void = { _ in }, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> ComposeReplyUp {
+		var rollback: Rollback? = nil
+
+		return await up(compose: &compose, services: services, waitIPTimeout: waitIPTimeout, changedServices: changedServices, runMode: runMode, recorded: recorded, operations: operations, rollback: &rollback, progressHandler: progressHandler)
+	}
+
+	/// `rollback` is set when the `up` was cancelled.
+	private static func up(compose: inout ComposeFileDatabase.ComposeFileStatus, services: [String], waitIPTimeout: Int, changedServices: Set<String>, runMode: Utils.RunMode, recorded: (ComposeFileDatabase.ComposeFileStatus) -> Void, operations: VirtualMachineOperations, rollback: inout Rollback?, progressHandler: @escaping ProgressObserver.BuildProgressHandler) async -> ComposeReplyUp {
 		let appName = compose.composeFile.name
 		let storage = StorageLocation(runMode: runMode)
 		var warning: [String] = []
+		// What a cancel undoes: the VMs this `up` created, and the ones it started that already existed
+		var created: [(serviceName: String, vmName: String)] = []
+		var started: [String] = []
+
+		func cancelled(_ compose: inout ComposeFileDatabase.ComposeFileStatus) -> ComposeReplyUp {
+			let undone = Self.rollback(built: created, started: started, compose: &compose, runMode: runMode, operations: operations, progressHandler: progressHandler)
+
+			rollback = undone
+
+			return ComposeReplyUp(name: appName, success: false, reason: undone.reason)
+		}
 
 		do {
 			try provisionNetworks(compose: compose.composeFile, runMode: runMode)
@@ -71,6 +190,10 @@ public struct ComposeHandler {
 
 			for (index, (serviceName, serviceSpec)) in toStart.enumerated() {
 				let vmName = "compose-\(appName)-\(serviceName)"
+
+				if Task.isCancelled {
+					return cancelled(&compose)
+				}
 
 				// Check if already installed
 				if let installed = compose.installed[serviceName] {
@@ -130,8 +253,13 @@ public struct ComposeHandler {
 					}
 
 					compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
+					created.append((serviceName, vmName))
 					// Now, not only when `up` returns: an `up` that is interrupted must leave VMs that `rm` knows.
 					recorded(compose)
+				}
+
+				if Task.isCancelled {
+					return cancelled(&compose)
 				}
 
 				if build.builded == false {
@@ -148,12 +276,25 @@ public struct ComposeHandler {
 					continue
 				}
 
+				if Task.isCancelled {
+					return cancelled(&compose)
+				}
+
 				progressHandler(.step(String(format: String(localized: "Starting service %@"), serviceName)))
+
+				// One that already runs is left running by a cancel
+				if built == false && operations.isRunning(location) == false {
+					started.append(vmName)
+				}
 
 				let reply = operations.start(location, built, waitIPTimeout, runMode)
 
 				if Logger.LoggingLevel() > .info {
 					print(Format.text.render(reply))
+				}
+
+				if Task.isCancelled {
+					return cancelled(&compose)
 				}
 
 				if reply.started == false {
@@ -165,8 +306,16 @@ public struct ComposeHandler {
 				}
 			}
 
+			if Task.isCancelled {
+				return cancelled(&compose)
+			}
+
 			return ComposeReplyUp(name: appName, success: true, reason: String(warning.joined(by: "\n")))
 		} catch {
+			if Task.isCancelled {
+				return cancelled(&compose)
+			}
+
 			return ComposeReplyUp(name: appName, success: false, reason: error.reason)
 		}
 	}
@@ -192,6 +341,11 @@ public struct ComposeHandler {
 	/// `statusForUp`. Replacing it is what lets `up` *build* a service added since the project was first
 	/// registered; before, the registered definition was kept unconditionally, so it never knew about it.
 	public static func up(database: ComposeFileDatabase, compose: ComposeFile, replaceDefinition: Bool, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
+		try await up(database: database, compose: compose, replaceDefinition: replaceDefinition, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, operations: .live, progressHandler: progressHandler)
+	}
+
+	static func up(database: ComposeFileDatabase, compose: ComposeFile, replaceDefinition: Bool, services: [String], waitIPTimeout: Int, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async throws -> ComposeReplyUp {
+		let registered = database.get(compose.name)
 		let previous = replaceDefinition ? database.get(compose.name) : nil
 		var status = statusForUp(database: database, compose: compose, replaceDefinition: replaceDefinition)
 		let storage = StorageLocation(runMode: runMode)
@@ -214,7 +368,14 @@ public struct ComposeHandler {
 			}
 		}
 
-		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode, recorded: { try? database.upsert(compose.name, $0) }, progressHandler: progressHandler)
+		var rollback: Rollback? = nil
+		var reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: changed, runMode: runMode, recorded: { try? database.upsert(compose.name, $0) }, operations: operations, rollback: &rollback, progressHandler: progressHandler)
+
+		if let rollback {
+			try record(cancelled: status, rollback: rollback, registered: registered, name: compose.name, in: database)
+
+			return reply
+		}
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(compose.name, status)
@@ -236,13 +397,32 @@ public struct ComposeHandler {
 			throw ServiceError(String(format: String(localized: "compose %@ not found"), name))
 		}
 
-		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, runMode: runMode, recorded: { try? database.upsert(name, $0) }, progressHandler: progressHandler)
+		let registered = status
+		var rollback: Rollback? = nil
+		let reply = await self.up(compose: &status, services: services, waitIPTimeout: waitIPTimeout, changedServices: [], runMode: runMode, recorded: { try? database.upsert(name, $0) }, operations: .live, rollback: &rollback, progressHandler: progressHandler)
+
+		if let rollback {
+			try record(cancelled: status, rollback: rollback, registered: registered, name: name, in: database)
+
+			return reply
+		}
 
 		if reply.success || status.installed.isEmpty == false {
 			try database.upsert(name, status)
 		}
 
 		return reply
+	}
+
+	/// The registry after a cancelled `up`: as it was before, or with what could not be undone.
+	private static func record(cancelled status: ComposeFileDatabase.ComposeFileStatus, rollback: Rollback, registered: ComposeFileDatabase.ComposeFileStatus?, name: String, in database: ComposeFileDatabase) throws {
+		if rollback.complete == false {
+			try database.upsert(name, status)
+		} else if let registered {
+			try database.upsert(name, registered)
+		} else {
+			_ = try database.remove(name)
+		}
 	}
 
 	/// Services already built (`installed`) that `current` still defines but whose definition differs from

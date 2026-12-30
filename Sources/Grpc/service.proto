@@ -129,6 +129,8 @@ message Caked {
       // true: composeDatas is a user-authored definition that replaces the one already registered under
       // its name. false (also what a client predating this field sends): keep the registered definition.
       bool replaceDefinition = 4;
+      // Names the `up` in the task list, so the client can cancel it. caked makes one up when empty.
+      string taskId = 6;
     }
 
     message ComposeRequestDown {

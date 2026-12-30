@@ -161,14 +161,17 @@ struct ComposeEditorView: View {
 
 			Spacer()
 
-			// Not while saving: dismissing mid-`up` doesn't stop it (the build keeps running in the
-			// background), and reopening the editor to save again would start a second, concurrent `up`
-			// on the same project — racing the first on the registry and on each VM name.
+			// While saving it cancels `up`, and the editor stays open until that is done: dismissing alone
+			// wouldn't stop it, and saving again would race it on the registry and on each VM name.
 			Button("Cancel") {
-				self.dismiss()
+				if self.isSaving, let savingProject {
+					ComposeUpProgressStore.shared.cancel(savingProject)
+				} else {
+					self.dismiss()
+				}
 			}
 			.withButtonStyle(.bordered)
-			.disabled(self.isSaving)
+			.disabled(self.isSaving && ComposeUpProgressStore.shared.states[self.savingProject ?? ""]?.cancelling == true)
 
 			Button {
 				self.save()
@@ -237,7 +240,10 @@ struct ComposeEditorView: View {
 			}
 
 			do {
-				let reply = try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode, progress: progress)
+				let reply = try await ComposeUpProgressStore.shared.run(compose.name) {
+					try await ComposeHandler.up(client: self.client, compose: compose, runMode: self.runMode, progress: progress)
+				}
+				let cancelled = ComposeUpProgressStore.shared.states[compose.name]?.cancelling == true
 
 				await MainActor.run {
 					self.isSaving = false
@@ -246,7 +252,8 @@ struct ComposeEditorView: View {
 						self.onSaved?()
 						self.dismiss()
 					} else {
-						alertError(String(localized: "Failed to start compose project"), reply.reason)
+						// The editor stays open, with its text
+						alertError(cancelled ? String(localized: "Compose up cancelled") : String(localized: "Failed to start compose project"), reply.reason)
 					}
 				}
 			} catch {

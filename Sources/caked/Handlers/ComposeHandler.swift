@@ -57,6 +57,15 @@ struct ComposeHandler {
 			self.progressHandler = progressHandler
 		}
 
+		/// The project `up` is asked for, empty when its definition can't be read: `run` reports that.
+		var projectName: String {
+			if case .appName(let appName) = request.compose {
+				return appName
+			}
+
+			return (try? YAMLDecoder().decode(ComposeFile.self, from: request.datas))?.name ?? String.empty
+		}
+
 		mutating func run(on: any EventLoop, runMode: Utils.RunMode) async -> Caked_Reply {
 			do {
 				let composeFileDatabase = try Home(runMode: runMode).composeFileDatabase()

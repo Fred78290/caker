@@ -20,9 +20,39 @@ final class ComposeUpProgressStore {
 		var step = String(localized: "Starting compose project…")
 		var detail = ""
 		var fraction: Double? = nil
+		var cancelling = false
 	}
 
 	private(set) var states: [String: State] = [:]
+	@ObservationIgnored private var ups: [String: Task<ComposeReplyUp, Error>] = [:]
+
+	/// Runs the `up` of `name` in a task that `cancel` can stop.
+	func run(_ name: String, _ up: @escaping () async throws -> ComposeReplyUp) async throws -> ComposeReplyUp {
+		let task = Task { try await up() }
+
+		self.ups[name] = task
+
+		defer {
+			self.ups[name] = nil
+		}
+
+		return try await task.value
+	}
+
+	/// Asks the running `up` of `name` to stop and undo what it did: it then ends with its own reply.
+	func cancel(_ name: String) {
+		guard var state = self.states[name], state.cancelling == false, let task = self.ups[name] else {
+			return
+		}
+
+		state.cancelling = true
+		state.step = String(localized: "Cancelling compose up…")
+		state.detail = ""
+		state.fraction = nil
+		self.states[name] = state
+
+		task.cancel()
+	}
 
 	/// Marks `name` as coming up. Returns what to give `ComposeHandler.up`, nil when an `up` of the project
 	/// is already followed.
@@ -54,7 +84,7 @@ final class ComposeUpProgressStore {
 
 		switch progress {
 		case .step(let message):
-			state = State(step: message)
+			state = State(step: message, cancelling: state.cancelling)
 		case .substep(let message):
 			state.detail = message
 			state.fraction = nil
@@ -69,6 +99,8 @@ final class ComposeUpProgressStore {
 /// The current step of a `compose up`, with its progress bar.
 struct ComposeProgressView: View {
 	let state: ComposeUpProgressStore.State
+	/// Shows a Cancel button. Nil where the view already has one.
+	var cancel: (() -> Void)? = nil
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 4) {
@@ -80,6 +112,16 @@ struct ComposeProgressView: View {
 					Text(fraction, format: .percent.precision(.fractionLength(0)))
 						.font(.system(size: 11, design: .monospaced))
 						.foregroundStyle(.secondary)
+				}
+
+				if let cancel {
+					Spacer()
+
+					Button("Cancel", action: cancel)
+						.withButtonStyle(.bordered)
+						.controlSize(.small)
+						.disabled(self.state.cancelling)
+						.help(String(localized: "Stop this compose up and delete the VMs it created"))
 				}
 			}
 			.lineLimit(1)
@@ -265,7 +307,9 @@ struct ComposeView: View {
 				.foregroundStyle(.secondary)
 
 				if let progress {
-					ComposeProgressView(state: progress)
+					ComposeProgressView(state: progress) {
+						ComposeUpProgressStore.shared.cancel(project.name)
+					}
 				}
 			}
 
@@ -424,14 +468,17 @@ struct ComposeView: View {
 			}
 
 			do {
-				let reply = try await ComposeHandler.up(client: client, name: project.name, runMode: runMode, progress: progress)
+				let reply = try await ComposeUpProgressStore.shared.run(project.name) {
+					try await ComposeHandler.up(client: client, name: project.name, runMode: runMode, progress: progress)
+				}
+				let cancelled = ComposeUpProgressStore.shared.states[project.name]?.cancelling == true
 
 				await MainActor.run {
 					if reply.success {
 						onDone()
 					} else {
 						onCancel?()
-						alertError(String(localized: "Failed to start compose project"), reply.reason)
+						alertError(cancelled ? String(localized: "Compose up cancelled") : String(localized: "Failed to start compose project"), reply.reason)
 					}
 				}
 			} catch {

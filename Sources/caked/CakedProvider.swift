@@ -875,6 +875,15 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 	}
 
 	func compose(request: Caked_ComposeRequest, context: GRPCAsyncServerCallContext) async throws -> Caked_Reply {
+		// `up` through this silent call is a task too: it can be listed and cancelled
+		if case .up(let up) = request.compose {
+			guard self.shutdown.withLock({ !$0 }) else {
+				throw ServiceError(String(localized: "Service is shutting down"))
+			}
+
+			return await self.composeUp(up)
+		}
+
 		return try self.execute(command: request)
 	}
 
@@ -893,26 +902,46 @@ class CakedProvider: @unchecked Sendable, Caked_ServiceAsyncProvider {
 		}()
 
 		let reporter = ComposeProgressReporter { continuation.yield($0.caked) }
-		let command = ComposeHandler.Up(request: request) { value in
+		let reply = await self.composeUp(request) { value in
 			ProgressObserver.progressHandler(value)
 			reporter.report(value)
 		}
-		let eventLoop = self.group.next()
-		let runMode = self.runMode
-
-		// In a task of the service: gRPC cancels this one when the client goes away, which would cancel the build.
-		let up = Task {
-			var command = command
-
-			return await command.run(on: eventLoop, runMode: runMode)
-		}
-
-		let reply = await up.value
 
 		continuation.yield(.with { $0.up = reply.compose.up })
 		continuation.finish()
 
 		await sent
+	}
+
+	private func composeUp(_ request: Caked_ComposeRequest.ComposeRequestUp, progressHandler: @escaping ProgressObserver.BuildProgressHandler = ProgressObserver.progressHandler) async -> Caked_Reply {
+		let command = ComposeHandler.Up(request: request, progressHandler: progressHandler)
+		let eventLoop = self.group.next()
+		let runMode = self.runMode
+
+		return await self.executeDetached(title: "compose up \(command.projectName)", id: UUID(uuidString: request.taskID) ?? UUID()) {
+			var command = command
+
+			return await command.run(on: eventLoop, runMode: runMode)
+		}
+	}
+
+	/// A task listed and cancellable like those of `executeCancellable`, but not tied to the call that asked for it:
+	/// gRPC cancels a handler's task when its client goes away, and that must not undo a `compose up`.
+	func executeDetached(title: String, id: UUID, _ operation: @escaping @Sendable () async -> Caked_Reply) async -> Caked_Reply {
+		let task = Task { await operation() }
+
+		self.runningTasks.withLock { $0[id] = RunningTask(title: title, task: task, onCancel: {}) }
+
+		// Close the race with `stop()`, as `executeCancellable` does
+		if self.shutdown.withLock({ $0 }) {
+			task.cancel()
+		}
+
+		defer {
+			_ = self.runningTasks.withLock { $0.removeValue(forKey: id) }
+		}
+
+		return await task.value
 	}
 
 	func provision(request: Caked_ProvisionRequest, responseStream: Caked_ResponseProvisionStreamReply, context: GRPCAsyncServerCallContext) async throws {
