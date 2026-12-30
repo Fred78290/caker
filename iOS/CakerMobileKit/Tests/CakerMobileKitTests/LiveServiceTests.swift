@@ -68,6 +68,13 @@ final class LiveServiceTests: XCTestCase {
 			try await connection.composeUp(definition: definition)
 		}
 
+		// Also when an assertion throws: the service keeps an `up` going after its client is gone
+		addTeardownBlock {
+			up.cancel()
+			_ = await up.result
+			await connection.close()
+		}
+
 		try await Task.sleep(for: .seconds(5))
 
 		let running = try await connection.tasks()
@@ -80,14 +87,12 @@ final class LiveServiceTests: XCTestCase {
 			try await up.value
 			XCTFail("a cancelled up must not succeed")
 		} catch {
-			XCTAssertEqual(error.localizedDescription, "Cancelled")
+			XCTAssertEqual(error as? CakedClientError, .cancelled("Cancelled"))
 		}
 
 		let projects = try await connection.composeProjects()
 
 		XCTAssertFalse(projects.contains { $0.name == "cancel-test" })
-
-		await connection.close()
 	}
 
 	func testWrongPasswordIsRefused() async throws {

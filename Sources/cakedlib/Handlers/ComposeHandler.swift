@@ -70,6 +70,8 @@ public struct ComposeHandler {
 		var deleted: [String] = []
 		var stopped: [String] = []
 		var failures: [String] = []
+		/// VMs that took the name of one of this `up` since: they are not its to stop or delete.
+		var leftAlone: [String] = []
 
 		var complete: Bool {
 			self.failures.isEmpty
@@ -86,12 +88,13 @@ public struct ComposeHandler {
 				lines.append(String(format: String(localized: "Stopped VMs: %@"), self.stopped.joined(separator: ", ")))
 			}
 
-			return (lines + self.failures).joined(separator: "\n")
+			return (lines + self.leftAlone + self.failures).joined(separator: "\n")
 		}
 	}
 
-	/// Stops the VMs in `started`, then stops and deletes the ones in `built`, each in reverse start order.
-	private static func rollback(built: [(serviceName: String, vmName: String)], started: [String], compose: inout ComposeFileDatabase.ComposeFileStatus, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: ProgressObserver.BuildProgressHandler) -> Rollback {
+	/// Stops the VMs in `started`, then stops and deletes the ones in `built`, each in reverse start order. A VM is
+	/// only touched while it still has the instance ID `up` saw.
+	private static func rollback(built: [(serviceName: String, vmName: String, instanceID: String)], started: [(vmName: String, instanceID: String)], compose: inout ComposeFileDatabase.ComposeFileStatus, runMode: Utils.RunMode, operations: VirtualMachineOperations, progressHandler: ProgressObserver.BuildProgressHandler) -> Rollback {
 		let storage = StorageLocation(runMode: runMode)
 		var rollback = Rollback()
 
@@ -101,6 +104,27 @@ public struct ComposeHandler {
 			}
 
 			return operations.isRunning(location)
+		}
+
+		// Whether the VM of that name is still the one of `up`. What was done about one that isn't is in `rollback`.
+		func isOurs(_ name: String, _ instanceID: String) -> Bool {
+			guard let location = try? storage.find(name) else {
+				return false
+			}
+
+			guard let config = try? location.loadConfig() else {
+				rollback.failures.append(String(format: String(localized: "Failed to read VM %@, it was left as it is"), name))
+
+				return false
+			}
+
+			guard config.instanceID == instanceID else {
+				rollback.leftAlone.append(String(format: String(localized: "VM %@ was replaced, it was left as it is"), name))
+
+				return false
+			}
+
+			return true
 		}
 
 		// Returns why the VM is still running, nil once it isn't
@@ -120,7 +144,11 @@ public struct ComposeHandler {
 			return isRunning(name) ? String(format: String(localized: "Failed to stop VM %@, %@"), name, result.reason) : nil
 		}
 
-		for name in started.reversed() {
+		for (name, instanceID) in started.reversed() {
+			guard isOurs(name, instanceID) else {
+				continue
+			}
+
 			if let failure = stop(name, force: false) {
 				rollback.failures.append(failure)
 			} else {
@@ -128,10 +156,30 @@ public struct ComposeHandler {
 			}
 		}
 
-		for (serviceName, vmName) in built.reversed() {
+		for (serviceName, vmName, instanceID) in built.reversed() {
+			guard storage.exists(vmName) else {
+				// Removed by someone else: nothing left to undo
+				compose.installed[serviceName] = nil
+				continue
+			}
+
+			guard isOurs(vmName, instanceID) else {
+				// A record that doesn't match the VM is no use to anyone, one that can't be checked stays for `rm`
+				if (try? storage.find(vmName).loadConfig()) != nil {
+					compose.installed[serviceName] = nil
+				}
+
+				continue
+			}
+
 			// Forced: nothing in a VM that is about to be deleted is worth a clean shutdown
 			if let failure = stop(vmName, force: true) {
 				rollback.failures.append(failure)
+				continue
+			}
+
+			// Stopping takes a while: check again right before what can't be undone
+			guard isOurs(vmName, instanceID) else {
 				continue
 			}
 
@@ -164,8 +212,8 @@ public struct ComposeHandler {
 		let storage = StorageLocation(runMode: runMode)
 		var warning: [String] = []
 		// What a cancel undoes: the VMs this `up` created, and the ones it started that already existed
-		var created: [(serviceName: String, vmName: String)] = []
-		var started: [String] = []
+		var created: [(serviceName: String, vmName: String, instanceID: String)] = []
+		var started: [(vmName: String, instanceID: String)] = []
 
 		func cancelled(_ compose: inout ComposeFileDatabase.ComposeFileStatus) -> ComposeReplyUp {
 			let undone = Self.rollback(built: created, started: started, compose: &compose, runMode: runMode, operations: operations, progressHandler: progressHandler)
@@ -253,7 +301,7 @@ public struct ComposeHandler {
 					}
 
 					compose.installed[serviceName] = ComposeFileDatabase.ServiceStatus(createdAt: Date(), instanceIdentifier: config.instanceID)
-					created.append((serviceName, vmName))
+					created.append((serviceName, vmName, config.instanceID))
 					// Now, not only when `up` returns: an `up` that is interrupted must leave VMs that `rm` knows.
 					recorded(compose)
 				}
@@ -284,7 +332,7 @@ public struct ComposeHandler {
 
 				// One that already runs is left running by a cancel
 				if built == false && operations.isRunning(location) == false {
-					started.append(vmName)
+					started.append((vmName, config.instanceID))
 				}
 
 				let reply = operations.start(location, built, waitIPTimeout, runMode)

@@ -19,10 +19,12 @@ public enum CakedClientError: Error, LocalizedError, Equatable {
 	case configuration(String)
 	/// The service answered with something the app doesn't expect.
 	case unexpectedReply
+	/// The service stopped what the app asked it to cancel: the reason says what it undid.
+	case cancelled(String)
 
 	public var errorDescription: String? {
 		switch self {
-		case .failed(let reason):
+		case .failed(let reason), .cancelled(let reason):
 			return reason
 		case .configuration(let reason):
 			return reason

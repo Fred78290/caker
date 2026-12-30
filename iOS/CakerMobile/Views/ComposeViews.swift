@@ -280,11 +280,13 @@ enum ComposeActions {
 		Task {
 			do {
 				try await session.startComposeProject(name)
-			} catch {
-				// A cancel the user asked for is only worth an alert when it says what it undid, on further lines.
-				if session.cancelledComposeUps.contains(name) == false || error.localizedDescription.contains("\n") {
-					session.lastError = "\(name): \(error.localizedDescription)"
+			} catch CakedClientError.cancelled(let reason) {
+				// The cancel the user asked for is only worth an alert when it says what it undid, on further lines.
+				if reason.contains("\n") {
+					session.lastError = "\(name): \(reason)"
 				}
+			} catch {
+				session.lastError = "\(name): \(error.localizedDescription)"
 			}
 
 			try? await session.reloadComposeProjects()

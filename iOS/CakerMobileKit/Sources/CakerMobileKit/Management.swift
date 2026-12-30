@@ -1321,6 +1321,8 @@ extension CakedConnection {
 		var request = up
 		let taskID = UUID().uuidString
 		let finished = Mutex(false)
+		// Tells whether the service took the cancel
+		let canceller = Mutex<Task<Bool, Never>?>(nil)
 
 		request.taskID = taskID
 
@@ -1337,19 +1339,28 @@ extension CakedConnection {
 
 			return try await call.value
 		} onCancel: {
-			Task {
+			let task = Task {
 				// Retried: the cancel can arrive before caked has registered the task
 				for _ in 0..<20 where finished.withLock({ $0 }) == false {
 					if (try? await self.cancelTask(id: taskID)) != nil {
-						return
+						return true
 					}
 
 					try? await Task.sleep(for: .milliseconds(500))
 				}
+
+				return false
 			}
+
+			canceller.withLock { $0 = task }
 		}
 
 		guard reply.success else {
+			// Waited for: a quick undo can reply before the cancel call has
+			if let cancel = canceller.withLock({ $0 }), await cancel.value {
+				throw CakedClientError.cancelled(reply.reason)
+			}
+
 			throw Self.failure(reply.reason, fallback: String(localized: "Unable to start \(name)"))
 		}
 	}

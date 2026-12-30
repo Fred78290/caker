@@ -80,6 +80,13 @@ extension BuildOptions {
 }
 
 public struct BuildHandler {
+	/// A macOS guest is built in its final folder: what an interrupted or failed build leaves there isn't a VM.
+	static func removeUnfinishedBuild(_ location: VMLocation, createdHere: Bool) {
+		if createdHere && location.inited == false {
+			try? FileManager.default.removeItem(at: location.rootURL)
+		}
+	}
+
 	public static func build(options: BuildOptions, runMode: Utils.RunMode, queue: DispatchQueue? = nil, progressHandler: @escaping ProgressObserver.BuildProgressHandler) async -> BuildedReply {
 		if options.name.count > URL.maxVirtualMachineNameLength {
 			return BuildedReply(name: options.name, builded: false, reason: String(localized: "Virtual machine name \(String(options.name)) is limited to \(URL.maxVirtualMachineNameLength) characters"))
@@ -120,6 +127,9 @@ public struct BuildHandler {
 			let tempVMLocation = directLocation ? location : try VMLocation.tempDirectory(options.identifier, runMode: runMode)
 			let tmpVMDirLock: FileLock?
 
+			// Only then is it this build's to remove
+			let createdHere = directLocation && FileManager.default.fileExists(atPath: tempVMLocation.rootURL.path(percentEncoded: false)) == false
+
 			if directLocation {
 				try FileManager.default.createDirectory(at: tempVMLocation.rootURL, withIntermediateDirectories: true)
 				tmpVMDirLock = nil
@@ -135,6 +145,8 @@ public struct BuildHandler {
 				location.removePID()
 				if directLocation == false {
 					try? FileManager.default.removeItem(at: tempVMLocation.rootURL)
+				} else {
+					removeUnfinishedBuild(tempVMLocation, createdHere: createdHere)
 				}
 			}
 

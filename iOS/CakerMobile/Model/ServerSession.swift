@@ -387,8 +387,6 @@ final class ServerSession {
 	/// By project name, so that the list, the project's page and the editor all follow the same one.
 	private(set) var composeUps: [String: ComposeUpState] = [:]
 	@ObservationIgnored private var composeUpTasks: [String: Task<Void, Error>] = [:]
-	/// The projects whose last `up` the user cancelled.
-	@ObservationIgnored private(set) var cancelledComposeUps: Set<String> = []
 
 	/// `compose up` of `name`, from `definition` or from the registered one. `cancelComposeUp` stops it.
 	func startComposeProject(_ name: String, definition: String? = nil) async throws {
@@ -415,7 +413,6 @@ final class ServerSession {
 			}
 		}
 
-		cancelledComposeUps.remove(name)
 		composeUps[name] = ComposeUpState(step: String(localized: "Starting \(name)…"))
 		composeUpTasks[name] = task
 
@@ -438,7 +435,6 @@ final class ServerSession {
 		state.detail = ""
 		state.fraction = nil
 		composeUps[name] = state
-		cancelledComposeUps.insert(name)
 		composeUpTasks[name]?.cancel()
 	}
 

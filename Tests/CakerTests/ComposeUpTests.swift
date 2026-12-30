@@ -282,6 +282,49 @@ final class ComposeUpTests: XCTestCase {
 		XCTAssertTrue(reply.reason.contains("disk is locked"), reply.reason)
 	}
 
+	func testCancellingLeavesAloneAVirtualMachineThatTookTheNameOfOneOfTheUp() async throws {
+		let recorder = Recorder()
+
+		// While `db` builds, someone else replaces the `cache` this `up` has just built
+		recorder.whileBuilding = { name in
+			guard name == "compose-order-db" else {
+				return
+			}
+
+			let location = StorageLocation(runMode: .user).location("compose-order-cache")
+
+			try? "{\"instance-id\": \"i-other\", \"vncPassword\": \"vnc\"}".write(to: location.cakeURL, atomically: true, encoding: .utf8)
+			withUnsafeCurrentTask { $0?.cancel() }
+		}
+
+		let (status, reply) = await cancellableUp(ComposeFileDatabase.ComposeFileStatus(composeFile: stack()), recorder)
+
+		XCTAssertFalse(reply.success)
+		XCTAssertFalse(recorder.events.contains("delete compose-order-cache"), "\(recorder.events)")
+		XCTAssertTrue(recorder.events.contains("delete compose-order-db"), "\(recorder.events)")
+		XCTAssertTrue(StorageLocation(runMode: .user).exists("compose-order-cache"))
+		XCTAssertTrue(status.installed.isEmpty)
+		XCTAssertTrue(reply.reason.contains("compose-order-cache was replaced"), reply.reason)
+	}
+
+	func testOnlyTheUnfinishedFolderThisBuildMadeIsRemoved() throws {
+		let storage = StorageLocation(runMode: .user)
+		let complete = try Self.makeVirtualMachine("complete", runMode: .user)
+		let unfinished = storage.location("unfinished")
+
+		try FileManager.default.createDirectory(at: unfinished.rootURL, withIntermediateDirectories: true)
+
+		BuildHandler.removeUnfinishedBuild(unfinished, createdHere: false)
+		BuildHandler.removeUnfinishedBuild(complete, createdHere: true)
+
+		XCTAssertTrue(FileManager.default.fileExists(atPath: unfinished.rootURL.path(percentEncoded: false)))
+		XCTAssertTrue(storage.exists("complete"))
+
+		BuildHandler.removeUnfinishedBuild(unfinished, createdHere: true)
+
+		XCTAssertFalse(FileManager.default.fileExists(atPath: unfinished.rootURL.path(percentEncoded: false)))
+	}
+
 	func testACancelledUpLeavesTheRegistryAsItFoundIt() async throws {
 		let database = try Home(runMode: .user).composeFileDatabase()
 		let recorder = Recorder()

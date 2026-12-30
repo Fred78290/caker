@@ -207,6 +207,16 @@
         }
       }
     },
+    "A task with id %@ is already running" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une tâche avec l’identifiant %@ est déjà en cours"
+          }
+        }
+      }
+    },
     "Cancelling compose up…" : {
       "localizations" : {
         "fr" : {
@@ -257,6 +267,16 @@
         }
       }
     },
+    "Failed to read VM %@, it was left as it is" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire la VM %@, elle a été laissée telle quelle"
+          }
+        }
+      }
+    },
     "Stop this compose up and delete the VMs it created" : {
       "localizations" : {
         "fr" : {
@@ -273,6 +293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VM arrêtées : %@"
+          }
+        }
+      }
+    },
+    "VM %@ was replaced, it was left as it is" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La VM %@ a été remplacée, elle a été laissée telle quelle"
           }
         }
       }

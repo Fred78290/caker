@@ -196,9 +196,19 @@ final class LXDOperationsTaskMergeTests: XCTestCase {
 		caller.cancel()
 		try await Task.sleep(nanoseconds: 200_000_000)
 
+		// A second task can't take the id of a running one
+		let second = await provider.executeDetached(title: "compose up other", id: id) {
+			XCTFail("must not run")
+
+			return Caked_Reply()
+		}
+
+		XCTAssertNil(second)
+
 		let listed = await provider.listTasks()
 		let entry = try XCTUnwrap(listed.tasks.list.tasks.first)
 
+		XCTAssertEqual(listed.tasks.list.tasks.count, 1)
 		XCTAssertEqual(entry.title, "compose up demo")
 		XCTAssertTrue(LXDOperationMetadata.from(taskEntry: entry).resources.isEmpty)
 
@@ -208,7 +218,7 @@ final class LXDOperationsTaskMergeTests: XCTestCase {
 
 		let reply = await caller.value
 
-		XCTAssertEqual(reply.tasks.cancelled.reason, "cancelled")
+		XCTAssertEqual(reply?.tasks.cancelled.reason, "cancelled")
 
 		let after = await provider.listTasks()
 
