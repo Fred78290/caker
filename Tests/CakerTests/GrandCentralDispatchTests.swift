@@ -30,6 +30,52 @@ final class GrandCentralDispatchTests: XCTestCase {
 		return url
 	}
 
+	/// A VM's folder can be reported as created and removed at once: what is on disk decides.
+	func testTheFolderTellsWhetherAVirtualMachineIsNewOrDeleted() throws {
+		let folder = self.directory.appendingPathComponent("vm.cakedvm", isDirectory: true)
+		let location = VMLocation(rootURL: folder, template: false)
+
+		XCTAssertEqual(GrandCentralDispatch.virtualMachineFolderStatus(folder), .deleted)
+
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+		XCTAssertNil(GrandCentralDispatch.virtualMachineFolderStatus(folder))
+
+		for url in [location.configURL, location.diskURL, location.nvramURL] {
+			try Data().write(to: url)
+		}
+
+		XCTAssertEqual(GrandCentralDispatch.virtualMachineFolderStatus(folder), .new)
+	}
+
+	/// `compose` removes VMs from the service's own process, which a watcher leaves out unless told not to.
+	func testTheWatcherOfVirtualMachinesSeesWhatItsOwnProcessRemoves() throws {
+		let root = self.directory.resolvingSymlinksInPath()
+		let folder = root.appendingPathComponent("vm.cakedvm", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+		let removed = expectation(description: "removal")
+		let watcher = DirWatcher([root.path(percentEncoded: false)], ignoreSelf: false)
+
+		removed.assertForOverFulfill = false
+		watcher.queue = DispatchQueue(label: "test.watcher")
+		watcher.callback = { event in
+			if event.dirRemoved && URL(filePath: event.path).lastPathComponent == "vm.cakedvm" {
+				removed.fulfill()
+			}
+		}
+		watcher.start()
+
+		defer {
+			watcher.stop()
+		}
+
+		try FileManager.default.removeItem(at: folder)
+
+		wait(for: [removed], timeout: 10)
+	}
+
 	/// A client subscribing gets every VM's status, then the screenshot each running VM last saved:
 	/// the VM only sends a new one when its picture changes.
 	func testConnectRepliesSendTheLastScreenshotOfRunningVMs() throws {

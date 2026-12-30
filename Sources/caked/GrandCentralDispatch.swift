@@ -39,6 +39,8 @@ final class GrandCentralDispatch {
 	var taskQueue: TaskQueue = TaskQueue(label: "GrandCentralDispatch")
 	var stream: AsyncThrowingStreamCakedStatus?
 	var filesWatcher: DirWatcher? = nil
+	/// Apart from `filesWatcher`: it also sees what this process does, as `compose` removes and builds VMs in it.
+	var virtualMachinesWatcher: DirWatcher? = nil
 	var lock = NSLock()
 	/// Start and stop requests to the VMs' updaters are chained here (async promises), one at a time and in order: on separate event loops,
 	/// the stop sent when the last listener left could reach a VM after the start sent for the next listener.
@@ -155,7 +157,8 @@ final class GrandCentralDispatch {
 					self.vmNames.sort()
 				} else if value == .deleted {
 					guard let index = self.vmNames.firstIndex(of: status.name) else {
-						self.logger.warn("Discard status for dangling VM \(status.name), state: \(value)")
+						// Also the second report of a removal: the `delete` call says it, and so does the folder watcher
+						self.logger.debug("Discard status for dangling VM \(status.name), state: \(value)")
 						return
 					}
 					self.vmNames.remove(at: index)
@@ -454,6 +457,8 @@ extension GrandCentralDispatch {
 
 		self.filesWatcher = nil
 		filesWatcher.stop()
+		self.virtualMachinesWatcher?.stop()
+		self.virtualMachinesWatcher = nil
 	}
 
 	func updateStatusNetworks() {
@@ -491,6 +496,33 @@ extension GrandCentralDispatch {
 						$0.templates = list.templates.map(\.caked)
 					}
 				})
+		}
+	}
+
+	/// What a change of a VM's folder means. FSEvents merges what happened to a path into one event, which can say
+	/// both created and removed, so the folder itself tells.
+	static func virtualMachineFolderStatus(_ folder: URL) -> Caked_VirtualMachineStatus? {
+		guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else {
+			return .deleted
+		}
+
+		// Not a VM yet: a macOS guest is built in its final folder, and its build announces it once done
+		return VMLocation(rootURL: folder, template: false).inited ? .new : nil
+	}
+
+	func updateVirtualMachineFolder(_ folder: URL) {
+		guard let status = Self.virtualMachineFolderStatus(folder) else {
+			return
+		}
+
+		do {
+			try self.updateStatus(
+				.with {
+					$0.name = folder.lastPathComponent.deletingPathExtension
+					$0.status = status
+				})
+		} catch {
+			self.logger.error("Failed to update VM status for \(folder.path): \(error)")
 		}
 	}
 
@@ -538,34 +570,6 @@ extension GrandCentralDispatch {
 								$0.status = .running
 							})
 					}
-				}
-			} else if event.dirCreated {
-				try self.updateStatus(
-					.with {
-						$0.name = name
-						$0.status = .new
-					})
-			} else if event.dirRemoved {
-				try self.updateStatus(
-					.with {
-						$0.name = name
-						$0.status = .deleted
-					})
-			} else if event.dirRenamed {
-				// FSEvents emits .renamed for both the old and new path of a move.
-				// Existence check distinguishes which side this event is for.
-				if FileManager.default.fileExists(atPath: event.path) {
-					try self.updateStatus(
-						.with {
-							$0.name = name
-							$0.status = .new
-						})
-				} else {
-					try self.updateStatus(
-						.with {
-							$0.name = name
-							$0.status = .deleted
-						})
 				}
 			}
 		} catch {
@@ -635,9 +639,6 @@ extension GrandCentralDispatch {
 					/// Watch templates directory
 					if storagePath == templatesRoot {
 						self.updateStatusTemplates()
-					} else if storagePath == root {
-						/// Watch vms directory
-						self.updateStatusVM(event, name: fileURL.lastPathComponent.deletingPathExtension, fileURL: fileURL)
 					}
 				}
 			} else if event.fileChange {
@@ -665,6 +666,27 @@ extension GrandCentralDispatch {
 		}
 
 		watcher.start()
+
+		let virtualMachines = DirWatcher([self.storage.rootURL.path(percentEncoded: false)], ignoreSelf: false)
+
+		self.virtualMachinesWatcher = virtualMachines
+
+		virtualMachines.queue = watcher.queue
+		virtualMachines.callback = { [weak self] event in
+			guard let self, event.dirCreated || event.dirRemoved || event.dirRenamed else {
+				return
+			}
+
+			let folder = URL(filePath: event.path).resolvingSymlinksInPath()
+
+			guard folder.pathExtension == Home.vmExtension, folder.deletingLastPathComponent().lastPathComponent == root else {
+				return
+			}
+
+			self.updateVirtualMachineFolder(folder)
+		}
+
+		virtualMachines.start()
 	}
 
 }
