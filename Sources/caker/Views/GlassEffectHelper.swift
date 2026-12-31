@@ -83,7 +83,7 @@ private func defaultShape() -> some Shape {
 extension View {
 	#if compiler(>=6.2)
 		func withGlassEffect(_ effect: GlassEffect = .regular(nil, nil), in shape: some Shape = defaultShape()) -> some View {
-			if #available(macOS 26.0, *) {
+			if #available(macOS 27.0, *) {
 				return modifier(GlassEffectHelper(effect, in: shape))
 			} else {
 				return self
