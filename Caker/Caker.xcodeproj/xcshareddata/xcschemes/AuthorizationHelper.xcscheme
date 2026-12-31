@@ -17,6 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "9B9FE64C309A2E2E0006B008"
                BuildableName = "AuthorizationHelper"
+               BlueprintName = "AuthorizationHelper"
                ReferencedContainer = "container:Caker.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -48,6 +49,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "9B9FE64C309A2E2E0006B008"
             BuildableName = "AuthorizationHelper"
+            BlueprintName = "AuthorizationHelper"
             ReferencedContainer = "container:Caker.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -70,6 +72,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "9B9FE64C309A2E2E0006B008"
             BuildableName = "AuthorizationHelper"
+            BlueprintName = "AuthorizationHelper"
             ReferencedContainer = "container:Caker.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
