@@ -13,9 +13,9 @@ that. This build gives every framebuffer a new id, and disables the scanout befo
 host refuses to destroy the resource a scanout is showing, which would leave it allocated; that part is WKosikowski's
 suggestion on #1687, commit `1932c77` of their fork, and needs no option). Only that changes:
 
-- Source: <https://github.com/Fred78290/kvm-guest-drivers-windows/tree/viogpu-32mib-frame-segment> (seven commits, up to
-  `deef7495`, then upstream master merged (`30283f9b`, no change under `viogpu`), on top of `virtio-win/kvm-guest-drivers-windows` `d92b9c0`; the first two and the scanout one are proposed upstream
-  as #1687 and live on `viogpu-fresh-framebuffer-resource-id`, up to `5cdca231`). After review the fresh ids are an option: the INF sets
+- Source: <https://github.com/Fred78290/kvm-guest-drivers-windows/tree/viogpu-32mib-frame-segment> (eight commits: seven up to
+  `deef7495`, then upstream master merged (`30283f9b`, no change under `viogpu`) and `41a99f8e`, on top of `virtio-win/kvm-guest-drivers-windows` `d92b9c0`; the first two and the scanout one are proposed upstream
+  as #1687 and live on `viogpu-fresh-framebuffer-resource-id`, up to `562f1be6`). After review the fresh ids are an option: the INF sets
   `UseFreshResourceId=1` for the PCI subsystem id Virtualization.framework gives its virtio GPU (`SUBSYS_00501AF4`), so this
   build only changes behavior there; the original code runs everywhere else.
 - The third commit (`d28b2c9`) makes the smallest frame segment an option too, `MinFrameSegmentSizeMiB` (16 to 256, 16 when unset, so nothing
@@ -24,6 +24,9 @@ suggestion on #1687, commit `1932c77` of their fork, and needs no option). Only 
   pixels (3440x1440 doesn't fit), 32 MiB is 8.39 million (3840x2160 does), 64 MiB is 16.8 million (5120x3200 does). caker keeps a Windows guest's display inside it
   (`WindowsDisplayLimit`), using `WindowsGPUDriverBinaries.frameSegmentMiB`, recorded in the VM's config at install.
 - The fourth commit (`efeadeb3`; `e2c7d208` on the #1687 branch) disables scanout 0 before the framebuffer is detached and destroyed, on every path. The fifth (`f461ccc4`; `bd2a115b`) sends that command with a fence and waits for the device to complete it (`CtrlQueue::DisableScanout`, up to one second, only below DISPATCH_LEVEL), as a reviewer of #1687 asked. The sixth (`8f907288`; `5cdca231`) makes `DisableScanout` return a status (success only for `RESP_OK_NODATA`): after a timeout or an error `DestroyFrameBufferObj` leaves the resource alone (it abandons the framebuffer and its id) instead of detaching and unref'ing it. Measured with a test build that logged each call to the registry: 36 calls on a Windows 11 ARM64 guest, all `RESP_OK_NODATA`, the slowest 5 ms. The seventh (`deef7495`, only on this branch: the option isn't in #1687) raises the frame segment the INF sets for Apple from 32 to 64 MiB.
+- The eighth commit (`41a99f8e`; `562f1be6` on the #1687 branch) frees the framebuffer object when the disable is not confirmed: the sixth had abandoned it, which leaked one pool allocation each time (at teardown, this bugchecked Driver Verifier with `0xC4` in the HCK-CI run of #1687). Only the host resource and its id are left alone now. Checked on a Windows 11 ARM64 guest with Driver Verifier: in test builds whose disable always reports a timeout, the driver gained one non-paged allocation per mode change without this commit and none with it; the shipped ARM64 build resized cleanly from 800x600 to 3840x2160.
+- Upstream [#1717](https://github.com/virtio-win/kvm-guest-drivers-windows/pull/1717) (create the new framebuffer and move the scanout to it before releasing the old one) also gives a clean picture on Virtualization.framework, without fresh ids (tested alone, ARM64), so the cause is the refused release, not the reused id. It does not raise the frame segment.
+- Known problem, not caused by these commits: disabling the adapter in the guest bugchecks (`0xA`) on Virtualization.framework, with unpatched upstream (`bd196cda`) too, while `~VioGpuAdapter()` queues the framebuffer's release.
 - Remove this directory, `WindowsGPUDriverBinaries.swift` and the `WindowsGPUDriver` use in `WindowsInstallationMedia` once a
   virtio-win release carries the fix.
 
@@ -71,19 +74,19 @@ doesn't resolve from the short one, then remove the certificate from the store; 
 
 | File | SHA-256 |
 |---|---|
-| `viogpudo.sys` | `166d7f52447930f8f5485681de2aa99fdffdf4ed8cb86ad4ec12ff24f633fe25` |
-| `viogpudo.inf` | `f90c828aeb4f83a5fd8bc7c67a3a470ffb93e617bb2d517daba4fa4de9507ae6` |
-| `viogpudo.cat` | `6e7f04b414ba623d66a9fe822626ffb564fb9ca63382dcd5f52d951a2787d11c` |
-| `caker-test-signing.cer` | `b21bf4b8335051dfcc33db3061afc01db6a68ab99c9a153d9b5241e46fef8b15` |
+| `viogpudo.sys` | `46475e3c02c021b42cf62ea83c15bf10982c27dc271227105d39517a0a5834eb` |
+| `viogpudo.inf` | `641f4878be9c06f84fd95db5a3fc698d1fe9b9969d1b93dc9367e445bf18d005` |
+| `viogpudo.cat` | `c36eb5a601b4e797ec2fecd4e8e51cd5e04627d32e20d6dea7dd7f7b98f2d186` |
+| `caker-test-signing.cer` | `1e91326b08b8d3710c9ebcfd2dfcb8ecf2dae165757740225b47e6d545fb3756` |
 
 `amd64/` (the same source, cross-built from that ARM64 VM with the Build Tools' x64 tools, `arm64_amd64` and `/p:Platform=x64`, which also needs the x64
 Spectre libraries, `Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`; not yet run on an Intel guest):
 
 | File | SHA-256 |
 |---|---|
-| `viogpudo.sys` | `d9d6c1b5d55830b9bbead0575330af7c74f05e1895702f5796c8b3b3a770f310` |
-| `viogpudo.inf` | `4a65e97f28150be0201eee85061ca9e191f04525aaa8d13e714814d39c4ad431` |
-| `viogpudo.cat` | `b9d4ae80a506a960a40d98f0f8e95ee7190a700a36987c17002ecd88b20fff0c` |
-| `caker-test-signing.cer` | `98b6fd1b4b56a42993279ced1f54722409a3772b04ce948da315f9c44ce4c79d` |
+| `viogpudo.sys` | `e4b52a4a8a7199ee8233efb774e62f65e1256dfeb8ca85d03f2f6601d81a8619` |
+| `viogpudo.inf` | `8c96841d55c62ac6f66cca3b2d0fc1d2d0f9eaf902e8010e2931081c40335da5` |
+| `viogpudo.cat` | `0172b566786090974e1565a5a2052f6f4e1e39129337f9c4e41c05ffbe9d5949` |
+| `caker-test-signing.cer` | `4f92caeab32a86ba8f9485331f2e47a972687568c788f9075c38ae3394168b2b` |
 
 The driver is BSD 3-clause, like virtio-win.
