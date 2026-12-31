@@ -80,7 +80,9 @@ doesn't resolve from the short one, then remove the certificate from the store; 
 | `caker-test-signing.cer` | `1e91326b08b8d3710c9ebcfd2dfcb8ecf2dae165757740225b47e6d545fb3756` |
 
 `amd64/` (the same source, cross-built from that ARM64 VM with the Build Tools' x64 tools, `arm64_amd64` and `/p:Platform=x64`, which also needs the x64
-Spectre libraries, `Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`; not yet run on an Intel guest):
+Spectre libraries, `Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`). Checked on a Windows 11 x64 guest on an Intel Mac, fresh install: this
+`viogpudo.sys` loaded and resized cleanly from 800x600 to 3840x2160; under Driver Verifier its pool allocations stayed at 523 non-paged and 1 paged across 20
+mode changes, with no bugcheck at shutdown. An unconfirmed scanout disable (the eighth commit's path) was not forced there.
 
 | File | SHA-256 |
 |---|---|
