@@ -83,7 +83,7 @@ private func defaultShape() -> some Shape {
 extension View {
 	#if compiler(>=6.2)
 		func withGlassEffect(_ effect: GlassEffect = .regular(nil, nil), in shape: some Shape = defaultShape()) -> some View {
-			if #available(macOS 26.0, *) {
+			if #available(macOS 27.0, *) {
 				return modifier(GlassEffectHelper(effect, in: shape))
 			} else {
 				return self
@@ -97,7 +97,7 @@ extension View {
 
 	@ViewBuilder
 	public func withTextFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
-		if #available(macOS 26.0, *) {
+		if #available(macOS 27.0, *) {
 			// Map bordered styles to glass variants when available; otherwise, forward the style.
 			if style is RoundedBorderTextFieldStyle {
 				self.textFieldStyle(style)
@@ -115,7 +115,7 @@ extension View {
 
 	@ViewBuilder
 	public func withButtonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
-		if #available(macOS 26.0, *) {
+		if #available(macOS 27.0, *) {
 			// Map bordered styles to glass variants when available; otherwise, forward the style.
 			if style is BorderedButtonStyle {
 				self.buttonStyle(.glass)
@@ -131,7 +131,7 @@ extension View {
 
 	@ViewBuilder
 	public func withCircleButtonStyle() -> some View {
-		if #available(macOS 26.0, *) {
+		if #available(macOS 27.0, *) {
 			self.buttonStyle(.glass)
 				.buttonBorderShape(.circle)
 		} else {
