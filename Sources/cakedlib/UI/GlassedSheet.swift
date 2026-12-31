@@ -30,7 +30,7 @@ extension View {
 		onDismiss: (() -> Void)? = nil,
 		@ViewBuilder content: @escaping () -> Content
 	) -> some View {
-		if #available(macOS 26.0, *) {
+		if #available(macOS 27.0, *) {
 			background(
 				GlassedSheetPresenter(
 					isPresented: isPresented,
