@@ -11343,7 +11343,6 @@
       }
     },
     "List projects, or the services of one" : {
-      "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
