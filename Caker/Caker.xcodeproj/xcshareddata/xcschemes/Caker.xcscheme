@@ -30,7 +30,7 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <TestPlans>
          <TestPlanReference
-            reference = "container:../Tests/CakerTests/TestPlan.xctestplan"
+            reference = "container:CakerTestPlan.xctestplan"
             default = "YES">
          </TestPlanReference>
       </TestPlans>

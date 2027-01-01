@@ -1,0 +1,25 @@
+{
+  "configurations" : [
+    {
+      "id" : "0FBA6210-909E-4CDB-B1EA-7B8200106EFC",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "testInteropMode" : "complete",
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:CakerAppStore.xcodeproj",
+        "identifier" : "9B96B00E2F4B68380069C970",
+        "name" : "CakerTests"
+      }
+    }
+  ],
+  "version" : 1
+}

@@ -24,6 +24,7 @@
 		0334A1258FDF4FE7BA500335 /* LogTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E55137D06414A57914F0D08 /* LogTerminalView.swift */; };
 		062BB2C476CE4B99A3059E9C /* compose-template.yml in Resources */ = {isa = PBXBuildFile; fileRef = 22EDDA1F8CBD4E2A917F75C0 /* compose-template.yml */; };
 		06C42B843D3462FACFA7C9E3 /* SeamlessTunnelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E49B2A2D406663CD094CD5B /* SeamlessTunnelSession.swift */; };
+		07FE1C29ECD0B3CF82EFB8AC /* VNCKeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8123033F498AD5D1B512124B /* VNCKeyboardLayout.swift */; };
 		09A9E951B9E177ACE3BA6B2C /* Seamless.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8F73695BF3F4878F568C32 /* Seamless.swift */; };
 		0B8EE5CCB0B8FD5D4E7CA6CC /* ComposeDNS.swift in Sources */ = {isa = PBXBuildFile; fileRef = C559FD91632D2F6CD943E8B3 /* ComposeDNS.swift */; };
 		0D721E7D8BED0A636A0EFA80 /* ActionRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D83C742935C118E4351E41 /* ActionRecorder.swift */; };
@@ -106,6 +107,42 @@
 		9B1DFD913013A76200B67CE9 /* Gzip in Frameworks */ = {isa = PBXBuildFile; productRef = 9B1DFD903013A76200B67CE9 /* Gzip */; };
 		9B1DFD933013A79000B67CE9 /* Gzip in Frameworks */ = {isa = PBXBuildFile; productRef = 9B1DFD923013A79000B67CE9 /* Gzip */; };
 		9B1DFD953013A88F00B67CE9 /* Gzip in Frameworks */ = {isa = PBXBuildFile; productRef = 9B1DFD943013A88F00B67CE9 /* Gzip */; };
+		9B1E036C30E7F85F001CFE18 /* DesktopSizeNegotiatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035230E7F85F001CFE18 /* DesktopSizeNegotiatorTests.swift */; };
+		9B1E036D30E7F85F001CFE18 /* PIDFileSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035F30E7F85F001CFE18 /* PIDFileSafetyTests.swift */; };
+		9B1E036E30E7F85F001CFE18 /* ComposeLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034F30E7F85F001CFE18 /* ComposeLibraryTests.swift */; };
+		9B1E036F30E7F85F001CFE18 /* VNCResizeLoopbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036B30E7F85F001CFE18 /* VNCResizeLoopbackTests.swift */; };
+		9B1E037030E7F85F001CFE18 /* ComposeUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035030E7F85F001CFE18 /* ComposeUpTests.swift */; };
+		9B1E037130E7F85F001CFE18 /* SSHCancellationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036530E7F85F001CFE18 /* SSHCancellationTests.swift */; };
+		9B1E037230E7F85F001CFE18 /* GrandCentralDispatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035730E7F85F001CFE18 /* GrandCentralDispatchTests.swift */; };
+		9B1E037330E7F85F001CFE18 /* VNCKeyboardLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036A30E7F85F001CFE18 /* VNCKeyboardLayoutTests.swift */; };
+		9B1E037430E7F85F001CFE18 /* NetworkUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035E30E7F85F001CFE18 /* NetworkUsageTests.swift */; };
+		9B1E037530E7F85F001CFE18 /* PrivilegedImportArgumentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036030E7F85F001CFE18 /* PrivilegedImportArgumentsTests.swift */; };
+		9B1E037630E7F85F001CFE18 /* TemporaryVMCancellationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036730E7F85F001CFE18 /* TemporaryVMCancellationTests.swift */; };
+		9B1E037730E7F85F001CFE18 /* VMNetControlServerCertificateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036930E7F85F001CFE18 /* VMNetControlServerCertificateTests.swift */; };
+		9B1E037830E7F85F001CFE18 /* LaunchLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035C30E7F85F001CFE18 /* LaunchLinkTests.swift */; };
+		9B1E037930E7F85F001CFE18 /* BinaryLookupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034B30E7F85F001CFE18 /* BinaryLookupTests.swift */; };
+		9B1E037A30E7F85F001CFE18 /* CapabilitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034C30E7F85F001CFE18 /* CapabilitiesTests.swift */; };
+		9B1E037B30E7F85F001CFE18 /* SudoersRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036630E7F85F001CFE18 /* SudoersRuleTests.swift */; };
+		9B1E037C30E7F85F001CFE18 /* IsolatedCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035B30E7F85F001CFE18 /* IsolatedCommandTests.swift */; };
+		9B1E037D30E7F85F001CFE18 /* VMImageCatalogLatestImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036830E7F85F001CFE18 /* VMImageCatalogLatestImageTests.swift */; };
+		9B1E037E30E7F85F001CFE18 /* SeamlessIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036230E7F85F001CFE18 /* SeamlessIntegrationTests.swift */; };
+		9B1E037F30E7F85F001CFE18 /* DHCPServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035530E7F85F001CFE18 /* DHCPServerTests.swift */; };
+		9B1E038030E7F85F001CFE18 /* AppStoreGuestDNSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034A30E7F85F001CFE18 /* AppStoreGuestDNSTests.swift */; };
+		9B1E038130E7F85F001CFE18 /* DHCPBindingHealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035330E7F85F001CFE18 /* DHCPBindingHealthTests.swift */; };
+		9B1E038230E7F85F001CFE18 /* DHCPLeaseHostnameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035430E7F85F001CFE18 /* DHCPLeaseHostnameTests.swift */; };
+		9B1E038330E7F85F001CFE18 /* ClientAuthBundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034D30E7F85F001CFE18 /* ClientAuthBundleTests.swift */; };
+		9B1E038430E7F85F001CFE18 /* ClientAuthDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034E30E7F85F001CFE18 /* ClientAuthDeliveryTests.swift */; };
+		9B1E038530E7F85F001CFE18 /* AgentInstallThroughAgentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E034930E7F85F001CFE18 /* AgentInstallThroughAgentTests.swift */; };
+		9B1E038630E7F85F001CFE18 /* InternalDHCPSettingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035A30E7F85F001CFE18 /* InternalDHCPSettingTests.swift */; };
+		9B1E038730E7F85F001CFE18 /* SeamlessSessionBackpressureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036330E7F85F001CFE18 /* SeamlessSessionBackpressureTests.swift */; };
+		9B1E038830E7F85F001CFE18 /* DHCPVmnetIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035630E7F85F001CFE18 /* DHCPVmnetIntegrationTests.swift */; };
+		9B1E038930E7F85F001CFE18 /* HomeCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035930E7F85F001CFE18 /* HomeCacheTests.swift */; };
+		9B1E038A30E7F85F001CFE18 /* MissingInstallerISOTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035D30E7F85F001CFE18 /* MissingInstallerISOTests.swift */; };
+		9B1E038B30E7F85F001CFE18 /* ConfigureOptionsMacAddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035130E7F85F001CFE18 /* ConfigureOptionsMacAddressTests.swift */; };
+		9B1E038C30E7F85F001CFE18 /* RemoteServerCredentialsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036130E7F85F001CFE18 /* RemoteServerCredentialsTests.swift */; };
+		9B1E038D30E7F85F001CFE18 /* SeamlessWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E036430E7F85F001CFE18 /* SeamlessWindowTests.swift */; };
+		9B1E038E30E7F85F001CFE18 /* GuestApplicationsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1E035830E7F85F001CFE18 /* GuestApplicationsTests.swift */; };
+		9B1E039A30E7FCB2001CFE18 /* CakerTestPlan.xctestplan in Resources */ = {isa = PBXBuildFile; fileRef = 9B1E039930E7FCB2001CFE18 /* CakerTestPlan.xctestplan */; };
 		9B2033702F4A21400047E197 /* GrandCentralUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B20336F2F4A21300047E197 /* GrandCentralUpdater.swift */; };
 		9B20D6022E019FA400BEFB41 /* VMWare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B20D6002E019FA400BEFB41 /* VMWare.swift */; };
 		9B20D6032E019FA400BEFB41 /* Importer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B20D5FE2E019FA400BEFB41 /* Importer.swift */; };
@@ -580,6 +617,7 @@
 		9BBF931930A9B3460054FF7E /* redis-alpine.yml in Compose Library */ = {isa = PBXBuildFile; fileRef = 9BBF92F530A9B31B0054FF7E /* redis-alpine.yml */; };
 		9BC0A1D32FD8A00100CA4E01 /* WaitWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC0A1D12FD8A00100CA4E01 /* WaitWindow.swift */; };
 		9BC0A1E32FD8B00100CA4E01 /* IsolatedCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC0A1E12FD8B00100CA4E01 /* IsolatedCommand.swift */; };
+		9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 9BC0DE012FF0000000A1B2C3 /* SwiftTerm */; };
 		9BC1A0010000000000A1B002 /* ClientAuthBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B001 /* ClientAuthBundle.swift */; };
 		9BC1A0010000000000A1B004 /* ClientAuthDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1A0010000000000A1B003 /* ClientAuthDelivery.swift */; };
 		9BC1F55B2F617B3400A83B33 /* CakedServiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BC1F55A2F617B3200A83B33 /* CakedServiceClient.swift */; };
@@ -727,7 +765,6 @@
 		9BE7F1B3302CCAB50006F53F /* ProvisionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BE7F1B2302CCAB50006F53F /* ProvisionOptions.swift */; };
 		9BEAA2462F38FCEE005ACC9D /* ProgressObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEAA2452F38FCEE005ACC9D /* ProgressObserver.swift */; };
 		9BEAA4302F3D022A005ACC9D /* FileMonitor in Frameworks */ = {isa = PBXBuildFile; productRef = 9BEAA42F2F3D022A005ACC9D /* FileMonitor */; };
-		9BC0DE022FF0000000A1B2C3 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 9BC0DE012FF0000000A1B2C3 /* SwiftTerm */; };
 		9BEBC6CE2DF4400A0092B196 /* ExecuteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B72DF4400A0092B196 /* ExecuteHandler.swift */; };
 		9BEBC6CF2DF4400A0092B196 /* WaitIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6B02DF4400A0092B196 /* WaitIP.swift */; };
 		9BEBC6D12DF4400A0092B196 /* LaunchHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEBC6BA2DF4400A0092B196 /* LaunchHandler.swift */; };
@@ -952,7 +989,6 @@
 		9BFE81A82EC8F8D900767615 /* OCIManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BFE81A72EC8F8CF00767615 /* OCIManagement.swift */; };
 		9BFE86A72F7E59DC005CC9B2 /* caked in Caked */ = {isa = PBXBuildFile; fileRef = 9BEBC68E2DF43FEE0092B196 /* caked */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A1B749CD011D3C989DFB98FB /* ClientCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A447C60000A3271DEDBBC10 /* ClientCredentials.swift */; };
-		07FE1C29ECD0B3CF82EFB8AC /* VNCKeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8123033F498AD5D1B512124B /* VNCKeyboardLayout.swift */; };
 		A5E11EA33732CD288C94C810 /* ssh-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = A5E1B590053BCC4C4683657E /* ssh-install-cakeagent.sh */; };
 		A5E1553A68783A018C527152 /* ssh-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = A5E1B590053BCC4C4683657E /* ssh-install-cakeagent.sh */; };
 		A5E1E00811513A1CE91AE10A /* ssh-install-cakeagent.sh in Resources */ = {isa = PBXBuildFile; fileRef = A5E1B590053BCC4C4683657E /* ssh-install-cakeagent.sh */; };
@@ -1421,13 +1457,13 @@
 		5DBF736106B014BE7717C9D9 /* ImageCacheView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCacheView.swift; sourceTree = "<group>"; };
 		6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentMagicKeyInteropTests.swift; sourceTree = "<group>"; };
 		6A447C60000A3271DEDBBC10 /* ClientCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCredentials.swift; sourceTree = "<group>"; };
-		8123033F498AD5D1B512124B /* VNCKeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCKeyboardLayout.swift; sourceTree = "<group>"; };
 		6A8AAA2CE6D3CF66B3F156AE /* CertificatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatesView.swift; sourceTree = "<group>"; };
 		7249153760D3126DEED2A935 /* AppStoreGuestDNS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreGuestDNS.swift; sourceTree = "<group>"; };
 		72B57FD7F43FA8211B53921D /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		7658E4BA2509F4F9DA1A97F4 /* PackerLiteEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackerLiteEngine.swift; sourceTree = "<group>"; };
 		7AEEECDE5BA47EE4FEFFF19C /* ProvisioningVideoRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvisioningVideoRecorder.swift; sourceTree = "<group>"; };
 		7B68A6E530005FBB71881873 /* PackerLiteTemplateResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackerLiteTemplateResolver.swift; sourceTree = "<group>"; };
+		8123033F498AD5D1B512124B /* VNCKeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCKeyboardLayout.swift; sourceTree = "<group>"; };
 		839D1F78DE5FACFEEFB01EBE /* PackerLiteTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackerLiteTemplate.swift; sourceTree = "<group>"; };
 		850A3CD2F1ED4D1E9F29DEFE /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		87DF82D30B15CE3070441E0E /* VMShortNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMShortNameTests.swift; sourceTree = "<group>"; };
@@ -1484,6 +1520,42 @@
 		9B1B5E342F1E329E0084BE05 /* VNCVirtualMachineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCVirtualMachineView.swift; sourceTree = "<group>"; };
 		9B1D8FD430853505009515C6 /* LZXDecompressor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LZXDecompressor.swift; sourceTree = "<group>"; };
 		9B1D8FD530853505009515C6 /* WIMArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WIMArchive.swift; sourceTree = "<group>"; };
+		9B1E034930E7F85F001CFE18 /* AgentInstallThroughAgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentInstallThroughAgentTests.swift; sourceTree = "<group>"; };
+		9B1E034A30E7F85F001CFE18 /* AppStoreGuestDNSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreGuestDNSTests.swift; sourceTree = "<group>"; };
+		9B1E034B30E7F85F001CFE18 /* BinaryLookupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinaryLookupTests.swift; sourceTree = "<group>"; };
+		9B1E034C30E7F85F001CFE18 /* CapabilitiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapabilitiesTests.swift; sourceTree = "<group>"; };
+		9B1E034D30E7F85F001CFE18 /* ClientAuthBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthBundleTests.swift; sourceTree = "<group>"; };
+		9B1E034E30E7F85F001CFE18 /* ClientAuthDeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientAuthDeliveryTests.swift; sourceTree = "<group>"; };
+		9B1E034F30E7F85F001CFE18 /* ComposeLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLibraryTests.swift; sourceTree = "<group>"; };
+		9B1E035030E7F85F001CFE18 /* ComposeUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeUpTests.swift; sourceTree = "<group>"; };
+		9B1E035130E7F85F001CFE18 /* ConfigureOptionsMacAddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigureOptionsMacAddressTests.swift; sourceTree = "<group>"; };
+		9B1E035230E7F85F001CFE18 /* DesktopSizeNegotiatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSizeNegotiatorTests.swift; sourceTree = "<group>"; };
+		9B1E035330E7F85F001CFE18 /* DHCPBindingHealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DHCPBindingHealthTests.swift; sourceTree = "<group>"; };
+		9B1E035430E7F85F001CFE18 /* DHCPLeaseHostnameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DHCPLeaseHostnameTests.swift; sourceTree = "<group>"; };
+		9B1E035530E7F85F001CFE18 /* DHCPServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DHCPServerTests.swift; sourceTree = "<group>"; };
+		9B1E035630E7F85F001CFE18 /* DHCPVmnetIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DHCPVmnetIntegrationTests.swift; sourceTree = "<group>"; };
+		9B1E035730E7F85F001CFE18 /* GrandCentralDispatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrandCentralDispatchTests.swift; sourceTree = "<group>"; };
+		9B1E035830E7F85F001CFE18 /* GuestApplicationsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestApplicationsTests.swift; sourceTree = "<group>"; };
+		9B1E035930E7F85F001CFE18 /* HomeCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCacheTests.swift; sourceTree = "<group>"; };
+		9B1E035A30E7F85F001CFE18 /* InternalDHCPSettingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InternalDHCPSettingTests.swift; sourceTree = "<group>"; };
+		9B1E035B30E7F85F001CFE18 /* IsolatedCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolatedCommandTests.swift; sourceTree = "<group>"; };
+		9B1E035C30E7F85F001CFE18 /* LaunchLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchLinkTests.swift; sourceTree = "<group>"; };
+		9B1E035D30E7F85F001CFE18 /* MissingInstallerISOTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingInstallerISOTests.swift; sourceTree = "<group>"; };
+		9B1E035E30E7F85F001CFE18 /* NetworkUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkUsageTests.swift; sourceTree = "<group>"; };
+		9B1E035F30E7F85F001CFE18 /* PIDFileSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PIDFileSafetyTests.swift; sourceTree = "<group>"; };
+		9B1E036030E7F85F001CFE18 /* PrivilegedImportArgumentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivilegedImportArgumentsTests.swift; sourceTree = "<group>"; };
+		9B1E036130E7F85F001CFE18 /* RemoteServerCredentialsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServerCredentialsTests.swift; sourceTree = "<group>"; };
+		9B1E036230E7F85F001CFE18 /* SeamlessIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessIntegrationTests.swift; sourceTree = "<group>"; };
+		9B1E036330E7F85F001CFE18 /* SeamlessSessionBackpressureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessSessionBackpressureTests.swift; sourceTree = "<group>"; };
+		9B1E036430E7F85F001CFE18 /* SeamlessWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessWindowTests.swift; sourceTree = "<group>"; };
+		9B1E036530E7F85F001CFE18 /* SSHCancellationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHCancellationTests.swift; sourceTree = "<group>"; };
+		9B1E036630E7F85F001CFE18 /* SudoersRuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudoersRuleTests.swift; sourceTree = "<group>"; };
+		9B1E036730E7F85F001CFE18 /* TemporaryVMCancellationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryVMCancellationTests.swift; sourceTree = "<group>"; };
+		9B1E036830E7F85F001CFE18 /* VMImageCatalogLatestImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMImageCatalogLatestImageTests.swift; sourceTree = "<group>"; };
+		9B1E036930E7F85F001CFE18 /* VMNetControlServerCertificateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VMNetControlServerCertificateTests.swift; sourceTree = "<group>"; };
+		9B1E036A30E7F85F001CFE18 /* VNCKeyboardLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCKeyboardLayoutTests.swift; sourceTree = "<group>"; };
+		9B1E036B30E7F85F001CFE18 /* VNCResizeLoopbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCResizeLoopbackTests.swift; sourceTree = "<group>"; };
+		9B1E039930E7FCB2001CFE18 /* CakerTestPlan.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = CakerTestPlan.xctestplan; sourceTree = "<group>"; };
 		9B2032F32F48CEA60047E197 /* CurrentStatusHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentStatusHandler.swift; sourceTree = "<group>"; };
 		9B20336F2F4A21300047E197 /* GrandCentralUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrandCentralUpdater.swift; sourceTree = "<group>"; };
 		9B20D5FE2E019FA400BEFB41 /* Importer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Importer.swift; sourceTree = "<group>"; };
@@ -2653,8 +2725,11 @@
 				9B345C0D2DB4EB700047D00B /* echo.py */,
 				9BDD14C0306A7E3E0091E8DC /* ActionRecorderTests.swift */,
 				D519E026105393EB9DDA8DC1 /* AgentHandlerTests.swift */,
+				9B1E034930E7F85F001CFE18 /* AgentInstallThroughAgentTests.swift */,
 				6332ECF47F8D0F27ED4523C7 /* AgentMagicKeyInteropTests.swift */,
 				26EEA5450262C74ACCAB14F3 /* AgentMagicKeyTests.swift */,
+				9B1E034A30E7F85F001CFE18 /* AppStoreGuestDNSTests.swift */,
+				9B1E034B30E7F85F001CFE18 /* BinaryLookupTests.swift */,
 				9BDD14C1306A7E3E0091E8DC /* BuildOptionsTests.swift */,
 				98437B8AE8404392BEC41B15 /* CacheAndNetworkCleanupTests.swift */,
 				9BDD14C2306A7E3E0091E8DC /* CachedImageKindTests.swift */,
@@ -2662,32 +2737,64 @@
 				8DC16F9D9878F3C1849C6564 /* CakedKeyConfigTests.swift */,
 				9BDD14C3306A7E3E0091E8DC /* CakedProviderCancellationTests.swift */,
 				D777B8DF669779B5A4A93A72 /* CakerEnvTests.swift */,
+				9B1E034C30E7F85F001CFE18 /* CapabilitiesTests.swift */,
+				9B1E034D30E7F85F001CFE18 /* ClientAuthBundleTests.swift */,
+				9B1E034E30E7F85F001CFE18 /* ClientAuthDeliveryTests.swift */,
 				535F81E3F503D32EF0C40644 /* ClientCertificateStoreTests.swift */,
 				9B345C0C2DB4EB700047D00B /* CloudInitTest.swift */,
 				9BA4A2F1307839DC005EEA30 /* ComposeDNSTests.swift */,
+				9B1E034F30E7F85F001CFE18 /* ComposeLibraryTests.swift */,
 				9BDD14C4306A7E3E0091E8DC /* ComposeProjectStatusTests.swift */,
 				9BDD14C5306A7E3E0091E8DC /* ComposeTest.swift */,
+				9B1E035030E7F85F001CFE18 /* ComposeUpTests.swift */,
+				9B1E035130E7F85F001CFE18 /* ConfigureOptionsMacAddressTests.swift */,
+				9B1E035230E7F85F001CFE18 /* DesktopSizeNegotiatorTests.swift */,
+				9B1E035330E7F85F001CFE18 /* DHCPBindingHealthTests.swift */,
+				9B1E035430E7F85F001CFE18 /* DHCPLeaseHostnameTests.swift */,
+				9B1E035530E7F85F001CFE18 /* DHCPServerTests.swift */,
+				9B1E035630E7F85F001CFE18 /* DHCPVmnetIntegrationTests.swift */,
+				9B1E035730E7F85F001CFE18 /* GrandCentralDispatchTests.swift */,
 				9B345C0E2DB4EB700047D00B /* GrpcTcpSocketTest.swift */,
 				9B345C0F2DB4EB700047D00B /* GrpcTestCase.swift */,
 				9B345C102DB4EB700047D00B /* GrpcUnixSocketTest.swift */,
+				9B1E035830E7F85F001CFE18 /* GuestApplicationsTests.swift */,
+				9B1E035930E7F85F001CFE18 /* HomeCacheTests.swift */,
+				9B1E035A30E7F85F001CFE18 /* InternalDHCPSettingTests.swift */,
+				9B1E035B30E7F85F001CFE18 /* IsolatedCommandTests.swift */,
+				9B1E035C30E7F85F001CFE18 /* LaunchLinkTests.swift */,
 				D17F496CF5C047098883C937 /* LogFileTailTests.swift */,
 				9BDD14C6306A7E3E0091E8DC /* LXDCreateInstanceRequestTests.swift */,
 				9BDD14C7306A7E3E0091E8DC /* LXDIdentityStoreTests.swift */,
 				9BDD14C8306A7E3E0091E8DC /* LXDInstanceStatusTests.swift */,
 				9BDD14C9306A7E3E0091E8DC /* LXDOperationsTaskMergeTests.swift */,
+				9B1E035D30E7F85F001CFE18 /* MissingInstallerISOTests.swift */,
 				26A76D266F5E384783F0B967 /* NetworkServicesStartTests.swift */,
 				9B345C112DB4EB700047D00B /* NetworkTest.swift */,
+				9B1E035E30E7F85F001CFE18 /* NetworkUsageTests.swift */,
 				9BDD14CA306A7E3E0091E8DC /* PackerLiteTemplateResolverTests.swift */,
 				9BDD14CB306A7E3E0091E8DC /* PackerLiteTests.swift */,
+				9B1E035F30E7F85F001CFE18 /* PIDFileSafetyTests.swift */,
+				9B1E036030E7F85F001CFE18 /* PrivilegedImportArgumentsTests.swift */,
 				9B345C122DB4EB700047D00B /* ProcessWithSharedFileHandleTest.swift */,
 				9BDD14CC306A7E3E0091E8DC /* ProvisioningVideoRecorderTests.swift */,
 				C7A4B2346493A0FF5BE34FE3 /* ReleaseUpdateCheckerTests.swift */,
+				9B1E036130E7F85F001CFE18 /* RemoteServerCredentialsTests.swift */,
 				9B345C132DB4EB700047D00B /* RemoteTest.swift */,
 				494B8BA13A8A2ABAB2C2DD65 /* RestartStartAgainTests.swift */,
+				9B1E036230E7F85F001CFE18 /* SeamlessIntegrationTests.swift */,
+				9B1E036330E7F85F001CFE18 /* SeamlessSessionBackpressureTests.swift */,
+				9B1E036430E7F85F001CFE18 /* SeamlessWindowTests.swift */,
+				9B1E036530E7F85F001CFE18 /* SSHCancellationTests.swift */,
+				9B1E036630E7F85F001CFE18 /* SudoersRuleTests.swift */,
+				9B1E036730E7F85F001CFE18 /* TemporaryVMCancellationTests.swift */,
+				9B1E036830E7F85F001CFE18 /* VMImageCatalogLatestImageTests.swift */,
 				9BDD14CD306A7E3E0091E8DC /* VMImageCatalogResolutionTests.swift */,
 				9BDD14CE306A7E3E0091E8DC /* VMImageCatalogURLTests.swift */,
 				9BDD14CF306A7E3E0091E8DC /* VMLocationLogURLTests.swift */,
+				9B1E036930E7F85F001CFE18 /* VMNetControlServerCertificateTests.swift */,
 				87DF82D30B15CE3070441E0E /* VMShortNameTests.swift */,
+				9B1E036A30E7F85F001CFE18 /* VNCKeyboardLayoutTests.swift */,
+				9B1E036B30E7F85F001CFE18 /* VNCResizeLoopbackTests.swift */,
 				9BF216A03079000000000001 /* VNCTunnelClosureTests.swift */,
 				9BDD14D0306A7E3E0091E8DC /* VNCVirtualMachineViewCaptureTests.swift */,
 				9BDD14D1306A7E3E0091E8DC /* ZLibStreamTest.swift */,
@@ -2995,11 +3102,12 @@
 		9B5611723013502C00E9FA7D /* AppStore */ = {
 			isa = PBXGroup;
 			children = (
-				9B5611663013502C00E9FA7D /* debug */,
-				9B56116A3013502C00E9FA7D /* release */,
 				9B56116D3013502C00E9FA7D /* com.aldunelabs.caker.plist */,
 				9B56116F3013502C00E9FA7D /* Info.plist */,
 				9B5611713013502C00E9FA7D /* release.provisionprofile */,
+				9B1E039930E7FCB2001CFE18 /* CakerTestPlan.xctestplan */,
+				9B5611663013502C00E9FA7D /* debug */,
+				9B56116A3013502C00E9FA7D /* release */,
 			);
 			path = AppStore;
 			sourceTree = "<group>";
@@ -3053,12 +3161,12 @@
 		9B5611973013502C00E9FA7D /* Caker */ = {
 			isa = PBXGroup;
 			children = (
-				9B5611723013502C00E9FA7D /* AppStore */,
-				9B5611793013502C00E9FA7D /* Content */,
-				9B5611933013502C00E9FA7D /* Icons */,
 				9B5611943013502C00E9FA7D /* Caker.entitlements */,
 				9B5611953013502C00E9FA7D /* CakerDebug.entitlements */,
 				9B5611963013502C00E9FA7D /* Info.plist */,
+				9B5611723013502C00E9FA7D /* AppStore */,
+				9B5611793013502C00E9FA7D /* Content */,
+				9B5611933013502C00E9FA7D /* Icons */,
 			);
 			path = Caker;
 			sourceTree = "<group>";
@@ -4372,6 +4480,7 @@
 		9B96B00D2F4B68380069C970 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				9B1E039A30E7FCB2001CFE18 /* CakerTestPlan.xctestplan in Resources */,
 			);
 		};
 		9BA9CBC82FCD7B8000CEBFC0 /* Resources */ = {
@@ -4836,6 +4945,41 @@
 				9BDD14D3306A7E3E0091E8DC /* VMImageCatalogResolutionTests.swift in Sources */,
 				9BDD14D4306A7E3E0091E8DC /* LXDOperationsTaskMergeTests.swift in Sources */,
 				9BDD14D5306A7E3E0091E8DC /* PackerLiteTests.swift in Sources */,
+				9B1E036C30E7F85F001CFE18 /* DesktopSizeNegotiatorTests.swift in Sources */,
+				9B1E036D30E7F85F001CFE18 /* PIDFileSafetyTests.swift in Sources */,
+				9B1E036E30E7F85F001CFE18 /* ComposeLibraryTests.swift in Sources */,
+				9B1E036F30E7F85F001CFE18 /* VNCResizeLoopbackTests.swift in Sources */,
+				9B1E037030E7F85F001CFE18 /* ComposeUpTests.swift in Sources */,
+				9B1E037130E7F85F001CFE18 /* SSHCancellationTests.swift in Sources */,
+				9B1E037230E7F85F001CFE18 /* GrandCentralDispatchTests.swift in Sources */,
+				9B1E037330E7F85F001CFE18 /* VNCKeyboardLayoutTests.swift in Sources */,
+				9B1E037430E7F85F001CFE18 /* NetworkUsageTests.swift in Sources */,
+				9B1E037530E7F85F001CFE18 /* PrivilegedImportArgumentsTests.swift in Sources */,
+				9B1E037630E7F85F001CFE18 /* TemporaryVMCancellationTests.swift in Sources */,
+				9B1E037730E7F85F001CFE18 /* VMNetControlServerCertificateTests.swift in Sources */,
+				9B1E037830E7F85F001CFE18 /* LaunchLinkTests.swift in Sources */,
+				9B1E037930E7F85F001CFE18 /* BinaryLookupTests.swift in Sources */,
+				9B1E037A30E7F85F001CFE18 /* CapabilitiesTests.swift in Sources */,
+				9B1E037B30E7F85F001CFE18 /* SudoersRuleTests.swift in Sources */,
+				9B1E037C30E7F85F001CFE18 /* IsolatedCommandTests.swift in Sources */,
+				9B1E037D30E7F85F001CFE18 /* VMImageCatalogLatestImageTests.swift in Sources */,
+				9B1E037E30E7F85F001CFE18 /* SeamlessIntegrationTests.swift in Sources */,
+				9B1E037F30E7F85F001CFE18 /* DHCPServerTests.swift in Sources */,
+				9B1E038030E7F85F001CFE18 /* AppStoreGuestDNSTests.swift in Sources */,
+				9B1E038130E7F85F001CFE18 /* DHCPBindingHealthTests.swift in Sources */,
+				9B1E038230E7F85F001CFE18 /* DHCPLeaseHostnameTests.swift in Sources */,
+				9B1E038330E7F85F001CFE18 /* ClientAuthBundleTests.swift in Sources */,
+				9B1E038430E7F85F001CFE18 /* ClientAuthDeliveryTests.swift in Sources */,
+				9B1E038530E7F85F001CFE18 /* AgentInstallThroughAgentTests.swift in Sources */,
+				9B1E038630E7F85F001CFE18 /* InternalDHCPSettingTests.swift in Sources */,
+				9B1E038730E7F85F001CFE18 /* SeamlessSessionBackpressureTests.swift in Sources */,
+				9B1E038830E7F85F001CFE18 /* DHCPVmnetIntegrationTests.swift in Sources */,
+				9B1E038930E7F85F001CFE18 /* HomeCacheTests.swift in Sources */,
+				9B1E038A30E7F85F001CFE18 /* MissingInstallerISOTests.swift in Sources */,
+				9B1E038B30E7F85F001CFE18 /* ConfigureOptionsMacAddressTests.swift in Sources */,
+				9B1E038C30E7F85F001CFE18 /* RemoteServerCredentialsTests.swift in Sources */,
+				9B1E038D30E7F85F001CFE18 /* SeamlessWindowTests.swift in Sources */,
+				9B1E038E30E7F85F001CFE18 /* GuestApplicationsTests.swift in Sources */,
 				9BDD14D6306A7E3E0091E8DC /* BuildOptionsTests.swift in Sources */,
 				9BDD14D7306A7E3E0091E8DC /* CachedImageKindTests.swift in Sources */,
 				5C967FBF984042FFBF20472B /* CacheAndNetworkCleanupTests.swift in Sources */,
@@ -5698,12 +5842,18 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LE7988HTRN;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"USE_VIRTUAL_INSTALL_BACKEND=1",
+					"DEBUG=1",
+					"$(inherited)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker.CakerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APPSTORE USE_VIRTUAL_INSTALL_BACKEND USE_SMAPPSERVICE DEBUG $(inherited)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
@@ -5717,12 +5867,14 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = LE7988HTRN;
+				GCC_PREPROCESSOR_DEFINITIONS = "USE_VIRTUAL_INSTALL_BACKEND=1";
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.aldunelabs.caker.CakerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APPSTORE USE_VIRTUAL_INSTALL_BACKEND USE_SMAPPSERVICE";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
@@ -6756,6 +6908,11 @@
 			package = 9BB148952EC621300094D950 /* XCRemoteSwiftPackageReference "containerization" */;
 			productName = ContainerizationIO;
 		};
+		9BC0DE012FF0000000A1B2C3 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9B91237F2E29253A006DD682 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
 		9BC1F9972F6D469A00A83B33 /* Subprocess */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 9BC1F9962F6D469A00A83B33 /* XCRemoteSwiftPackageReference "swift-subprocess" */;
@@ -6780,11 +6937,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 9BD2F3A1301DDA6200DF99FE /* XCRemoteSwiftPackageReference "LogManager" */;
 			productName = LogManager;
-		};
-		9BC0DE012FF0000000A1B2C3 /* SwiftTerm */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 9B91237F2E29253A006DD682 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
-			productName = SwiftTerm;
 		};
 		9BEAA42F2F3D022A005ACC9D /* FileMonitor */ = {
 			isa = XCSwiftPackageProductDependency;
