@@ -1544,6 +1544,11 @@ extension VirtualMachine {
 	}
 
 	public func startVncServer(_ vzMachineView: VMView.NSViewType, vncPassword: String, port: Int) throws -> [URL] {
+		// A container has no screen to serve
+		guard self.config.isDirectBoot == false else {
+			return []
+		}
+
 		if self.env.vncServer == nil {
 			self.env.vncServer = try VNCServer.createVNCServer(self.virtualMachine, name: self.location.name, view: vzMachineView, password: vncPassword, port: port, allInet: VMRunHandler.launchedFromService, queue: DispatchQueue.global())
 			self.env.vzMachineView = vzMachineView
@@ -1564,11 +1569,11 @@ extension VirtualMachine {
 	}
 
 	public func startVncServer(vncPassword: String, port: Int) throws -> [URL] {
-		if self.env.vncServer == nil {
+		if self.env.vncServer == nil && self.config.isDirectBoot == false {
 			return try self.startVncServer(VMView.createView(vm: self, frame: NSMakeRect(0, 0, self.env.screenSize.width, self.env.screenSize.height)), vncPassword: vncPassword, port: port)
 		}
 
-		return self.env.vncServer.urls
+		return self.env.vncServer?.urls ?? []
 	}
 
 	/// Arms (non-nil) or disarms (nil) a `caked record` recording tap on this VM's VNC server, if

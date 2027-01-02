@@ -295,6 +295,10 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		get { self.cake["kernelCommandLine"] as? String }
 	}
 
+	public var isDirectBoot: Bool {
+		self.os == .linux && self.kernel?.isEmpty == false
+	}
+
 	/// The `agentServiceFlags` the guest's agent service was last registered with: by the cloud-init seed written at
 	/// build time, or by the last agent install over SSH. nil for a VM created before this was recorded.
 	public var agentInstalledFlags: String? {
@@ -950,12 +954,6 @@ extension CakeConfig {
 }
 
 extension VirtualMachineConfiguration {
-	/// A VM that boots its own kernel instead of an EFI boot loader (built from a container image). Its agent comes with
-	/// its disk: nothing is installed or updated from the host.
-	public var isDirectBoot: Bool {
-		self.os == .linux && (self as? CakeConfig)?.kernel?.isEmpty == false
-	}
-
 	/// A Windows guest: EFI/generic-platform like a Linux VM (`os == .linux`), but with the device set a
 	/// stock Windows installer can drive and without the Linux-only cloud-init/agent/IMDS plumbing.
 	/// `os` stays `.linux` rather than gaining a case, since that value is also a wire/proto enum.

@@ -41,7 +41,7 @@ struct LXDImagesController: RouteCollection {
 		CakedLib.ListHandler
 			.list(vmonly: false, includeConfig: false, runMode: runMode)
 			.infos
-			.filter { $0.type != "vm" }
+			.filter { $0.isVirtualMachine == false }
 	}
 
 	/// Map a cache `type()` string to the LXD image type field.

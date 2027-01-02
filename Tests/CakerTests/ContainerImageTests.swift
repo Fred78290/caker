@@ -450,4 +450,90 @@ final class ContainerImageTests: XCTestCase {
 		XCTAssertFalse(config.isDirectBoot)
 		XCTAssertEqual(config.configuredUser, "someone")
 	}
+
+	// MARK: - No screen, listed apart
+
+	func testContainerGetsNoScreen() throws {
+		let (location, config) = try containerVM(magicKey: nil)
+
+		for mode in VMRunHandler.DisplayMode.allCases {
+			XCTAssertEqual(mode.limited(to: config), mode, "not a container yet")
+		}
+
+		try ContainerVM.configure(config, location: location)
+
+		for mode in VMRunHandler.DisplayMode.allCases {
+			XCTAssertEqual(mode.limited(to: config), VMRunHandler.DisplayMode.none)
+		}
+	}
+
+	/// What a client of caked receives, and the app keeps
+	func testConfigurationSaysItIsAContainer() throws {
+		let (location, config) = try containerVM(magicKey: nil)
+
+		XCTAssertFalse(CakedConfiguration(CakedConfiguration(config).caked).isDirectBoot)
+
+		try ContainerVM.configure(config, location: location)
+		config.source = .oci
+
+		XCTAssertTrue(CakedConfiguration(config).isDirectBoot)
+		XCTAssertTrue(CakedConfiguration(CakedConfiguration(config).caked).isDirectBoot)
+	}
+
+	func testListReportsContainersAsSuch() throws {
+		let previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
+		let home = self.folder.appendingPathComponent("home", isDirectory: true)
+
+		setenv("CAKE_HOME", home.path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
+
+		defer {
+			if let previousHome {
+				setenv("CAKE_HOME", previousHome, 1)
+			} else {
+				unsetenv("CAKE_HOME")
+			}
+
+			Utils.resetHomeCache()
+		}
+
+		// Never the user's VMs
+		XCTAssertTrue(try Utils.getHome(runMode: .user).path(percentEncoded: false).hasPrefix(self.folder.path(percentEncoded: false)))
+
+		let storage = StorageLocation(runMode: .user)
+
+		for name in ["box", "machine"] {
+			let location = storage.location(name)
+
+			try FileManager.default.createDirectory(at: location.rootURL, withIntermediateDirectories: true)
+
+			for file in [location.diskURL, location.nvramURL, location.kernelURL] {
+				try Data("x".utf8).write(to: file)
+			}
+
+			// `configure` only changes a VM whose folder holds a container image
+			if name == "box" {
+				try ContainerImageMetadata(reference: "docker.io/library/alpine:latest").save(to: location.rootURL)
+			}
+
+			let config = ContainerVM.newConfiguration(location: location, options: BuildOptions(name: name, diskFormat: .raw, user: "admin", image: "docker://alpine"))
+
+			XCTAssertEqual(try ContainerVM.configure(config, location: location), name == "box")
+			config.source = .oci
+			try config.save()
+		}
+
+		let reply = ListHandler.list(vmonly: true, includeConfig: true, runMode: .user)
+
+		XCTAssertTrue(reply.success, reply.reason)
+
+		let infos = Dictionary(uniqueKeysWithValues: reply.infos.map { ($0.name, $0) })
+
+		XCTAssertEqual(infos["box"]?.type, VirtualMachineInfo.containerType)
+		XCTAssertEqual(infos["machine"]?.type, VirtualMachineInfo.virtualMachineType)
+		XCTAssertEqual(infos["box"]?.config?.isDirectBoot, true)
+		XCTAssertEqual(infos["machine"]?.config?.isDirectBoot, false)
+		// Both are VMs, not cache entries
+		XCTAssertTrue(reply.infos.allSatisfy { $0.isVirtualMachine })
+	}
 }

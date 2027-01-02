@@ -469,6 +469,11 @@ extension UTType {
 		return NSImage(data: screenshot)
 	}
 
+	/// A container boots its kernel with no display: there is no screen to show, and no VNC server to ask for one.
+	var hasScreen: Bool {
+		self.virtualMachineConfig.isDirectBoot == false
+	}
+
 	var internalRunning: Bool {
 		self.status == .running && self.url.isFileURL && self.externalRunning == false && self.virtualMachine != nil
 	}
@@ -727,7 +732,7 @@ extension VirtualMachineDocument {
 
 	func updateCurrentStatus(_ newStatus: Status, vncURL: [URL]? = nil) {
 		self.setStatus(newStatus)
-		self.vncURL = vncURL
+		self.vncURL = self.hasScreen ? vncURL : nil
 	}
 
 	/// Shows the windows of a Linux VM whose seamless windows are on while the caked service runs it (a local or a
@@ -833,7 +838,7 @@ extension VirtualMachineDocument {
 				self.agentCondition = ("Install agent", false, self.agent != .none)
 			}
 
-			self.vncURL = vncURL
+			self.vncURL = self.hasScreen ? vncURL : nil
 			return
 		}
 
@@ -870,7 +875,7 @@ extension VirtualMachineDocument {
 				self.ipaddresses = infos.infos.ipaddresses
 				self.virtualMachineConfig = .init(name: self.name, config: infos.config)
 
-				if let vncURL = infos.infos.vncURL {
+				if self.hasScreen, let vncURL = infos.infos.vncURL {
 					self.vncURL = vncURL.compactMap {
 						URL(string: $0)
 					}
@@ -893,7 +898,7 @@ extension VirtualMachineDocument {
 
 			AppState.shared.openVirtualMachineDocument(self)
 
-			if let vncInfos = try? self.connectionManager.vncInfos(vmURL: self.url) {
+			if self.hasScreen, let vncInfos = try? self.connectionManager.vncInfos(vmURL: self.url) {
 				self.vncURL = vncInfos.urls.compactMap {
 					URL(string: $0)
 				}
@@ -1059,14 +1064,14 @@ extension VirtualMachineDocument {
 		if let token, self.startToken != token {
 			await self.finishCancelledStart()
 		} else if result.started {
-			let vncInfos = try self.connectionManager.vncInfos(vmURL: location)
+			let urls = self.hasScreen ? try self.connectionManager.vncInfos(vmURL: location).urls : []
 
 			#if DEBUG
 				self.logger.debug("VM started on \(result.ip)")
-				self.logger.debug("Found VNC URL: \(vncInfos.urls)")
+				self.logger.debug("Found VNC URL: \(urls)")
 			#endif
 
-			await self.setStateAsRunning(.running, vncURL: vncInfos.urls.compactMap { URL(string: $0) })
+			await self.setStateAsRunning(.running, vncURL: urls.compactMap { URL(string: $0) })
 		} else {
 			self.logger.error("VM \(self.name) failed to start: \(result.reason)")
 			await self.setStateAsStopped()
@@ -1089,7 +1094,10 @@ extension VirtualMachineDocument {
 				self.logger.debug("Found VNC URL: \(vncURL)")
 			#endif
 
-			await self.tryVNCConnect(vncURL: vncURL)
+			if self.hasScreen {
+				await self.tryVNCConnect(vncURL: vncURL)
+			}
+
 			await self.setStateAsRunning(.running, vncURL: [vncURL])
 		} else {
 			self.logger.error("VM \(self.name) failed to start: \(result.reason)")
@@ -1513,7 +1521,7 @@ extension VirtualMachineDocument {
 	/// document's `virtualMachine.vzMachineView`) on screen for a tap to be armed against. Recording
 	/// makes no sense for an externally-launched or remote VM: there's no local view there to tap.
 	var canRecord: Bool {
-		self.connectionManager.connectionMode == .app && self.externalRunning == false && self.virtualMachine != nil
+		self.connectionManager.connectionMode == .app && self.externalRunning == false && self.virtualMachine != nil && self.hasScreen
 	}
 
 	/// Arms an `ActionRecorder` directly on this document's already-live `VNCVirtualMachineView`
@@ -1763,7 +1771,7 @@ extension VirtualMachineDocument: FileDidChangeDelegate {
 // MARK: - VNC handling
 extension VirtualMachineDocument {
 	func setVncScreenSize(_ screenSize: ViewSize) {
-		if self.externalRunning && self.status.isRunning {
+		if self.externalRunning && self.status.isRunning && self.hasScreen {
 			#if DEBUG
 				self.logger.debug("setVncScreenSize: \(screenSize.description)")
 			#endif
@@ -1783,6 +1791,11 @@ extension VirtualMachineDocument {
 
 	func getVncScreenSize() -> ViewSize {
 		let screenSize = ViewSize(width: CGFloat(self.virtualMachineConfig.display.width), height: CGFloat(self.virtualMachineConfig.display.height))
+
+		guard self.hasScreen else {
+			return screenSize
+		}
+
 		return self.connectionManager.getVncScreenSize(vmURL: self.url, screenSize)
 	}
 
@@ -1792,7 +1805,7 @@ extension VirtualMachineDocument {
 		}
 
 		MainActor.assumeIsolated {
-			if let vncInfos = try? self.connectionManager.vncInfos(vmURL: self.url) {
+			if self.hasScreen, let vncInfos = try? self.connectionManager.vncInfos(vmURL: self.url) {
 				self.logger.info("Retrieved VNC URL, current state \(self.status): \(vncInfos.urls)")
 
 				self.setStateAsRunning(

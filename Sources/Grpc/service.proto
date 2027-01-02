@@ -484,6 +484,8 @@ message Caked {
     optional string imdsMacAddress = 49;
   // Linux guests: show the guest's windows on the host (seamless windows)
     bool seamless = 50;
+  // A VM built from a container image: it boots its own kernel and has no screen
+    bool directBoot = 51;
   }
 
   message ScreenSize {

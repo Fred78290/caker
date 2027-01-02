@@ -25,6 +25,11 @@ public struct VMRunHandler {
 		case ui
 		case vnc
 		case all
+
+		/// What a VM can be shown with: a container has no screen, so it gets neither a window nor a VNC server
+		public func limited(to config: VirtualMachineConfiguration) -> DisplayMode {
+			config.isDirectBoot ? DisplayMode.none : self
+		}
 	}
 
 	public let storageLocation: StorageLocation

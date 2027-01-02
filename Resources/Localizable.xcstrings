@@ -252,6 +252,16 @@
         }
       }
     },
+    "Containers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteneurs"
+          }
+        }
+      }
+    },
     "Creating the root disk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -259,6 +269,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Création du disque racine"
+          }
+        }
+      }
+    },
+    "Delete container" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le conteneur"
           }
         }
       }

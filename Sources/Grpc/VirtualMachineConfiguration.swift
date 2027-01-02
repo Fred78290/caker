@@ -284,6 +284,9 @@ public protocol VirtualMachineConfiguration {
 	var displayRefit: Bool { set get }
 	/// Windows guests: the frame segment (MiB) of the display driver, which bounds the display size. nil is the stock driver's 16.
 	var windowsFrameSegmentMiB: Int? { set get }
+	/// A VM that boots its own kernel instead of an EFI boot loader: one built from a container image. It has no screen, and
+	/// its agent comes with its disk: nothing is installed or updated from the host.
+	var isDirectBoot: Bool { get }
 	var instanceID: String { set get }
 	var dhcpClientID: String? { set get }
 	var sshAuthorizedKey: String? { set get }
@@ -556,6 +559,7 @@ extension VirtualMachineConfiguration {
 				$0.height = Int32(display.height)
 			}
 			$0.displayRefit = self.displayRefit
+			$0.directBoot = self.isDirectBoot
 			if let windowsFrameSegmentMiB {
 				$0.windowsFrameSegmentMiB = UInt32(windowsFrameSegmentMiB)
 			}

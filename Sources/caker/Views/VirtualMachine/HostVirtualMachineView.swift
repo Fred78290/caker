@@ -211,7 +211,7 @@ struct HostVirtualMachineView: View {
 						.help("Create template from virtual machine")
 						.disabled(document.status.isRunning)
 
-						if document.externalRunning == false {
+						if document.externalRunning == false && document.hasScreen {
 							Spacer()
 							Button("Show cursor", systemImage: showsHostCursor ? "pointer.arrow.slash" : "pointer.arrow") {
 								showsHostCursor.toggle()
@@ -254,7 +254,10 @@ struct HostVirtualMachineView: View {
 							}
 						}
 
-						agentButton
+						// A container's agent comes with its disk: it can't be installed or updated from here
+						if document.virtualMachineConfig.isDirectBoot == false {
+							agentButton
+						}
 
 						if canLaunchApplications {
 							applicationsButton
@@ -827,7 +830,15 @@ struct HostVirtualMachineView: View {
 
 	@ViewBuilder
 	func vmView(_ size: CGSize) -> some View {
-		if self.document.status != .running {
+		if self.document.hasScreen == false {
+			// A container: the agent's shell is all there is to see
+			if self.document.status == .running {
+				terminalView(size)
+					.frame(size: size)
+			} else {
+				LabelView(self.vmStatus(), progress: self.document.status == .starting || self.document.status == .restarting)
+			}
+		} else if self.document.status != .running {
 			if (self.document.status == .starting || self.document.status == .provisioning || self.document.status == .restarting) && self.document.externalRunning && self.document.vncURL != nil {
 				vncView(size)
 					.frame(size: size)

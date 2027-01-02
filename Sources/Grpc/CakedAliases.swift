@@ -374,6 +374,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 	public var dynamicPortForwarding: Bool
 	public var displayRefit: Bool
 	public var windowsFrameSegmentMiB: Int?
+	public var isDirectBoot: Bool
 	public var instanceID: String
 	public var dhcpClientID: String?
 	public var sshAuthorizedKey: String?
@@ -428,6 +429,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 		self.dynamicPortForwarding = from.dynamicPortForwarding
 		self.displayRefit = from.displayRefit
 		self.windowsFrameSegmentMiB = from.windowsFrameSegmentMiB
+		self.isDirectBoot = from.isDirectBoot
 		self.instanceID = from.instanceID
 		self.dhcpClientID = from.dhcpClientID
 		self.sshAuthorizedKey = from.sshAuthorizedKey
@@ -482,6 +484,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 		self.dynamicPortForwarding = from.dynamicPortForwarding
 		self.displayRefit = from.displayRefit
 		self.windowsFrameSegmentMiB = from.hasWindowsFrameSegmentMiB ? Int(from.windowsFrameSegmentMiB) : nil
+		self.isDirectBoot = from.directBoot
 		self.instanceID = from.instanceID
 		self.dhcpClientID = from.dhcpClientID
 		self.sshAuthorizedKey = from.sshAuthorizedKey

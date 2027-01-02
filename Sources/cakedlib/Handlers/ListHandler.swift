@@ -16,13 +16,14 @@ public struct ListHandler {
 
 				if case .running = status {
 					runningIP = config.runningIP
-					if let infos = try? VNCInfosHandler.vncInfos(location: location, runMode: runMode) {
+					// A container has no VNC server to ask about
+					if config.isDirectBoot == false, let infos = try? VNCInfosHandler.vncInfos(location: location, runMode: runMode) {
 						vncInfos = infos
 					}
 				}
 
 				return VirtualMachineInfo(
-					type: "vm",
+					type: config.isDirectBoot ? VirtualMachineInfo.containerType : VirtualMachineInfo.virtualMachineType,
 					source: "vms",
 					name: name,
 					fqn: ["\(VMLocation.scheme)://\(name)"],

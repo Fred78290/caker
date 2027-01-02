@@ -309,7 +309,7 @@ struct ImageCacheView: View {
 						return
 					}
 
-					self.images = reply.infos.filter { $0.type != "vm" && CachedImageKind(cacheType: $0.type).isListed }
+					self.images = reply.infos.filter { $0.isVirtualMachine == false && CachedImageKind(cacheType: $0.type).isListed }
 					self.loadError = nil
 
 					if let selected = self.navigationModel.selectedCachedImage, self.images.contains(selected) == false {

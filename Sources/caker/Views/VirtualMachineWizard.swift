@@ -266,6 +266,7 @@ struct VirtualMachineWizard: View {
 	private let presetTemplate: TemplateEntry?
 	private let presetRemoteImage: (remote: String, image: ImageInfo)?
 	private let presetCachedImage: VirtualMachineInfo?
+	private let presetContainer: Bool
 	private let connectionManager: ConnectionManager
 	private let logger = Logger("VirtualMachineWizard")
 
@@ -298,14 +299,15 @@ struct VirtualMachineWizard: View {
 		return "\(first)-\(second)"
 	}
 
-	init(connectionManager: ConnectionManager, sheet: Bool = false, presetTemplate: TemplateEntry? = nil, presetRemoteImage: (remote: String, image: ImageInfo)? = nil, presetCachedImage: VirtualMachineInfo? = nil) {
-		let initial = Self.initialState(presetTemplate: presetTemplate, presetRemoteImage: presetRemoteImage, presetCachedImage: presetCachedImage)
+	init(connectionManager: ConnectionManager, sheet: Bool = false, presetTemplate: TemplateEntry? = nil, presetRemoteImage: (remote: String, image: ImageInfo)? = nil, presetCachedImage: VirtualMachineInfo? = nil, presetContainer: Bool = false) {
+		let initial = Self.initialState(presetTemplate: presetTemplate, presetRemoteImage: presetRemoteImage, presetCachedImage: presetCachedImage, presetContainer: presetContainer)
 
 		self.sheet = sheet
 		self.connectionManager = connectionManager
 		self.presetTemplate = presetTemplate
 		self.presetRemoteImage = presetRemoteImage
 		self.presetCachedImage = presetCachedImage
+		self.presetContainer = presetContainer
 		self._config = State(initialValue: initial.config)
 		self._model = State(initialValue: initial.model)
 		self.fromPreset = initial.presetImage != nil
@@ -314,7 +316,7 @@ struct VirtualMachineWizard: View {
 
 	/// The state a new wizard starts with. `presetImage` is nil unless a preset was applied.
 	private static func initialState(
-		presetTemplate: TemplateEntry?, presetRemoteImage: (remote: String, image: ImageInfo)?, presetCachedImage: VirtualMachineInfo?
+		presetTemplate: TemplateEntry?, presetRemoteImage: (remote: String, image: ImageInfo)?, presetCachedImage: VirtualMachineInfo?, presetContainer: Bool
 	) -> (config: VirtualMachineConfig, model: VirtualMachineWizardStateObject, presetImage: String?) {
 		if let presetCachedImage, let imageSource = CachedImageKind(cacheType: presetCachedImage.type).imageSource, let fqn = presetCachedImage.fqn.first {
 			// A cache entry is built through its FQN (the same alias the LXD REST API/WebUI hand to
@@ -363,6 +365,22 @@ struct VirtualMachineWizard: View {
 			model.imageSource = imageSource
 
 			return (config, model, presetCachedImage.name)
+		} else if presetContainer {
+			// Opened from the containers: a container is built from an OCI (Docker) image
+			var config = VirtualMachineConfig()
+			let model = VirtualMachineWizardStateObject()
+
+			config.vmname = Self.generateRandomVMName()
+			config.source = .oci
+			config.imageName = String.empty
+			config.os = .linux
+			config.autoinstall = false
+			config.diskFormat = .raw
+			model.imageSource = .oci
+			model.supportedPlatform = .unknown
+			model.showDiskFormat = false
+
+			return (config, model, nil)
 		} else if let presetTemplate {
 			var config = VirtualMachineConfig()
 
@@ -461,7 +479,7 @@ struct VirtualMachineWizard: View {
 
 	/// Puts the wizard back in the state `init` builds, with a new `wizardID` for the next build.
 	private func resetToInitialState() {
-		let initial = Self.initialState(presetTemplate: self.presetTemplate, presetRemoteImage: self.presetRemoteImage, presetCachedImage: self.presetCachedImage)
+		let initial = Self.initialState(presetTemplate: self.presetTemplate, presetRemoteImage: self.presetRemoteImage, presetCachedImage: self.presetCachedImage, presetContainer: self.presetContainer)
 
 		self.cleanup()
 		self.config = initial.config

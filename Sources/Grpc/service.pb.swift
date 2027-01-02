@@ -973,6 +973,12 @@ public nonisolated struct Caked_Caked: Sendable {
       set {_uniqueStorage()._seamless = newValue}
     }
 
+    /// A VM built from a container image: it boots its own kernel and has no screen
+    public var directBoot: Bool {
+      get {_storage._directBoot}
+      set {_uniqueStorage()._directBoot = newValue}
+    }
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     /// VirtualizedOS represents the type of virtualized operating system
@@ -8478,7 +8484,7 @@ nonisolated extension Caked_Caked.MemoryInfo: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.protoMessageName + ".Configuration"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0\u{1}name\0\u{1}instanceID\0\u{1}os\0\u{1}arch\0\u{3}configured_platform\0\u{1}osName\0\u{1}osRelease\0\u{1}diskSize\0\u{1}cpuCount\0\u{1}cpuCountMin\0\u{1}memorySize\0\u{1}memorySizeMin\0\u{1}macAddress\0\u{1}networks\0\u{1}dynamicPortForwarding\0\u{1}display\0\u{1}displayRefit\0\u{1}mounts\0\u{1}attachedDisks\0\u{1}sockets\0\u{1}console\0\u{1}forwardedPorts\0\u{1}configuredUser\0\u{1}configuredPassword\0\u{1}configuredGroup\0\u{1}configuredGroups\0\u{1}sshPrivateKeyPath\0\u{1}sshPrivateKeyPassphrase\0\u{1}clearPassword\0\u{1}source\0\u{1}dhcpClientID\0\u{1}vncPassword\0\u{1}runningIP\0\u{1}useCloudInit\0\u{1}autostart\0\u{1}agent\0\u{1}firstLaunch\0\u{1}nested\0\u{1}suspendable\0\u{1}ifname\0\u{1}ecid\0\u{1}hardwareModel\0\u{1}rootDisk\0\u{1}diskFormat\0\u{1}provisioned\0\u{1}sshAuthorizedKey\0\u{1}windowsFrameSegmentMiB\0\u{1}imdsMacAddress\0\u{1}seamless\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0\u{1}name\0\u{1}instanceID\0\u{1}os\0\u{1}arch\0\u{3}configured_platform\0\u{1}osName\0\u{1}osRelease\0\u{1}diskSize\0\u{1}cpuCount\0\u{1}cpuCountMin\0\u{1}memorySize\0\u{1}memorySizeMin\0\u{1}macAddress\0\u{1}networks\0\u{1}dynamicPortForwarding\0\u{1}display\0\u{1}displayRefit\0\u{1}mounts\0\u{1}attachedDisks\0\u{1}sockets\0\u{1}console\0\u{1}forwardedPorts\0\u{1}configuredUser\0\u{1}configuredPassword\0\u{1}configuredGroup\0\u{1}configuredGroups\0\u{1}sshPrivateKeyPath\0\u{1}sshPrivateKeyPassphrase\0\u{1}clearPassword\0\u{1}source\0\u{1}dhcpClientID\0\u{1}vncPassword\0\u{1}runningIP\0\u{1}useCloudInit\0\u{1}autostart\0\u{1}agent\0\u{1}firstLaunch\0\u{1}nested\0\u{1}suspendable\0\u{1}ifname\0\u{1}ecid\0\u{1}hardwareModel\0\u{1}rootDisk\0\u{1}diskFormat\0\u{1}provisioned\0\u{1}sshAuthorizedKey\0\u{1}windowsFrameSegmentMiB\0\u{1}imdsMacAddress\0\u{1}seamless\0\u{1}directBoot\0")
 
   fileprivate class _StorageClass {
     var _version: Int32 = 0
@@ -8531,6 +8537,7 @@ nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftPro
     var _windowsFrameSegmentMiB: UInt32? = nil
     var _imdsMacAddress: String? = nil
     var _seamless: Bool = false
+    var _directBoot: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -8591,6 +8598,7 @@ nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftPro
       _windowsFrameSegmentMiB = source._windowsFrameSegmentMiB
       _imdsMacAddress = source._imdsMacAddress
       _seamless = source._seamless
+      _directBoot = source._directBoot
     }
   }
 
@@ -8659,6 +8667,7 @@ nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftPro
         case 48: try { try decoder.decodeSingularUInt32Field(value: &_storage._windowsFrameSegmentMiB) }()
         case 49: try { try decoder.decodeSingularStringField(value: &_storage._imdsMacAddress) }()
         case 50: try { try decoder.decodeSingularBoolField(value: &_storage._seamless) }()
+        case 51: try { try decoder.decodeSingularBoolField(value: &_storage._directBoot) }()
         default: break
         }
       }
@@ -8821,6 +8830,9 @@ nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftPro
       if _storage._seamless != false {
         try visitor.visitSingularBoolField(value: _storage._seamless, fieldNumber: 50)
       }
+      if _storage._directBoot != false {
+        try visitor.visitSingularBoolField(value: _storage._directBoot, fieldNumber: 51)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -8880,6 +8892,7 @@ nonisolated extension Caked_Caked.Configuration: SwiftProtobuf.Message, SwiftPro
         if _storage._windowsFrameSegmentMiB != rhs_storage._windowsFrameSegmentMiB {return false}
         if _storage._imdsMacAddress != rhs_storage._imdsMacAddress {return false}
         if _storage._seamless != rhs_storage._seamless {return false}
+        if _storage._directBoot != rhs_storage._directBoot {return false}
         return true
       }
       if !storagesAreEqual {return false}

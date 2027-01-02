@@ -143,6 +143,9 @@ struct VMRun: AsyncParsableCommand {
 			}
 		}
 
+		// Last, over whatever was asked for
+		display = display.limited(to: config)
+
 		let seamless = config.supportsSeamlessWindows && launchedFromService == false
 		let runMode = self.common.runMode
 		var promise = (display == .ui || display == .all || seamless) ? nil : Utilities.group.next().makePromise(of: Void.self)

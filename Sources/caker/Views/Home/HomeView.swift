@@ -29,7 +29,7 @@ struct HomeView: View {
 		switch self.selectedCategory {
 		case .templates:
 			return navigationModel.selectedTemplate == nil
-		case .virtualMachine:
+		case .virtualMachine, .containers:
 			guard let vm = navigationModel.selectedVirtualMachine else {
 				return true
 			}
@@ -233,7 +233,7 @@ struct HomeView: View {
 	func selectedCategoryDidChanged(_ oldValue: Category, _ newValue: Category) {
 		func clearSelectection(_ category: Category) {
 			switch category {
-			case .virtualMachine:
+			case .virtualMachine, .containers:
 				navigationModel.selectedVirtualMachine = nil
 			case .networks:
 				navigationModel.selectedNetwork = nil
@@ -291,6 +291,10 @@ struct HomeView: View {
 			guard self.navigationModel.virtualMachinesViewMode == .list, navigationModel.selectedVirtualMachine != nil else {
 				return false
 			}
+		case .containers:
+			guard navigationModel.selectedVirtualMachine != nil else {
+				return false
+			}
 		case .networks:
 			guard navigationModel.selectedNetwork != nil else {
 				return false
@@ -322,7 +326,7 @@ struct HomeView: View {
 			return nil
 		case .networks:
 			return nil
-		case .tasks, .cache, .compose, .certificates:
+		case .tasks, .cache, .compose, .certificates, .containers:
 			return nil
 		case .virtualMachine:
 			guard self.navigationModel.virtualMachinesViewMode == .mosaic else {
@@ -343,12 +347,14 @@ struct HomeView: View {
 			return 200
 		case .tasks, .cache, .compose, .certificates:
 			return 200
+		case .containers:
+			return 240
 		case .virtualMachine:
 			guard self.navigationModel.virtualMachinesViewMode == .mosaic else {
 				return 240
 			}
 
-			return (VirtualMachinesView.cellWidth + (VirtualMachinesView.cellSpacing * 2)) * max(1, min(2, CGFloat(self.navigationModel.documents.count)))
+			return (VirtualMachinesView.cellWidth + (VirtualMachinesView.cellSpacing * 2)) * max(1, min(2, CGFloat(self.navigationModel.documents(containers: false).count)))
 		}
 	}
 
@@ -364,7 +370,7 @@ struct HomeView: View {
 			return 400
 		case .compose:
 			return 380
-		case .virtualMachine:
+		case .virtualMachine, .containers:
 			return 340
 		}
 	}
@@ -379,8 +385,10 @@ struct HomeView: View {
 			return 200
 		case .tasks, .cache, .compose, .certificates:
 			return 200
+		case .containers:
+			return 240
 		case .virtualMachine:
-			return (VirtualMachinesView.cellWidth + VirtualMachinesView.cellSpacing * 2) * max(1, min(3, CGFloat(self.navigationModel.documents.count)))
+			return (VirtualMachinesView.cellWidth + VirtualMachinesView.cellSpacing * 2) * max(1, min(3, CGFloat(self.navigationModel.documents(containers: false).count)))
 		}
 	}
 
@@ -427,6 +435,8 @@ struct HomeView: View {
 				NetworksView(navigationModel: navigationModel)
 			case .virtualMachine:
 				VirtualMachinesView(navigationModel: navigationModel, columns: VirtualMachinesView.buildColumns(geometry.size))
+			case .containers:
+				VirtualMachinesView(navigationModel: navigationModel, columns: VirtualMachinesView.buildColumns(geometry.size), containers: true)
 			case .tasks:
 				TasksView(navigationModel: navigationModel)
 			case .cache:
@@ -443,7 +453,7 @@ struct HomeView: View {
 	var detail: some View {
 		GeometryReader { geometry in
 			switch self.selectedCategory {
-			case .virtualMachine:
+			case .virtualMachine, .containers:
 				if let selectedVirtualMachine = navigationModel.selectedVirtualMachine {
 					VirtualMachineDetailView(vm: selectedVirtualMachine)
 						.background(Color(NSColor.tertiarySystemFill))
@@ -516,6 +526,11 @@ struct HomeView: View {
 				.colorSchemeForColor()
 				.restorationState(.disabled)
 				.frame(width: 730, height: 750)
+		case .containers:
+			VirtualMachineWizard(connectionManager: AppState.shared.connectionManager, sheet: true, presetContainer: true)
+				.colorSchemeForColor()
+				.restorationState(.disabled)
+				.frame(width: 730, height: 750)
 		case .networks:
 			NetworkWizard()
 				.colorSchemeForColor()
@@ -548,7 +563,7 @@ struct HomeView: View {
 	func actionDelete() {
 		Task { @MainActor in
 			switch self.selectedCategory {
-			case .virtualMachine:
+			case .virtualMachine, .containers:
 				if let selectedVirtualMachine = navigationModel.selectedVirtualMachine {
 					selectedVirtualMachine.deleteVirtualMachine()
 					navigationModel.selectedVirtualMachine = nil
@@ -600,7 +615,7 @@ struct HomeView: View {
 
 	func actionPlus() {
 		switch self.selectedCategory {
-		case .virtualMachine:
+		case .virtualMachine, .containers:
 			self.presented = true
 		case .networks:
 			self.presented = true

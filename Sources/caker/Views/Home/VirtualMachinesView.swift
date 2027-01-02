@@ -21,10 +21,12 @@ struct VirtualMachinesView: View {
 	var appState: AppState = .shared
 	@State var navigationModel: NavigationModel
 	@State var columns: [GridItem]
+	/// True for the containers. They have no screen to show on a tile, so they are only ever a list.
+	var containers: Bool = false
 	@AppStorage("VirtualMachinesViewMode") private var viewMode: VirtualMachinesViewMode = .mosaic
 
 	private var sortedDocuments: [VirtualMachineDocumentState] {
-		Array(self.navigationModel.documents.values).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+		self.navigationModel.documents(containers: self.containers)
 	}
 
 	private func openDocument(_ document: VirtualMachineDocumentState) {
@@ -56,7 +58,7 @@ struct VirtualMachinesView: View {
 	}
 
 	var body: some View {
-		switch self.viewMode {
+		switch self.containers ? .list : self.viewMode {
 		case .mosaic:
 			self.mosaicBody
 		case .list:
@@ -164,7 +166,7 @@ struct VirtualMachinesView: View {
 						document.renameVirtualMachine()
 					}.disabled(document.status.isStopped == false)
 
-					Button("Delete VM") {
+					Button(self.containers ? LocalizedStringKey("Delete container") : LocalizedStringKey("Delete VM")) {
 						document.deleteVirtualMachine()
 					}.disabled(document.status.isRunning)
 				}

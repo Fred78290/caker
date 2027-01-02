@@ -75,6 +75,8 @@ func osIconImage(for osname: String) -> some View {
 	var suspendable: Bool
 	var os: VirtualizedOS
 	var osName: String?
+	/// A VM built from a container image: listed apart, and without a screen
+	var isContainer: Bool
 	var cpuCount: UInt16
 	var humanReadableDiskSize: String
 	var humanReadableMemorySize: String
@@ -115,6 +117,7 @@ func osIconImage(for osname: String) -> some View {
 		self.humanReadableMemorySize = doc.virtualMachineConfig.humanReadableMemorySize
 		self.os = doc.virtualMachineConfig.os
 		self.osName = doc.virtualMachineConfig.osName
+		self.isContainer = doc.virtualMachineConfig.isDirectBoot
 		self.screenshot = doc.screenshot
 		self.instanceID = doc.virtualMachineConfig.instanceID
 	}
@@ -132,6 +135,7 @@ func osIconImage(for osname: String) -> some View {
 		self.humanReadableMemorySize = doc.virtualMachineConfig.humanReadableMemorySize
 		self.os = doc.virtualMachineConfig.os
 		self.osName = doc.virtualMachineConfig.osName
+		self.isContainer = doc.virtualMachineConfig.isDirectBoot
 		self.screenshot = doc.screenshot
 	}
 	

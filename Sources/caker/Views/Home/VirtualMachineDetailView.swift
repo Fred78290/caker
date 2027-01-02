@@ -28,7 +28,10 @@ struct VirtualMachineDetailView: View {
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 24) {
-				self.screenshotView
+				// A container has no screen
+				if self.vm.isContainer == false {
+					self.screenshotView
+				}
 
 				self.header
 

@@ -26,6 +26,7 @@ struct SideBarView: View {
 		case .cache: return .teal
 		case .compose: return .pink
 		case .certificates: return .brown
+		case .containers: return .cyan
 		}
 	}
 
