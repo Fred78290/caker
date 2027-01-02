@@ -163,14 +163,10 @@ struct ICloudAuthLibraryTests {
 		func overrideDirectory() async throws {
 			let directory = try directory()
 
-			defer {
-				unsetenv(ICloudAuthLibrary.overrideVariable)
-				try? FileManager.default.removeItem(at: directory)
-			}
+			defer { try? FileManager.default.removeItem(at: directory) }
 
-			setenv(ICloudAuthLibrary.overrideVariable, directory.path(percentEncoded: false), 1)
-
-			let library = ICloudAuthLibrary(defaults: UserDefaults(suiteName: "icloud-auth-tests-\(UUID().uuidString)")!)
+			// Passed in rather than set in the environment, which the suites running next to this one read too.
+			let library = ICloudAuthLibrary(defaults: UserDefaults(suiteName: "icloud-auth-tests-\(UUID().uuidString)")!, overrideDirectory: directory)
 
 			await library.refresh()
 
@@ -184,6 +180,15 @@ struct ICloudAuthLibraryTests {
 			#expect(library.entries.map(\.name) == ["phone"])
 			#expect(library.notice == nil)
 			#expect(library.entries.first?.source == .override)
+		}
+
+		@Test("The environment of a debug build names the override directory")
+		func environmentOverride() {
+			let variable = ICloudAuthLibrary.overrideVariable
+
+			#expect(ICloudAuthLibrary.environmentOverrideDirectory([variable: "/tmp/auth"])?.lastPathComponent == "auth")
+			#expect(ICloudAuthLibrary.environmentOverrideDirectory([variable: ""]) == nil)
+			#expect(ICloudAuthLibrary.environmentOverrideDirectory([:]) == nil)
 		}
 	#endif
 
