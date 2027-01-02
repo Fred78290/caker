@@ -146,7 +146,7 @@ struct EditableList<Data: TotalCollection, Content: View>: View where Data.Eleme
 				VStack(alignment: .center) {
 					if data.isEmpty {
 						VStack(alignment: .center) {
-							ContentUnavailableView("List empty", systemImage: "tray")
+							ContentUnavailableView("Empty list", systemImage: "tray")
 						}.frame(width: geom.size.width)
 					} else {
 						List(selection: $selection) {

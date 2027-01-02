@@ -130,7 +130,7 @@ struct ImageCacheView: View {
 					if let loadError {
 						ContentUnavailableView("Unable to load the image cache", systemImage: "exclamationmark.triangle", description: Text(loadError))
 					} else {
-						ContentUnavailableView("List empty", systemImage: "tray")
+						EmptyListView()
 					}
 				}.frame(width: geom.size.width, height: geom.size.height)
 			} else {

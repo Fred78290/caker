@@ -46,9 +46,7 @@ struct NetworksView: View {
 	var body: some View {
 		GeometryReader { geom in
 			if AppState.shared.networks.isEmpty {
-				VStack(alignment: .center) {
-					ContentUnavailableView("List empty", systemImage: "tray")
-				}.frame(width: geom.size.width)
+				EmptyListView()
 			} else {
 				List(AppState.shared.networks, id: \.self, selection: $navigationModel.selectedNetwork) { network in
 					HStack(spacing: 12) {

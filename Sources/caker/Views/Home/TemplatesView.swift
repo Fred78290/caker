@@ -16,9 +16,7 @@ struct TemplatesView: View {
 	var body: some View {
 		GeometryReader { geom in
 			if AppState.shared.templates.isEmpty {
-				VStack(alignment: .center) {
-					ContentUnavailableView("List empty", systemImage: "tray")
-				}.frame(width: geom.size.width)
+				EmptyListView()
 			} else {
 				List(AppState.shared.templates, id: \.self, selection: $navigationModel.selectedTemplate) { template in
 					HStack(spacing: 12) {

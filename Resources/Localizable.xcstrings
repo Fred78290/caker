@@ -7335,6 +7335,16 @@
       },
       "shouldTranslate" : false
     },
+    "Empty list" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste vide"
+          }
+        }
+      }
+    },
     "Emulate sandbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11509,16 +11519,6 @@
         }
       }
     },
-    "List empty" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste vide"
-          }
-        }
-      }
-    },
     "List images" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14076,17 +14076,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun certificat client nommé '%@'"
-          }
-        }
-      }
-    },
-    "No client certificates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun certificat client"
           }
         }
       }

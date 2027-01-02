@@ -68,27 +68,31 @@ struct VirtualMachinesView: View {
 
 	@ViewBuilder
 	private var mosaicBody: some View {
-		GeometryReader { geometry in
-			ScrollView {
-				LazyVGrid(columns: self.columns, alignment: .leading, spacing: Self.cellSpacing) {
-					ForEach(self.sortedDocuments, id: \.url) { document in
-						self.virtualMachineView(document)
-							.onTapGesture(count: 2) {
-								self.openDocument(document)
-							}
-							.onTapGesture {
-								self.selectDocument(document)
-							}
+		if self.sortedDocuments.isEmpty {
+			EmptyListView()
+		} else {
+			GeometryReader { geometry in
+				ScrollView {
+					LazyVGrid(columns: self.columns, alignment: .leading, spacing: Self.cellSpacing) {
+						ForEach(self.sortedDocuments, id: \.url) { document in
+							self.virtualMachineView(document)
+								.onTapGesture(count: 2) {
+									self.openDocument(document)
+								}
+								.onTapGesture {
+									self.selectDocument(document)
+								}
+						}
 					}
+					.padding(Self.cellSpacing)
 				}
-				.padding(Self.cellSpacing)
 			}
-		}
-		.frame(minWidth: Self.cellWidth + Self.cellSpacing, maxWidth: .infinity, minHeight: Self.cellWidth + Self.cellSpacing, maxHeight: .infinity)
-		.onGeometryChange(for: CGRect.self) { proxy in
-			proxy.frame(in: .global)
-		} action: { newValue in
-			self.columns = Self.buildColumns(newValue.size)
+			.frame(minWidth: Self.cellWidth + Self.cellSpacing, maxWidth: .infinity, minHeight: Self.cellWidth + Self.cellSpacing, maxHeight: .infinity)
+			.onGeometryChange(for: CGRect.self) { proxy in
+				proxy.frame(in: .global)
+			} action: { newValue in
+				self.columns = Self.buildColumns(newValue.size)
+			}
 		}
 	}
 
@@ -127,7 +131,7 @@ struct VirtualMachinesView: View {
 	@ViewBuilder
 	private var listBody: some View {
 		if self.sortedDocuments.isEmpty {
-			ContentUnavailableView("List empty", systemImage: "tray")
+			EmptyListView()
 		} else {
 			List(self.sortedDocuments, id: \.self, selection: $navigationModel.selectedVirtualMachine) { document in
 				self.listRow(document)

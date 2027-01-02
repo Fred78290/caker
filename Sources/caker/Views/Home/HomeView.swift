@@ -637,6 +637,31 @@ struct HomeView: View {
 	}
 }
 
+/// The empty state of every list of the home window, centered in the room the list would take.
+struct EmptyListView<Actions: View>: View {
+	var description: LocalizedStringKey? = nil
+	@ViewBuilder var actions: () -> Actions
+
+	var body: some View {
+		ContentUnavailableView {
+			Label("Empty list", systemImage: "tray")
+		} description: {
+			if let description {
+				Text(description)
+			}
+		} actions: {
+			self.actions()
+		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+}
+
+extension EmptyListView where Actions == EmptyView {
+	init() {
+		self.init(actions: { EmptyView() })
+	}
+}
+
 #Preview {
 	HomeView(navigationModel: NavigationModel())
 }

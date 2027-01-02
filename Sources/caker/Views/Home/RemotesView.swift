@@ -14,9 +14,7 @@ struct RemotesView: View {
 	var body: some View {
 		GeometryReader { geom in
 			if AppState.shared.remotes.isEmpty {
-				VStack(alignment: .center) {
-					ContentUnavailableView("List empty", systemImage: "tray")
-				}.frame(width: geom.size.width)
+				EmptyListView()
 			} else {
 				List(AppState.shared.remotes, id: \.self, selection: $navigationModel.selectedRemote) { remote in
 					HStack(spacing: 12) {
