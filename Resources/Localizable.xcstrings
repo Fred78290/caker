@@ -95,6 +95,40 @@
         }
       }
     },
+    "%@ is not a Linux kernel that can be booted on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is not a Linux kernel that can be booted on %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n'est pas un noyau Linux démarrable sur %2$@"
+          }
+        }
+      }
+    },
+    "%@ was not found in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ was not found in %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est introuvable dans %2$@"
+          }
+        }
+      }
+    },
     "--all and --library can't be used together" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -203,6 +237,210 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "--username est obligatoire"
+          }
+        }
+      }
+    },
+    "A VM built from a container image can't be pushed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une VM construite à partir d'une image de conteneur ne peut pas être publiée"
+          }
+        }
+      }
+    },
+    "Creating the root disk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du disque racine"
+          }
+        }
+      }
+    },
+    "Downloading %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de %@"
+          }
+        }
+      }
+    },
+    "Environment variables are given as NAME=value: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les variables d'environnement s'écrivent NOM=valeur : %@"
+          }
+        }
+      }
+    },
+    "Extracting the Linux kernel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction du noyau Linux"
+          }
+        }
+      }
+    },
+    "File not found: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier introuvable : %@"
+          }
+        }
+      }
+    },
+    "Initial ramdisk for the kernel of a container image (file or URL)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disque mémoire initial (initrd) du noyau d'une image de conteneur (fichier ou URL)"
+          }
+        }
+      }
+    },
+    "kernel_help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\nThe kernel runs on the host of the caked service, so a path is read there. Without this option the Kata Containers\nkernel is downloaded once and kept in <CAKE_HOME>/kernels. A file named <CAKE_HOME>/kernels/vmlinux-<arch>\n(arm64 or amd64) replaces it. A gzip compressed kernel is accepted.\nOnly used with a container image (docker://, or an oci image that holds no virtual machine).\n"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\nLe noyau s'exécute sur l'hôte du service caked : un chemin y est donc lu. Sans cette option, le noyau de Kata\nContainers est téléchargé une fois et conservé dans <CAKE_HOME>/kernels. Un fichier nommé\n<CAKE_HOME>/kernels/vmlinux-<arch> (arm64 ou amd64) le remplace. Un noyau compressé en gzip est accepté.\nUtilisé uniquement avec une image de conteneur (docker://, ou une image oci qui ne contient pas de machine virtuelle).\n"
+          }
+        }
+      }
+    },
+    "Linux kernel to boot a container image with (file or URL)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noyau Linux avec lequel démarrer une image de conteneur (fichier ou URL)"
+          }
+        }
+      }
+    },
+    "No busybox is available for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun busybox disponible pour %@"
+          }
+        }
+      }
+    },
+    "No Linux kernel is available for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun noyau Linux disponible pour %@"
+          }
+        }
+      }
+    },
+    "Parameters added to the kernel command line of a container image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paramètres ajoutés à la ligne de commande du noyau d'une image de conteneur"
+          }
+        }
+      }
+    },
+    "Set an environment variable of a container image (NAME=value), may be repeated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définit une variable d'environnement d'une image de conteneur (NOM=valeur), option répétable"
+          }
+        }
+      }
+    },
+    "The agent of a VM built from a container image can't be installed or updated: build the VM again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'agent d'une VM construite à partir d'une image de conteneur ne peut être ni installé ni mis à jour : reconstruisez la VM"
+          }
+        }
+      }
+    },
+    "The checksum of %@ doesn't match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La somme de contrôle de %@ ne correspond pas"
+          }
+        }
+      }
+    },
+    "Unable to read %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire %@"
+          }
+        }
+      }
+    },
+    "Unable to write the container image description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'écrire la description de l'image de conteneur"
+          }
+        }
+      }
+    },
+    "Unsupported layer format: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format de couche non pris en charge : %@"
           }
         }
       }

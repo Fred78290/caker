@@ -201,6 +201,20 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		buildURL("nvram.bin")
 	}
 
+	/// The kernel a container VM boots directly
+	public var kernelURL: URL {
+		buildURL(ContainerVM.kernelFileName)
+	}
+
+	public var initrdURL: URL {
+		buildURL(ContainerVM.initrdFileName)
+	}
+
+	/// The serial console of a directly booted VM, rewritten at each start
+	public var consoleLogURL: URL {
+		buildURL("console.log")
+	}
+
 	public var stateURL: URL {
 		buildURL("state.vzvmsave")
 	}
@@ -542,6 +556,19 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		return true
 	}
 
+	/// The kernel a container VM boots is a file of its folder
+	private func copyContainerFiles(to target: VMLocation) throws {
+		let files = [
+			(self.kernelURL, target.kernelURL),
+			(self.initrdURL, target.initrdURL),
+			(ContainerImageMetadata.url(in: self.rootURL), ContainerImageMetadata.url(in: target.rootURL)),
+		]
+
+		for (source, destination) in files where FileManager.default.fileExists(atPath: source.path(percentEncoded: false)) {
+			try FileManager.default.copyItem(at: source, to: destination)
+		}
+	}
+
 	@discardableResult
 	public func templateTo(_ target: VMLocation) throws -> VMLocation {
 		guard DiskAttachement.isBlockingDevice(diskURL.path(percentEncoded: false)) == false else {
@@ -551,6 +578,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try FileManager.default.copyItem(at: self.nvramURL, to: target.nvramURL)
 		try FileManager.default.copyItem(at: self.configURL, to: target.configURL)
 		try FileManager.default.copyItem(at: self.cakeURL, to: target.cakeURL)
+		try self.copyContainerFiles(to: target)
 
 		let templateConfig = try target.config()
 
@@ -585,6 +613,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if FileManager.default.fileExists(atPath: self.cdromISO.path(percentEncoded: false)) {
 			try FileManager.default.copyItem(at: self.cdromISO, to: target.cdromISO)
 		}
+		try self.copyContainerFiles(to: target)
 
 		let config = try CakeConfig(location: target.rootURL)
 
@@ -1364,6 +1393,11 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public func installAgent(updateAgent: Bool, config: CakeConfig, runningIP: String, timeout: UInt = 120, runMode: Utils.RunMode) async throws -> Bool {
+		// The agent is a file written on the disk at build time, and nothing in the guest installs services
+		if config.isDirectBoot {
+			throw ServiceError(String(localized: "The agent of a VM built from a container image can't be installed or updated: build the VM again"))
+		}
+
 		// Read once: the script, the executable and the check that follows the install must all be the same release
 		let agentVersion = CakeAgentRelease.latestVersion(runMode: runMode)
 

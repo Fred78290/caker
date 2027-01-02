@@ -1,0 +1,453 @@
+//
+//  ContainerImageTests.swift
+//  CakerTests
+//
+//  VMs built from container (Docker) images. Everything here runs on temporary folders: no VM, no network, no cake home.
+//
+
+import ContainerizationArchive
+import ContainerizationEXT4
+import Foundation
+import SystemPackage
+import XCTest
+
+@testable import CakedLib
+@testable import GRPCLib
+
+final class ContainerImageTests: XCTestCase {
+	private var folder: URL!
+
+	override func setUpWithError() throws {
+		self.folder = FileManager.default.temporaryDirectory.appendingPathComponent("container-\(UUID().uuidString.prefix(8))", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
+	}
+
+	override func tearDownWithError() throws {
+		try? FileManager.default.removeItem(at: self.folder)
+	}
+
+	// MARK: - Helpers
+
+	@discardableResult
+	private func run(_ executable: String, _ arguments: [String], environment: [String: String] = [:]) throws -> (status: Int32, output: String) {
+		let process = Process()
+		let pipe = Pipe()
+
+		process.executableURL = URL(fileURLWithPath: executable)
+		process.arguments = arguments
+		process.environment = ["PATH": "/usr/bin:/bin", "COPYFILE_DISABLE": "1"].merging(environment) { _, new in new }
+		process.standardOutput = pipe
+		process.standardError = pipe
+
+		try process.run()
+
+		let data = pipe.fileHandleForReading.readDataToEndOfFile()
+
+		process.waitUntilExit()
+
+		return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+	}
+
+	private func write(_ contents: String, _ path: String, in root: URL) throws {
+		let url = root.appendingPathComponent(path)
+
+		try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+		try Data(contents.utf8).write(to: url)
+	}
+
+	/// A tar of what is in `root`, as a registry serves a layer.
+	private func archive(_ root: URL, name: String, flag: String) throws -> URL {
+		let archive = self.folder.appendingPathComponent(name)
+		let entries = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+		let result = try run("/usr/bin/tar", [flag, archive.path, "-C", root.path] + entries)
+
+		XCTAssertEqual(result.status, 0, result.output)
+
+		return archive
+	}
+
+	private func fakeKernel() -> Data {
+		var data = Data(count: 4096)
+
+		if Architecture.current() == .arm64 {
+			data.replaceSubrange(56..<60, with: Data("ARMd".utf8))
+		} else {
+			data.replaceSubrange(0x202..<0x206, with: Data("HdrS".utf8))
+		}
+
+		return data
+	}
+
+	// MARK: - References and options
+
+	func testDockerReferencesAreReadAsDockerDoes() {
+		XCTAssertEqual(ImageSource.dockerReference("docker://ubuntu"), "docker.io/library/ubuntu")
+		XCTAssertEqual(ImageSource.dockerReference("docker://ubuntu:24.04"), "docker.io/library/ubuntu:24.04")
+		XCTAssertEqual(ImageSource.dockerReference("docker://bitnami/redis:7"), "docker.io/bitnami/redis:7")
+		XCTAssertEqual(ImageSource.dockerReference("docker://docker.io/nginx"), "docker.io/library/nginx")
+		XCTAssertEqual(ImageSource.dockerReference("docker://ghcr.io/owner/image:v1"), "ghcr.io/owner/image:v1")
+		XCTAssertEqual(ImageSource.dockerReference("docker://localhost:5000/image"), "localhost:5000/image")
+		XCTAssertNil(ImageSource.dockerReference("docker://"))
+		XCTAssertNil(ImageSource.dockerReference("ocis://ghcr.io/owner/image"))
+	}
+
+	func testDockerImagesBuildAsOCIOnes() throws {
+		var options = try BuildOptions.parse(["vm", "docker://nginx:1.27-alpine", "-e", "A=1", "--env", "B=two words", "--kernel-cmdline", "quiet"])
+
+		try options.validate(remote: false)
+
+		XCTAssertEqual(options.imageSource, .oci)
+		XCTAssertEqual(options.image, "https://docker.io/library/nginx:1.27-alpine")
+		XCTAssertEqual(options.env, ["A=1", "B=two words"])
+		XCTAssertEqual(options.kernelCommandLine, "quiet")
+	}
+
+	func testVariablesWithoutValueAreRefused() throws {
+		var options = try BuildOptions.parse(["vm", "docker://nginx", "--env", "NOVALUE"])
+
+		XCTAssertThrowsError(try options.validate(remote: false))
+	}
+
+	func testKernelAndVariablesCrossTheWire() throws {
+		var options = try BuildOptions.parse(["vm", "docker://nginx", "--kernel", "kernels/Image", "--initrd", "~/initrd", "-e", "A=a|b"])
+
+		try options.validate(remote: true)
+
+		let request = try Caked_CommonBuildRequest(buildOptions: options)
+		let decoded = try BuildOptions(request: Caked_CommonBuildRequest(serializedBytes: request.serializedData()), identifier: UUID())
+
+		// Relative to where the command is typed; `~` is the service host's
+		XCTAssertEqual(decoded.kernel, URL(fileURLWithPath: "kernels/Image").path(percentEncoded: false))
+		XCTAssertEqual(decoded.initrd, "~/initrd")
+		XCTAssertEqual(decoded.env, ["A=a|b"])
+		XCTAssertNil(decoded.kernelCommandLine)
+	}
+
+	// MARK: - Init
+
+	func testScriptsHaveValidShellSyntax() throws {
+		let metadata = ContainerImageMetadata(reference: "image", user: "web", entrypoint: ["/entry"], command: ["a b", "it's"], environment: ["A=$(id)"])
+		let scripts = [ContainerInit.initScript, ContainerInit.udhcpcScript, ContainerInit.environmentScript(metadata: metadata), try XCTUnwrap(ContainerInit.entrypointScript(metadata: metadata))]
+
+		for (index, script) in scripts.enumerated() {
+			let url = self.folder.appendingPathComponent("script-\(index).sh")
+
+			try Data(script.utf8).write(to: url)
+
+			let result = try run("/bin/sh", ["-n", url.path])
+
+			XCTAssertEqual(result.status, 0, result.output)
+		}
+	}
+
+	/// `cakeagent serve` refuses `--mount`: the init mounts the shares itself and hands on the other flags only.
+	func testInitMountsTheSharesAndKeepsTheOtherFlags() throws {
+		let script = ContainerInit.initScript
+		let start = try XCTUnwrap(script.range(of: "# Mounts a shared folder"))
+		let end = try XCTUnwrap(script.range(of: "if [ -x /.caker/cakeagent ]"))
+		let flags = "--mount=data:/mnt/data --mount=docs:/srv/docs,uid=1000,ro --seamless-user=web"
+		let fakes = """
+			param() { printf '%s' \(ContainerInit.quote(Data(flags.utf8).base64EncodedString())); }
+			busybox() {
+				case "$1" in
+				base64) shift; /usr/bin/base64 "$@" ;;
+				mount) echo "$*" ;;
+				mkdir) : ;;
+				esac
+			}
+			BB=busybox
+
+			"""
+		let url = self.folder.appendingPathComponent("mounts.sh")
+
+		try Data((fakes + script[start.lowerBound..<end.lowerBound] + "echo \"flags:$FLAGS\"\n").utf8).write(to: url)
+
+		let result = try run("/bin/sh", [url.path])
+
+		XCTAssertEqual(result.status, 0, result.output)
+		XCTAssertEqual(result.output, "mount -t virtiofs -o rw data /mnt/data\nmount -t virtiofs -o ro docs /srv/docs\nflags: --seamless-user=web\n")
+	}
+
+	/// The image's command gets the arguments and the variables as they are, whatever they hold.
+	func testEntrypointScriptKeepsArgumentsAndVariables() throws {
+		let busybox = self.folder.appendingPathComponent("busybox")
+
+		try Data("#!/bin/sh\nexec \"$@\"\n".utf8).write(to: busybox)
+		try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: busybox.path)
+
+		let metadata = ContainerImageMetadata(
+			reference: "image",
+			entrypoint: ["/bin/sh", "-c", "printf '[%s]' \"$A\" \"$0\" \"$1\"; pwd"],
+			command: ["$(echo no) `no`", "it's"],
+			environment: ["A=first", "A=last \"one\" ; $HOME"],
+			workingDirectory: "/usr")
+		let script = try XCTUnwrap(ContainerInit.entrypointScript(metadata: metadata)).replacingOccurrences(of: ContainerInit.busyboxPath, with: busybox.path)
+		let url = self.folder.appendingPathComponent("entrypoint.sh")
+
+		try Data(script.utf8).write(to: url)
+
+		let result = try run("/bin/sh", [url.path])
+
+		XCTAssertEqual(result.status, 0, result.output)
+		XCTAssertEqual(result.output, "[last \"one\" ; $HOME][$(echo no) `no`][it's]/usr\n")
+	}
+
+	func testEntrypointRunsAsTheImageUser() throws {
+		let script = try XCTUnwrap(ContainerInit.entrypointScript(metadata: ContainerImageMetadata(reference: "image", user: "101:101", command: ["nginx"])))
+
+		XCTAssertTrue(script.contains("chpst -u '101:101' 'nginx'"), script)
+		XCTAssertNil(ContainerInit.entrypointScript(metadata: ContainerImageMetadata(reference: "scratch")))
+	}
+
+	func testEnvironmentScript() {
+		let metadata = ContainerImageMetadata(reference: "image", environment: ["PATH=/opt/bin", "dotted.name=1", "B=it's"])
+
+		XCTAssertEqual(ContainerInit.environmentScript(metadata: metadata), "export PATH='/opt/bin'\nexport B='it'\\''s'\n")
+	}
+
+	func testStopSignalAndHostName() {
+		XCTAssertEqual(ContainerInit.stopSignal("SIGQUIT"), "QUIT")
+		XCTAssertEqual(ContainerInit.stopSignal("sigrtmin+3"), "RTMIN+3")
+		XCTAssertEqual(ContainerInit.stopSignal("9"), "9")
+		XCTAssertEqual(ContainerInit.stopSignal("TERM; reboot"), "TERM")
+		XCTAssertEqual(ContainerInit.stopSignal(nil), "TERM")
+		XCTAssertEqual(ContainerInit.hostName(from: "my_vm.test"), "my-vm-test")
+		XCTAssertEqual(ContainerInit.hostName(from: "___"), "caker")
+	}
+
+	func testKernelCommandLine() {
+		let line = ContainerInit.commandLine(hostName: "vm", agentFlags: "--mount=a:/mnt/a", time: Date(timeIntervalSince1970: 100), extra: " quiet ")
+
+		XCTAssertEqual(
+			line,
+			"console=hvc0 root=/dev/vda rw rootfstype=ext4 init=/.caker/init panic=10 caker.hostname=vm caker.time=100 caker.flags=\(Data("--mount=a:/mnt/a".utf8).base64EncodedString()) quiet")
+		XCTAssertFalse(ContainerInit.commandLine(hostName: "vm", agentFlags: "", time: Date(), extra: nil).contains("caker.flags"))
+	}
+
+	// MARK: - Kernel
+
+	func testKernelIsReadFromAFileCompressedOrNot() async throws {
+		let kernel = fakeKernel()
+		let plain = self.folder.appendingPathComponent("Image")
+		let destination = self.folder.appendingPathComponent("vmlinux")
+
+		try kernel.write(to: plain)
+		XCTAssertEqual(try run("/usr/bin/gzip", ["-k", plain.path]).status, 0)
+
+		for source in [plain.path, plain.path + ".gz"] {
+			try await ContainerKernel.install(from: source, to: destination, runMode: .user) { _ in }
+
+			XCTAssertEqual(try Data(contentsOf: destination), kernel)
+		}
+	}
+
+	func testAFileThatIsNoKernelIsRefused() async throws {
+		let file = self.folder.appendingPathComponent("not-a-kernel")
+
+		try Data(count: 4096).write(to: file)
+
+		do {
+			try await ContainerKernel.install(from: file.path, to: self.folder.appendingPathComponent("vmlinux"), runMode: .user) { _ in }
+			XCTFail("A file of zeros was accepted as a kernel")
+		} catch {
+			XCTAssertTrue(error is ServiceError, "\(error)")
+		}
+	}
+
+	/// The Kata release is an xz tar, and its kernel is reached through a link.
+	func testKernelIsExtractedThroughItsLink() throws {
+		let root = self.folder.appendingPathComponent("kata", isDirectory: true)
+		let directory = "opt/kata/share/kata-containers/"
+
+		try write("the kernel", directory + "vmlinux-1.0", in: root)
+		try write("another one", directory + "vmlinux-1.0-debug", in: root)
+		try FileManager.default.createSymbolicLink(atPath: root.appendingPathComponent(directory + "vmlinux.container").path, withDestinationPath: "vmlinux-1.0")
+
+		let destination = self.folder.appendingPathComponent("vmlinux")
+
+		try ContainerKernel.extractFile(named: "vmlinux.container", in: directory, prefix: "vmlinu", from: archive(root, name: "kata.tar.xz", flag: "-cJf"), to: destination)
+
+		XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "the kernel")
+	}
+
+	/// In the busybox image every applet is a hard link to one file.
+	func testFileIsExtractedThroughAHardLink() throws {
+		let root = self.folder.appendingPathComponent("busybox-layer", isDirectory: true)
+
+		try write("the binary", "bin/[", in: root)
+		try FileManager.default.linkItem(at: root.appendingPathComponent("bin/["), to: root.appendingPathComponent("bin/busybox"))
+
+		let destination = self.folder.appendingPathComponent("busybox")
+
+		try ContainerKernel.extractFile(named: "busybox", in: "bin/", prefix: "", from: archive(root, name: "layer.tar.gz", flag: "-czf"), to: destination)
+
+		XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "the binary")
+	}
+
+	// MARK: - Root disk
+
+	func testRootDiskHoldsTheLayersAndTheGuestFiles() throws {
+		let first = self.folder.appendingPathComponent("first", isDirectory: true)
+		let second = self.folder.appendingPathComponent("second", isDirectory: true)
+
+		try write("kept", "app/kept", in: first)
+		try write("removed", "app/removed", in: first)
+		try write("root:x:0:0:root:/root:/bin/sh\n", "etc/passwd", in: first)
+		// A later layer removes a file with a whiteout
+		try write("", "app/.wh.removed", in: second)
+		try write("added", "app/added", in: second)
+
+		let busybox = self.folder.appendingPathComponent("busybox")
+		let agentBinary = self.folder.appendingPathComponent("cakeagent")
+		let disk = self.folder.appendingPathComponent("disk.img")
+
+		try Data("busybox".utf8).write(to: busybox)
+		try Data("agent".utf8).write(to: agentBinary)
+
+		let metadata = ContainerImageMetadata(reference: "image", command: ["app"], environment: ["A=1"], stopSignal: "QUIT")
+		let agent = ContainerRootfs.Agent(binary: agentBinary, caCert: "ca", serverCert: "cert", serverKey: "key", magicKey: "secret")
+
+		try ContainerRootfs.build(
+			layers: [
+				.init(url: archive(first, name: "first.tar.gz", flag: "-czf"), compression: .gzip),
+				.init(url: archive(second, name: "second.tar", flag: "-cf"), compression: .none),
+			],
+			disk: disk, diskSize: 256 * MoB, metadata: metadata, busybox: busybox, agent: agent
+		) { _ in }
+
+		let reader = try EXT4.EXT4Reader(blockDevice: FilePath(disk.path))
+
+		func content(_ path: String) throws -> String {
+			String(decoding: try reader.readFile(at: FilePath(path)), as: UTF8.self)
+		}
+
+		XCTAssertEqual(try content("/app/kept"), "kept")
+		XCTAssertEqual(try content("/app/added"), "added")
+		XCTAssertFalse(reader.exists(FilePath("/app/removed")))
+		XCTAssertEqual(try content("/etc/passwd"), "root:x:0:0:root:/root:/bin/sh\n")
+
+		XCTAssertEqual(try content("/.caker/init"), ContainerInit.initScript)
+		XCTAssertEqual(try content("/.caker/busybox"), "busybox")
+		XCTAssertEqual(try content("/.caker/cakeagent"), "agent")
+		XCTAssertEqual(try content("/.caker/stopsignal"), "QUIT\n")
+		XCTAssertTrue(reader.exists(FilePath("/.caker/entrypoint.sh")))
+		XCTAssertTrue(reader.exists(FilePath("/proc")))
+		XCTAssertTrue(reader.exists(FilePath("/dev")))
+
+		// The guest holds the hash of the password, never the password
+		XCTAssertEqual(try content("/etc/cakeagent/ssl/magic.sha256"), CakeConfig.magicKeyHash("secret"))
+		// The permissions, as an archive of the file system gives them
+		let export = self.folder.appendingPathComponent("export.tar")
+		var permissions: [String: UInt16] = [:]
+
+		try reader.export(archive: FilePath(export.path))
+
+		for (entry, _) in try ArchiveReader(file: export).makeStreamingIterator() {
+			if let path = entry.path {
+				permissions[String(path.drop { $0 == "." || $0 == "/" })] = UInt16(entry.permissions & 0o777)
+			}
+		}
+
+		XCTAssertEqual(permissions["etc/cakeagent/ssl/server.key"], 0o600)
+		XCTAssertEqual(permissions["caker/init"], 0o755)
+		XCTAssertEqual(permissions["caker/entrypoint.sh"], 0o700)
+		XCTAssertEqual(permissions["caker/environment.sh"], 0o600)
+
+		let size = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: disk.path)[.size] as? UInt64)
+
+		XCTAssertGreaterThanOrEqual(size, 256 * MoB)
+	}
+
+	func testZstdLayersAreRefused() {
+		XCTAssertThrowsError(try ContainerRootfs.compression(of: "application/vnd.oci.image.layer.v1.tar+zstd"))
+	}
+
+	// MARK: - Configuration
+
+	private func containerVM(magicKey: String?) throws -> (VMLocation, CakeConfig) {
+		let location = VMLocation(rootURL: self.folder.appendingPathComponent("vm", isDirectory: true), template: false)
+
+		try FileManager.default.createDirectory(at: location.rootURL, withIntermediateDirectories: true)
+
+		for file in [location.diskURL, location.nvramURL, location.kernelURL] {
+			try Data("x".utf8).write(to: file)
+		}
+
+		var metadata = ContainerImageMetadata(reference: "docker.io/library/win10-tools:latest")
+
+		metadata.kernelCommandLine = "quiet"
+		metadata.magicKey = magicKey
+		metadata.agentCA = magicKey == nil ? nil : "ca"
+
+		try metadata.save(to: location.rootURL)
+
+		let options = BuildOptions(name: "vm", diskFormat: .raw, user: "someone", password: "password", image: "https://docker.io/library/win10-tools:latest")
+
+		return (location, ContainerVM.newConfiguration(location: location, options: options))
+	}
+
+	func testContainerVMBootsItsKernel() throws {
+		let (location, config) = try containerVM(magicKey: "secret")
+
+		XCTAssertTrue(try ContainerVM.configure(config, location: location))
+
+		config.source = .oci
+		try config.save()
+
+		let saved = try CakeConfig(location: location.rootURL)
+
+		XCTAssertTrue(saved.isDirectBoot)
+		XCTAssertEqual(saved.kernel, "vmlinux")
+		XCTAssertNil(saved.initrd)
+		XCTAssertEqual(saved.kernelCommandLine, "quiet")
+		XCTAssertEqual(saved.configuredUser, "root")
+		XCTAssertNil(saved.configuredPassword)
+		XCTAssertTrue(saved.agent)
+		XCTAssertEqual(saved.magicKey, "secret")
+		XCTAssertFalse(saved.useCloudInit)
+		XCTAssertFalse(saved.installAgent)
+		XCTAssertFalse(saved.agentServiceNeedsUpdate)
+		// A name inside the reference doesn't make it a Windows guest
+		XCTAssertFalse(saved.isWindowsGuest)
+
+		// The credentials moved to cake.json
+		let metadata = try XCTUnwrap(ContainerImageMetadata.load(from: location.rootURL))
+
+		XCTAssertNil(metadata.magicKey)
+		XCTAssertNil(metadata.agentCA)
+
+		let permissions = try FileManager.default.attributesOfItem(atPath: ContainerImageMetadata.url(in: location.rootURL).path)[.posixPermissions] as? Int
+
+		XCTAssertEqual(permissions, 0o600)
+	}
+
+	func testACopyKeepsItsKernel() throws {
+		let (location, config) = try containerVM(magicKey: nil)
+
+		try ContainerVM.configure(config, location: location)
+		try config.save()
+
+		let target = VMLocation(rootURL: self.folder.appendingPathComponent("copy", isDirectory: true), template: false)
+
+		try FileManager.default.createDirectory(at: target.rootURL, withIntermediateDirectories: true)
+		try location.copyTo(target)
+
+		XCTAssertEqual(try Data(contentsOf: target.kernelURL), Data("x".utf8))
+		XCTAssertNotNil(try ContainerImageMetadata.load(from: target.rootURL))
+		XCTAssertTrue(try CakeConfig(location: target.rootURL).isDirectBoot)
+	}
+
+	func testOtherVMsAreUntouched() throws {
+		let location = VMLocation(rootURL: self.folder, template: false)
+
+		try Data(#"{"os":"linux"}"#.utf8).write(to: location.configURL)
+
+		let config = try CakeConfig(location: self.folder, options: BuildOptions(name: "vm", diskFormat: .raw, user: "someone"))
+
+		XCTAssertFalse(ContainerVM.holdsImage(location))
+		XCTAssertFalse(try ContainerVM.configure(config, location: location))
+		XCTAssertFalse(config.isDirectBoot)
+		XCTAssertEqual(config.configuredUser, "someone")
+	}
+}

@@ -278,6 +278,23 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 		get { self.config["seamless"] as? Bool ?? false }
 	}
 
+	/// The kernel a container VM boots directly, a file of its folder: its disk holds no boot loader.
+	public var kernel: String? {
+		set { self.cake["kernel"] = newValue }
+		get { self.cake["kernel"] as? String }
+	}
+
+	public var initrd: String? {
+		set { self.cake["initrd"] = newValue }
+		get { self.cake["initrd"] as? String }
+	}
+
+	/// Added to the command line of a directly booted kernel
+	public var kernelCommandLine: String? {
+		set { self.cake["kernelCommandLine"] = newValue }
+		get { self.cake["kernelCommandLine"] as? String }
+	}
+
 	/// The `agentServiceFlags` the guest's agent service was last registered with: by the cloud-init seed written at
 	/// build time, or by the last agent install over SSH. nil for a VM created before this was recorded.
 	public var agentInstalledFlags: String? {
@@ -309,7 +326,7 @@ public final class CakeConfig: VirtualMachineConfiguration, @unchecked Sendable 
 	/// after `caked configure --seamless true`: the flags live in the guest's service unit, so it has to be re-registered.
 	/// A VM with no record counts as registered without flags. A Windows guest has no such flags.
 	public var agentServiceNeedsUpdate: Bool {
-		guard self.agent, self.isWindowsGuest == false else {
+		guard self.agent, self.isWindowsGuest == false, self.isDirectBoot == false else {
 			return false
 		}
 
@@ -933,6 +950,12 @@ extension CakeConfig {
 }
 
 extension VirtualMachineConfiguration {
+	/// A VM that boots its own kernel instead of an EFI boot loader (built from a container image). Its agent comes with
+	/// its disk: nothing is installed or updated from the host.
+	public var isDirectBoot: Bool {
+		self.os == .linux && (self as? CakeConfig)?.kernel?.isEmpty == false
+	}
+
 	/// A Windows guest: EFI/generic-platform like a Linux VM (`os == .linux`), but with the device set a
 	/// stock Windows installer can drive and without the Linux-only cloud-init/agent/IMDS plumbing.
 	/// `os` stays `.linux` rather than gaining a case, since that value is also a wire/proto enum.
@@ -966,7 +989,7 @@ extension VirtualMachineConfiguration {
 	public var installAgent: Bool {
 		let source = self.source
 
-		if self.agent {
+		if self.agent || self.isDirectBoot {
 			return false
 		}
 
@@ -1255,7 +1278,7 @@ extension VirtualMachineConfiguration {
 
 	/// Whether this guest can show its windows on the host: a Linux guest that asked for it.
 	public var supportsSeamlessWindows: Bool {
-		self.seamless && self.os == .linux && self.isWindowsGuest == false
+		self.seamless && self.os == .linux && self.isWindowsGuest == false && self.isDirectBoot == false
 	}
 
 	public func socketDeviceAttachments(agentURL: URL, seamlessSocketURL: URL) throws -> [SocketDevice] {

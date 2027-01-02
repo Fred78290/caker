@@ -138,7 +138,15 @@ public struct VMBuilder {
 		#endif
 
 		if config == nil {
-			if imageSource == .oci {
+			if imageSource == .oci && ContainerVM.holdsImage(location) {
+				// A container image: its disk holds no boot loader, the VM boots a kernel of its own
+				config = ContainerVM.newConfiguration(location: location, options: options)
+				try ContainerVM.configure(config, location: location)
+
+				if options.user != BuildOptions.defaultUser {
+					Logger("VMBuilder").warn("\(vmName) is built from a container image: its shells run as root, --user and --password are ignored")
+				}
+			} else if imageSource == .oci {
 				config = try CakeConfig(location: location.rootURL, options: options)
 			} else if try location.configURL.exists() {
 				config = try location.config()
@@ -243,7 +251,7 @@ public struct VMBuilder {
 			config.source = imageSource
 			// Resolved after every configuration branch (new, loaded from an image or an existing config): the build option
 			// decides for this VM, true or false, but only a Linux guest (not Windows, which also reports .linux) can have it.
-			config.seamless = options.seamless && config.os == .linux && config.isWindowsGuest == false
+			config.seamless = options.seamless && config.os == .linux && config.isWindowsGuest == false && config.isDirectBoot == false
 
 			try config.save()
 
@@ -345,6 +353,10 @@ public struct VMBuilder {
 			} else {
 				return image.stringAfter(after: ":")
 			}
+		}
+
+		if let reference = ImageSource.dockerReference(options.image) {
+			options.image = "ocis://\(reference)"
 		}
 
 		guard var imageURL = URL(spaced: options.image) else {
@@ -467,7 +479,7 @@ public struct VMBuilder {
 			}
 		} else if sourceImage == .oci {
 			let ociImage = options.image.stringAfter(after: "//")
-			let pulled = try await PullHandler.pull(location: location, image: ociImage, insecure: ["http", "oci"].contains(imageURL.scheme), runMode: runMode, progressHandler: progressHandler)
+			let pulled = try await PullHandler.pull(location: location, image: ociImage, insecure: ["http", "oci"].contains(imageURL.scheme), runMode: runMode, container: ContainerBuildOptions(options), progressHandler: progressHandler)
 
 			if pulled.success == false {
 				throw ServiceError(pulled.message)

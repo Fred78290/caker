@@ -166,6 +166,18 @@ caked build my-win11 iso:///chemin/Windows11_Client_arm64_en-us_26300_9457.iso -
 
 **Voir la page dédiée [Provisioning & Recording](provisioning#autoinstall-fr)** pour : la résolution complète du template (macOS et Linux), la liste des templates intégrés, le format YAML et le vocabulaire complet des tokens `boot_command`, `provision` (relancer le provisioning sur une VM déjà construite, en local ou via `cakectl`), l'enregistrement vidéo de débogage, et `caked record` (enregistrer une session manuelle pour produire un template).
 
+<a name="conteneurs-fr"></a>
+### Images de conteneur (Docker)
+
+`build`/`launch` acceptent une image de conteneur ordinaire (`docker://nginx:alpine`, `ocis://ghcr.io/…`) : la VM démarre alors avec un noyau Linux séparé. Voir le [guide utilisateur](user-guide#fr-conteneurs).
+
+| Option | Description |
+| --- | --- |
+| `--kernel <chemin-ou-url>` | Noyau Linux à utiliser ; par défaut celui de Kata Containers. |
+| `--initrd <chemin-ou-url>` | Disque mémoire initial pour ce noyau. |
+| `--kernel-cmdline <paramètres>` | Paramètres ajoutés à la ligne de commande du noyau. |
+| `-e, --env <NOM=valeur>` | Variable d'environnement de l'image, répétable. |
+
 <a name="alias-fr"></a>
 ### Sélection rapide d'image : `--alias` et `aliases`
 
@@ -650,6 +662,18 @@ caked build my-win11 iso:///path/Windows11_Client_arm64_en-us_26300_9457.iso --c
 | `--var <key=value>` | Sets a template variable (`${var.key}`), repeatable. |
 
 **See the dedicated [Provisioning & Recording](provisioning#autoinstall)** page for: full template resolution (macOS and Linux), the list of built-in templates, the YAML format and complete `boot_command` token vocabulary, `provision` (re-running provisioning against an already-built VM, locally or via `cakectl`), the debug video recording, and `caked record` (recording a manual session to produce a template).
+
+<a name="containers"></a>
+### Container (Docker) images
+
+`build`/`launch` accept an ordinary container image (`docker://nginx:alpine`, `ocis://ghcr.io/…`): the VM then boots a separate Linux kernel. See the [user guide](user-guide#en-containers).
+
+| Option | Description |
+| --- | --- |
+| `--kernel <path-or-url>` | Linux kernel to use; the Kata Containers one by default. |
+| `--initrd <path-or-url>` | Initial ramdisk for that kernel. |
+| `--kernel-cmdline <parameters>` | Parameters added to the kernel command line. |
+| `-e, --env <NAME=value>` | Environment variable of the image, repeatable. |
 
 <a name="alias"></a>
 ### Quick image selection: `--alias` and `aliases`

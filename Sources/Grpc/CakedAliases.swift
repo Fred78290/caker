@@ -713,6 +713,30 @@ extension Caked_CommonBuildRequest {
 		if let imageId = buildOptions.imageId {
 			self.imageID = imageId
 		}
+
+		// Too large to be sent: they name files of the host running caked (or URLs)
+		if let kernel = buildOptions.kernel {
+			self.kernel = Self.hostPath(kernel)
+		}
+
+		if let initrd = buildOptions.initrd {
+			self.initrd = Self.hostPath(initrd)
+		}
+
+		if let kernelCommandLine = buildOptions.kernelCommandLine {
+			self.kernelCommandLine = kernelCommandLine
+		}
+
+		self.env = buildOptions.env
+	}
+
+	/// A relative path means relative to where the command is typed, not to where the service runs.
+	static func hostPath(_ path: String) -> String {
+		if path.isEmpty || path.hasPrefix("/") || path.hasPrefix("~") || path.contains("://") {
+			return path
+		}
+
+		return URL(fileURLWithPath: path).path(percentEncoded: false)
 	}
 }
 

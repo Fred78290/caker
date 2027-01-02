@@ -28,20 +28,57 @@ public struct PullHandler {
 		return try await body(authentication)
 	}
 
-	public static func pull(location: VMLocation?, image: String, insecure: Bool, runMode: Utils.RunMode, progressHandler: @escaping ProgressObserver.BuildProgressHandler) async throws -> PullReply {
+	/// The platform to pull a multi-architecture Linux image for. nil, the whole image, for anything else: a Tart image
+	/// is a single manifest, of macOS for some.
+	private static func linuxPlatform(of reference: String, insecure: Bool, auth: Authentication?) async -> Platform? {
+		do {
+			let parsed = try Reference.parse(reference)
+
+			guard let tag = parsed.tag ?? parsed.digest else {
+				return nil
+			}
+
+			let client = try RegistryClient(reference: reference, insecure: insecure, auth: auth)
+			let root = try await client.resolve(name: parsed.path, tag: tag)
+
+			guard root.mediaType == ContainerizationOCI.MediaTypes.index || root.mediaType == ContainerizationOCI.MediaTypes.dockerManifestList else {
+				return nil
+			}
+
+			let index: ContainerizationOCI.Index = try await client.fetch(name: parsed.path, descriptor: root)
+
+			return index.manifests.contains { $0.platform == .current } ? .current : nil
+		} catch {
+			// The pull itself will say what is wrong
+			return nil
+		}
+	}
+
+	/// `location` receives the VM: a container image (rootfs layers only) gets a kernel and the disk `container` describes.
+	public static func pull(location: VMLocation?, image: String, insecure: Bool, runMode: Utils.RunMode, container: ContainerBuildOptions = ContainerBuildOptions(), progressHandler: @escaping ProgressObserver.BuildProgressHandler) async throws -> PullReply {
 		let home = try Home(runMode: runMode)
-		let reference = try Reference.parse(image)
+		let reference = try Reference.parse(ImageSource.dockerReference(image) ?? image)
 
 		reference.normalize()
 
 		let normalizedReference = reference.description
 		let image = try await Self.withAuthentication(ref: normalizedReference) { auth in
-			try await home.imageStore.pull(reference: normalizedReference, platform: nil, insecure: insecure, auth: auth)
+			let platform = await Self.linuxPlatform(of: normalizedReference, insecure: insecure, auth: auth)
+
+			return try await home.imageStore.pull(reference: normalizedReference, platform: platform, insecure: insecure, auth: auth)
 		}
 
 		let context = ProgressObserver.ProgressHandlerContext()
 
 		if let location {
+			let manifestType = try await image.manifest(for: .current).imageType()
+
+			if manifestType == .docker {
+				try await ContainerVM.create(from: image, platform: .current, reference: normalizedReference, location: location, options: container, runMode: runMode, progressHandler: progressHandler)
+
+				return PullReply(.init(rawValue: manifestType.rawValue)!, success: true, message: String(localized: "Success"))
+			}
+
 			let imageType = try await image.unpack(location) { event in
 				var totalSize: Int64? = nil
 				var currentSize: Int64? = nil
@@ -133,6 +170,13 @@ public struct PullHandler {
 
 							if try location.nvramURL.exists() == false {
 								_ = try VZEFIVariableStore(creatingVariableStoreAt: location.nvramURL)
+							}
+
+							// A container image: boot its kernel
+							if try ContainerVM.configure(config, location: location) {
+								config.diskSize = ContainerBuildOptions.defaultDiskSize * GiB
+								config.cpuCount = 2
+								config.memorySize = 1024 * MoB
 							}
 						} else {
 							config = try tempVMLocation.config()

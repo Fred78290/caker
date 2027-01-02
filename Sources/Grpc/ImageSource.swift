@@ -147,6 +147,36 @@ public enum ImageSource: Int, Sendable, Codable, CaseIterable, CustomStringConve
 		return true
 	}
 
+	/// `docker://` names an image as `docker pull` does: `docker://ubuntu:24.04` is
+	/// `docker.io/library/ubuntu:24.04`. nil when `image` is not a `docker://` one.
+	public static func dockerReference(_ image: String) -> String? {
+		let scheme = "docker://"
+
+		guard image.lowercased().hasPrefix(scheme), image.count > scheme.count else {
+			return nil
+		}
+
+		let name = String(image.dropFirst(scheme.count))
+		var domain = "docker.io"
+		var path = name
+
+		// As Docker does: the first component is a registry only if it looks like a host name
+		if let slash = name.firstIndex(of: "/") {
+			let first = String(name[..<slash])
+
+			if first.contains(".") || first.contains(":") || first == "localhost" {
+				domain = first
+				path = String(name[name.index(after: slash)...])
+			}
+		}
+
+		if domain == "docker.io" && path.contains("/") == false {
+			path = "library/\(path)"
+		}
+
+		return "\(domain)/\(path)"
+	}
+
 	public static func resolveHttpSchemeURL(imageURL: URL) -> URL {
 		guard var components = URLComponents(url: imageURL, resolvingAgainstBaseURL: false) else {
 			return imageURL

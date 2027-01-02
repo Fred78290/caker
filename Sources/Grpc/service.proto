@@ -564,6 +564,11 @@ message Caked {
       optional string                   macosVersion          = 35;
       optional string                   imageId               = 36;
       optional bool                     seamless              = 37;
+      // Container (Docker) images: the kernel they boot, and `docker run` variables
+      optional string                   kernel                = 38;
+      optional string                   initrd                = 39;
+      optional string                   kernelCommandLine     = 40;
+      repeated string                   env                   = 41;
     }
 
     message BuildRequest {

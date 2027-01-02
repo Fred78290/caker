@@ -220,6 +220,23 @@ cakectl launch web2 https://cloud-images.ubuntu.com/releases/noble/release/ubunt
 cakectl launch dev ocis://ghcr.io/cirruslabs/ubuntu:latest
 ```
 
+<a name="fr-conteneurs"></a>
+
+**Une image de conteneur (Docker)** : `oci://` et `ocis://` désignent aussi bien une image de VM (Tart, Caker), qui contient son disque et son noyau, qu'une image de conteneur ordinaire. Pour cette dernière, Caker construit le disque racine à partir des couches de l'image et démarre la VM avec un **noyau Linux séparé**, comme le fait Docker. `docker://` est le raccourci pour Docker Hub :
+
+```bash
+cakectl launch web docker://nginx:alpine --publish 8080:80
+```
+
+```bash
+cakectl launch db docker://postgres:17 -e POSTGRES_PASSWORD=secret --disk-size 20
+```
+
+- **Noyau** : par défaut celui de [Kata Containers](https://github.com/kata-containers/kata-containers), téléchargé une fois (environ 300 Mo) puis conservé dans `<CAKE_HOME>/kernels`. `--kernel` (et au besoin `--initrd`, `--kernel-cmdline`) en choisit un autre, ou bien le fichier `<CAKE_HOME>/kernels/vmlinux-arm64` (`vmlinux-amd64` sur Intel) le remplace.
+- **Démarrage** : l'`ENTRYPOINT`/`CMD` de l'image est lancé avec ses variables, son utilisateur et son répertoire de travail ; `--env`/`-e` en ajoute (dans `compose.yml`, `environment`). La VM reste allumée quand la commande se termine.
+- **Accès** : `cakectl sh web` et `cakectl exec`, en `root`. La sortie de la commande de l'image est dans `/var/log/caker-entrypoint.log`, les messages de démarrage dans `console.log` du dossier de la VM.
+- **Limites** : pas d'écran graphique ; pas de cloud-init (`--cloud-init`, `--user` et `--password` sont ignorés) ; la taille du disque se choisit à la construction (`--disk-size`, 10 Gio par défaut) ; les couches compressées en zstd ne sont pas prises en charge ; l'agent ne se met pas à jour (reconstruire la VM) ; une telle VM ne se publie pas avec `push`.
+
 **Un fichier présent sur ce Mac** : `cakectl` le refuse (« URL locale non supportée »), utilisez `caked` :
 
 ```bash
@@ -709,6 +726,23 @@ cakectl launch web2 https://cloud-images.ubuntu.com/releases/noble/release/ubunt
 ```bash
 cakectl launch dev ocis://ghcr.io/cirruslabs/ubuntu:latest
 ```
+
+<a name="en-containers"></a>
+
+**A container (Docker) image**: `oci://` and `ocis://` name a VM image (Tart, Caker), which holds its disk and its kernel, as well as an ordinary container image. For the latter, Caker builds the root disk from the image's layers and boots the VM with a **separate Linux kernel**, as Docker does. `docker://` is the shorthand for Docker Hub:
+
+```bash
+cakectl launch web docker://nginx:alpine --publish 8080:80
+```
+
+```bash
+cakectl launch db docker://postgres:17 -e POSTGRES_PASSWORD=secret --disk-size 20
+```
+
+- **Kernel**: by default the [Kata Containers](https://github.com/kata-containers/kata-containers) one, downloaded once (about 300 MB) and kept in `<CAKE_HOME>/kernels`. `--kernel` (with `--initrd` and `--kernel-cmdline` if needed) picks another one, or the file `<CAKE_HOME>/kernels/vmlinux-arm64` (`vmlinux-amd64` on Intel) replaces it.
+- **Start**: the image's `ENTRYPOINT`/`CMD` runs with its variables, user and working directory; `--env`/`-e` adds variables (`environment` in `compose.yml`). The VM stays up when the command ends.
+- **Access**: `cakectl sh web` and `cakectl exec`, as `root`. The output of the image's command is in `/var/log/caker-entrypoint.log`, the boot messages in `console.log` in the VM's folder.
+- **Limits**: no graphical display; no cloud-init (`--cloud-init`, `--user` and `--password` are ignored); the disk size is chosen at build time (`--disk-size`, 10 GiB by default); zstd compressed layers are not supported; the agent can't be updated (build the VM again); such a VM can't be pushed.
 
 **A file on this Mac**: `cakectl` refuses it ("local URL is not supported"), use `caked`:
 

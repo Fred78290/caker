@@ -81,6 +81,7 @@ public struct BuildOptions: ParsableArguments {
 	/// warning (see `Sources/cakedlib/VMBuilder.swift`).
 	public static let defaultCPU: UInt16 = 1
 	public static let defaultMemory: UInt64 = 512
+	public static let defaultUser = "admin"
 
 	@Option(name: [.customLong("cpus"), .customShort("c")], help: ArgumentHelp(String(localized: "Number of VM CPUs"), valueName: "num"))
 	public var cpu: UInt16 = BuildOptions.defaultCPU
@@ -98,7 +99,7 @@ public struct BuildOptions: ParsableArguments {
 	public var attachedDisks: [DiskAttachement] = []
 
 	@Option(name: [.long, .customShort("u")], help: ArgumentHelp(String(localized: "The user to use for the VM")))
-	public var user: String = "admin"
+	public var user: String = BuildOptions.defaultUser
 
 	@Option(name: [.long, .customShort("w")], help: ArgumentHelp(String(localized: "The user password for login, none by default")))
 	public var password: String?
@@ -192,6 +193,18 @@ public struct BuildOptions: ParsableArguments {
 	@Option(name: [.customLong("macos-version")], help: ArgumentHelp(String(localized: "macOS version of the IPSW, used to select the built-in provisioning template when it can't be determined from the IPSW filename"), discussion: String(localized: "One of: \(MacOSVersion.allCases.map(\.rawValue).joined(separator: ", "))"), valueName: "version"))
 	public var macosVersion: MacOSVersion? = nil
 
+	@Option(name: [.customLong("kernel")], help: ArgumentHelp(String(localized: "Linux kernel to boot a container image with (file or URL)"), discussion: String(localized: "kernel_help"), valueName: "path"))
+	public var kernel: String? = nil
+
+	@Option(name: [.customLong("initrd")], help: ArgumentHelp(String(localized: "Initial ramdisk for the kernel of a container image (file or URL)"), valueName: "path"))
+	public var initrd: String? = nil
+
+	@Option(name: [.customLong("kernel-cmdline")], help: ArgumentHelp(String(localized: "Parameters added to the kernel command line of a container image"), valueName: "parameters"))
+	public var kernelCommandLine: String? = nil
+
+	@Option(name: [.customLong("env"), .customShort("e")], help: ArgumentHelp(String(localized: "Set an environment variable of a container image (NAME=value), may be repeated"), valueName: "NAME=value"))
+	public var env: [String] = []
+
 	/// A catalog id (e.g. "macos12", "ubuntu2604" — see `caked aliases`/`cakectl aliases`, or
 	/// `Sources/cakedlib/Resources/VMImages.json` directly) to build from instead of an explicit
 	/// `--image` URL. Just captures the raw id string here — `GRPCLib` can't depend on `CakedLib`
@@ -252,7 +265,8 @@ public struct BuildOptions: ParsableArguments {
 		autoinstall: Bool = false,
 		bridgedNetwork: Bool = false,
 		dynamicPortForwarding: Bool = false,
-		seamless: Bool = false
+		seamless: Bool = false,
+		env: [String] = []
 	) {
 		self.identifier = identifier
 		self.name = name
@@ -293,6 +307,10 @@ public struct BuildOptions: ParsableArguments {
 		self.macosVersion = nil
 		self.alias = nil
 		self.imageId = nil
+		self.kernel = nil
+		self.initrd = nil
+		self.kernelCommandLine = nil
+		self.env = env
 	}
 
 	public init(request: Caked_CommonBuildRequest, identifier: UUID) throws {
@@ -516,6 +534,11 @@ public struct BuildOptions: ParsableArguments {
 		} else {
 			self.imageId = nil
 		}
+
+		self.kernel = request.hasKernel && request.kernel.isEmpty == false ? request.kernel : nil
+		self.initrd = request.hasInitrd && request.initrd.isEmpty == false ? request.initrd : nil
+		self.kernelCommandLine = request.hasKernelCommandLine && request.kernelCommandLine.isEmpty == false ? request.kernelCommandLine : nil
+		self.env = request.env
 	}
 
 	mutating public func validate(remote: Bool) throws {
@@ -552,6 +575,12 @@ public struct BuildOptions: ParsableArguments {
 			}
 		}
 
+		try self.env.forEach { variable in
+			guard let separator = variable.firstIndex(of: "="), separator != variable.startIndex else {
+				throw ValidationError(String(format: String(localized: "Environment variables are given as NAME=value: %@"), variable))
+			}
+		}
+
 		try self.validateImageSource(remote: remote)
 	}
 
@@ -576,6 +605,11 @@ public struct BuildOptions: ParsableArguments {
 
 	public mutating func validateImageSource(remote: Bool) throws {
 		var scheme: String
+
+		// `docker://ubuntu:24.04` is no URL: "24.04" would be a port
+		if let reference = ImageSource.dockerReference(self.image) {
+			self.image = "ocis://\(reference)"
+		}
 
 		guard let imageURL = URL(spaced: image) else {
 			throw ValidationError(String(localized: "Malformed URL"))

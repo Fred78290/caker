@@ -215,6 +215,22 @@ extension VZVirtualMachine {
 	}
 }
 
+extension VirtualMachineEnvironment {
+	static func linuxBootLoader(location: VMLocation, config: CakeConfig) -> VZLinuxBootLoader {
+		let bootLoader = VZLinuxBootLoader(kernelURL: location.rootURL.appendingPathComponent(config.kernel ?? ContainerVM.kernelFileName))
+
+		// What the init reads from the command line is given anew at each start
+		bootLoader.commandLine = ContainerInit.commandLine(
+			hostName: ContainerInit.hostName(from: location.name), agentFlags: config.agentServiceFlags, time: Date(), extra: config.kernelCommandLine)
+
+		if let initrd = config.initrd, initrd.isEmpty == false {
+			bootLoader.initialRamdiskURL = location.rootURL.appendingPathComponent(initrd)
+		}
+
+		return bootLoader
+	}
+}
+
 class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 	let location: VMLocation
 	let config: CakeConfig
@@ -318,7 +334,8 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		soundOutput.sink = VZHostAudioOutputStreamSink()
 		soundDeviceConfiguration.streams = [soundOutput]
 
-		configuration.bootLoader = try plateform.bootLoader()
+		// A container VM has no boot loader on its disk: its kernel is booted directly
+		configuration.bootLoader = config.isDirectBoot ? Self.linuxBootLoader(location: location, config: config) : try plateform.bootLoader()
 		configuration.cpuCount = Int(config.cpuCount)
 		configuration.memorySize = config.memorySize
 		configuration.platform = try plateform.platform()
@@ -331,6 +348,16 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		configuration.directorySharingDevices = directorySharingAttachments
 		configuration.serialPorts = []
 		configuration.memoryBalloonDevices = [memoryBallons]
+
+		if config.isDirectBoot {
+			// `hvc0`: what the kernel and the init print, the only way to see a guest that doesn't come up
+			let serialPort = VZVirtioConsoleDeviceSerialPortConfiguration()
+
+			serialPort.attachment = try VZFileSerialPortAttachment(url: location.consoleLogURL, append: false)
+
+			configuration.serialPorts = [serialPort]
+			configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+		}
 
 		let spiceAgentConsoleDevice = VZVirtioConsoleDeviceConfiguration()
 		let spiceAgentPort = VZVirtioConsolePortConfiguration()
@@ -1018,8 +1045,8 @@ extension VirtualMachine {
 
 		try? self.saveScreenshot()
 
-		if self.env.config.isWindowsGuest && self.virtualMachine.canStop {
-			self.shutdownWindowsGuest(completionHandler: completionHandler)
+		if self.env.config.isWindowsGuest || self.env.config.isDirectBoot, self.virtualMachine.canStop {
+			self.shutdownThroughAgent(completionHandler: completionHandler)
 			self.didChangedState(false)
 		} else if self.env.config.os != .darwin && self.virtualMachine.canRequestStop {
 			self.logger.info("Requesting stop VM \(self.location.name)...")
@@ -1052,18 +1079,19 @@ extension VirtualMachine {
 		}
 	}
 
-	/// Stops a Windows guest the way a Linux one stops on `requestStop()`.
+	/// Stops a guest the way a Linux one with a boot loader stops on `requestStop()`, for those that don't hear it.
 	///
 	/// `requestStop()` only presses the virtual power button, and Windows never sees it: Virtualization.framework gives
-	/// a generic-platform guest no ACPI tables, so there is no power button for Windows to bind. The request is
-	/// accepted and nothing happens, which leaves the VM (and its `vmrun` process) running forever. The guest is shut
-	/// down through the agent instead; without an agent, or if it doesn't power off in time, the VM is stopped.
-	private func shutdownWindowsGuest(timeout: TimeInterval = 60, completionHandler: StopCompletionHandler? = nil) {
+	/// a generic-platform guest no ACPI tables, so there is no power button for Windows to bind. A container VM has no
+	/// one listening either (its kernel has no power button driver, and no `logind` runs). The request is accepted and
+	/// nothing happens, which leaves the VM (and its `vmrun` process) running forever. The guest is shut down through
+	/// the agent instead; without an agent, or if it doesn't power off in time, the VM is stopped.
+	private func shutdownThroughAgent(timeout: TimeInterval = 60, completionHandler: StopCompletionHandler? = nil) {
 		// The agent call and the wait block, and `vmQueue` is the queue `stopVM` needs
 		DispatchQueue.global().async {
 			if self.config.agent, (try? self.location.agentURL.exists()) == true {
 				do {
-					self.logger.info("Shutting down Windows guest \(self.location.name) through its agent...")
+					self.logger.info("Shutting down \(self.location.name) through its agent...")
 
 					let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self.location, timeout: 5, runMode: self.env.runMode)
 
@@ -1075,10 +1103,10 @@ extension VirtualMachine {
 						Thread.sleep(forTimeInterval: 0.1)
 					}
 				} catch {
-					self.logger.warn("Can't shut down Windows guest \(self.location.name) through its agent: \(error)")
+					self.logger.warn("Can't shut down \(self.location.name) through its agent: \(error)")
 				}
 			} else {
-				self.logger.warn("Windows guest \(self.location.name) has no agent to shut it down, stopping it")
+				self.logger.warn("\(self.location.name) has no agent to shut it down, stopping it")
 			}
 
 			switch self.virtualMachine.state {
@@ -1122,8 +1150,8 @@ extension VirtualMachine {
 // MARK: - Run VM
 extension VirtualMachine {
 	private func shouldRetryAgentInstall(for config: CakeConfig) -> Bool {
-		// A Windows guest gets its agent from the installer's first boot, not over SSH
-		return config.source.supportProvisionning && config.isWindowsGuest == false
+		// A Windows guest gets its agent from the installer's first boot, a container VM from its disk: neither over SSH
+		return config.source.supportProvisionning && config.isWindowsGuest == false && config.isDirectBoot == false
 	}
 
 	private func cancelAgentInstallRetry() {
@@ -1191,7 +1219,7 @@ extension VirtualMachine {
 		let response = try self.location.waitIP(on: on, config: config, wait: 120, runMode: runMode).flatMapWithEventLoop { runningIP, eventLoop in
 			return eventLoop.makeFutureWithTask {
 				// A Windows guest gets its agent from the installer's first boot: the SSH install is for Linux and macOS
-				if let runningIP = runningIP, config.agent == false, config.isWindowsGuest == false {
+				if let runningIP = runningIP, config.agent == false, config.isWindowsGuest == false, config.isDirectBoot == false {
 					if config.installAgent {
 						do {
 							config.agent = try await self.location.installAgent(updateAgent: false, config: config, runningIP: runningIP, runMode: runMode)
@@ -1368,8 +1396,8 @@ extension VirtualMachine {
 								continuation.resume()
 							}
 						}
-					} else if self.config.isWindowsGuest {
-						self.shutdownWindowsGuest { _ in
+					} else if self.config.isWindowsGuest || self.config.isDirectBoot {
+						self.shutdownThroughAgent { _ in
 							continuation.resume()
 						}
 					} else {
