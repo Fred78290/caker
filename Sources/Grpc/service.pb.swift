@@ -1989,6 +1989,12 @@ public nonisolated struct Caked_Caked: Sendable {
         set {_uniqueStorage()._env = newValue}
       }
 
+      /// Refuse an OCI image that holds a virtual machine (Tart, Caker): only a container image will do
+      public var containerOnly: Bool {
+        get {_storage._containerOnly}
+        set {_uniqueStorage()._containerOnly = newValue}
+      }
+
       public var unknownFields = SwiftProtobuf.UnknownStorage()
 
       public init() {}
@@ -9646,7 +9652,7 @@ nonisolated extension Caked_Caked.VMRequest: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Caked_Caked.VMRequest.protoMessageName + ".CommonBuildRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cpu\0\u{1}memory\0\u{1}user\0\u{1}mainGroup\0\u{1}sshPwAuth\0\u{1}image\0\u{1}sshAuthorizedKey\0\u{1}vendorData\0\u{1}userData\0\u{1}networkConfig\0\u{1}diskSize\0\u{1}autostart\0\u{1}nested\0\u{1}forwardedPort\0\u{1}mounts\0\u{1}networks\0\u{1}sockets\0\u{1}console\0\u{1}attachedDisks\0\u{1}dynamicPortForwarding\0\u{1}password\0\u{1}ifnames\0\u{1}suspendable\0\u{1}screenSize\0\u{1}displayRefit\0\u{1}otherGroups\0\u{1}imageSource\0\u{1}autoinstall\0\u{1}bridgedNetwork\0\u{1}rootDisk\0\u{1}diskFormat\0\u{1}provisionTemplate\0\u{1}provisionVars\0\u{1}macosVersion\0\u{1}imageId\0\u{1}seamless\0\u{1}kernel\0\u{1}initrd\0\u{1}kernelCommandLine\0\u{1}env\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cpu\0\u{1}memory\0\u{1}user\0\u{1}mainGroup\0\u{1}sshPwAuth\0\u{1}image\0\u{1}sshAuthorizedKey\0\u{1}vendorData\0\u{1}userData\0\u{1}networkConfig\0\u{1}diskSize\0\u{1}autostart\0\u{1}nested\0\u{1}forwardedPort\0\u{1}mounts\0\u{1}networks\0\u{1}sockets\0\u{1}console\0\u{1}attachedDisks\0\u{1}dynamicPortForwarding\0\u{1}password\0\u{1}ifnames\0\u{1}suspendable\0\u{1}screenSize\0\u{1}displayRefit\0\u{1}otherGroups\0\u{1}imageSource\0\u{1}autoinstall\0\u{1}bridgedNetwork\0\u{1}rootDisk\0\u{1}diskFormat\0\u{1}provisionTemplate\0\u{1}provisionVars\0\u{1}macosVersion\0\u{1}imageId\0\u{1}seamless\0\u{1}kernel\0\u{1}initrd\0\u{1}kernelCommandLine\0\u{1}env\0\u{1}containerOnly\0")
 
   fileprivate class _StorageClass {
     var _name: String = String()
@@ -9690,6 +9696,7 @@ nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Me
     var _initrd: String? = nil
     var _kernelCommandLine: String? = nil
     var _env: [String] = []
+    var _containerOnly: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -9741,6 +9748,7 @@ nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Me
       _initrd = source._initrd
       _kernelCommandLine = source._kernelCommandLine
       _env = source._env
+      _containerOnly = source._containerOnly
     }
   }
 
@@ -9800,6 +9808,7 @@ nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Me
         case 39: try { try decoder.decodeSingularStringField(value: &_storage._initrd) }()
         case 40: try { try decoder.decodeSingularStringField(value: &_storage._kernelCommandLine) }()
         case 41: try { try decoder.decodeRepeatedStringField(value: &_storage._env) }()
+        case 42: try { try decoder.decodeSingularBoolField(value: &_storage._containerOnly) }()
         default: break
         }
       }
@@ -9935,6 +9944,9 @@ nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Me
       if !_storage._env.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._env, fieldNumber: 41)
       }
+      if _storage._containerOnly != false {
+        try visitor.visitSingularBoolField(value: _storage._containerOnly, fieldNumber: 42)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -9985,6 +9997,7 @@ nonisolated extension Caked_Caked.VMRequest.CommonBuildRequest: SwiftProtobuf.Me
         if _storage._initrd != rhs_storage._initrd {return false}
         if _storage._kernelCommandLine != rhs_storage._kernelCommandLine {return false}
         if _storage._env != rhs_storage._env {return false}
+        if _storage._containerOnly != rhs_storage._containerOnly {return false}
         return true
       }
       if !storagesAreEqual {return false}

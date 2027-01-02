@@ -2,12 +2,17 @@
 //  ContainerImageTests.swift
 //  CakerTests
 //
-//  VMs built from container (Docker) images. Everything here runs on temporary folders: no VM, no network, no cake home.
+//  VMs built from container (Docker) images. Everything here runs on temporary folders: no VM, no network beyond this Mac,
+//  no cake home of the user.
 //
 
+import CakeAgentLib
 import ContainerizationArchive
 import ContainerizationEXT4
+import ContainerizationOCI
+import CryptoKit
 import Foundation
+import Network
 import SystemPackage
 import XCTest
 
@@ -122,6 +127,101 @@ final class ContainerImageTests: XCTestCase {
 		XCTAssertEqual(decoded.initrd, "~/initrd")
 		XCTAssertEqual(decoded.env, ["A=a|b"])
 		XCTAssertNil(decoded.kernelCommandLine)
+	}
+
+	// MARK: - Only a container will do
+
+	/// A Tart image, a Caker one (listed in an index, here of macOS) and a Docker one.
+	private func registry() throws -> ManifestRegistry {
+		func manifest(_ layers: [String]) -> Data {
+			let descriptors = layers.map { #"{"mediaType":"\#($0)","digest":"sha256:\#(String(repeating: "1", count: 64))","size":1}"# }
+
+			return Data(#"{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"sha256:\#(String(repeating: "0", count: 64))","size":2},"layers":[\#(descriptors.joined(separator: ","))]}"#.utf8)
+		}
+
+		let manifestType = "application/vnd.oci.image.manifest.v1+json"
+		let indexType = "application/vnd.oci.image.index.v1+json"
+		let caker = manifest([MediaTypes.tartConfigLayer, MediaTypes.cakedConfigLayer, MediaTypes.tartDiskV2Layer])
+		let index = Data(#"{"schemaVersion":2,"mediaType":"\#(indexType)","manifests":[{"mediaType":"\#(manifestType)","digest":"\#(ManifestRegistry.digest(caker))","size":\#(caker.count),"platform":{"os":"darwin","architecture":"arm64"}}]}"#.utf8)
+
+		return try ManifestRegistry([
+			"/v2/tart/manifests/latest": (manifestType, manifest([MediaTypes.tartConfigLayer, MediaTypes.tartDiskV2Layer])),
+			"/v2/caker/manifests/latest": (indexType, index),
+			"/v2/caker/manifests/\(ManifestRegistry.digest(caker))": (manifestType, caker),
+			"/v2/docker/manifests/latest": (manifestType, manifest([ContainerizationOCI.MediaTypes.imageLayerGzip])),
+		])
+	}
+
+	func testTheManifestTellsAVirtualMachineImageFromAContainerOne() async throws {
+		let registry = try registry()
+		let port = try registry.start()
+
+		defer { registry.stop() }
+
+		func imageType(_ name: String) async -> Manifest.ImageType? {
+			await PullHandler.remoteImageType(of: "127.0.0.1:\(port)/\(name):latest", insecure: true, auth: nil)
+		}
+
+		let tart = await imageType("tart")
+		let caker = await imageType("caker")
+		let docker = await imageType("docker")
+		let missing = await imageType("missing")
+
+		XCTAssertEqual(tart, .tart)
+		XCTAssertEqual(caker, .tart)
+		XCTAssertEqual(docker, .docker)
+		XCTAssertNil(missing)
+	}
+
+	/// The registry has no layer to give: a pull that went on after the manifest would fail in another way.
+	func testAVirtualMachineImageIsRefusedBeforeItIsPulled() async throws {
+		let previousHome = ProcessInfo.processInfo.environment["CAKE_HOME"]
+
+		setenv("CAKE_HOME", self.folder.appendingPathComponent("home").path(percentEncoded: false), 1)
+		Utils.resetHomeCache()
+
+		let registry = try registry()
+		let port = try registry.start()
+
+		defer {
+			registry.stop()
+
+			if let previousHome {
+				setenv("CAKE_HOME", previousHome, 1)
+			} else {
+				unsetenv("CAKE_HOME")
+			}
+
+			Utils.resetHomeCache()
+		}
+
+		let location = VMLocation(rootURL: self.folder.appendingPathComponent("vm.cakedvm", isDirectory: true))
+
+		for name in ["tart", "caker"] {
+			do {
+				_ = try await PullHandler.pull(
+					location: location, image: "127.0.0.1:\(port)/\(name):latest", insecure: true, runMode: .user, container: ContainerBuildOptions(containerOnly: true), progressHandler: { _ in })
+
+				XCTFail("\(name) was accepted as a container")
+			} catch let error as ServiceError {
+				XCTAssertTrue(error.description.contains("127.0.0.1:\(port)/\(name):latest"), error.description)
+			}
+		}
+	}
+
+	func testContainerOnlyCrossesTheWire() throws {
+		var options = try BuildOptions.parse(["vm", "docker://nginx"])
+
+		XCTAssertFalse(options.containerOnly)
+		XCTAssertFalse(ContainerBuildOptions(options).containerOnly)
+
+		options.containerOnly = true
+
+		let request = try Caked_CommonBuildRequest(buildOptions: options)
+		let decoded = try BuildOptions(request: Caked_CommonBuildRequest(serializedBytes: request.serializedData()), identifier: UUID())
+
+		XCTAssertTrue(decoded.containerOnly)
+		XCTAssertTrue(ContainerBuildOptions(decoded).containerOnly)
 	}
 
 	// MARK: - Init
@@ -609,5 +709,72 @@ final class ContainerImageTests: XCTestCase {
 		XCTAssertEqual(infos["machine"]?.config?.isDirectBoot, false)
 		// Both are VMs, not cache entries
 		XCTAssertTrue(reply.infos.allSatisfy { $0.isVirtualMachine })
+	}
+}
+
+/// A registry on this Mac, in plain HTTP, that serves the manifests given by path and nothing else.
+private final class ManifestRegistry: Sendable {
+	private let listener: NWListener
+	private let manifests: [String: (type: String, body: Data)]
+	private let queue = DispatchQueue(label: "manifest-registry")
+
+	init(_ manifests: [String: (type: String, body: Data)]) throws {
+		var served = manifests
+
+		// A registry also gives a manifest by its digest, which is how it is fetched once resolved
+		for (path, manifest) in manifests where path.hasSuffix("/latest") {
+			served[path.dropLast("latest".count) + Self.digest(manifest.body)] = manifest
+		}
+
+		self.manifests = served
+		self.listener = try NWListener(using: .tcp, on: .any)
+	}
+
+	static func digest(_ data: Data) -> String {
+		"sha256:" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+	}
+
+	/// The port it listens on.
+	func start() throws -> UInt16 {
+		let ready = DispatchSemaphore(value: 0)
+
+		self.listener.stateUpdateHandler = { state in
+			if case .ready = state {
+				ready.signal()
+			}
+		}
+
+		self.listener.newConnectionHandler = { [manifests, queue] connection in
+			connection.start(queue: queue)
+			connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
+				let words = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ", maxSplits: 2).map(String.init)
+				let found = words.count > 1 ? manifests[words[1]] : nil
+				var head = "HTTP/1.1 \(found == nil ? "404 Not Found" : "200 OK")\r\nContent-Length: \(found?.body.count ?? 0)\r\nConnection: close\r\n"
+
+				if let found {
+					head += "Content-Type: \(found.type)\r\nDocker-Content-Digest: \(Self.digest(found.body))\r\n"
+				}
+
+				var reply = Data((head + "\r\n").utf8)
+
+				if words.first == "GET", let found {
+					reply += found.body
+				}
+
+				connection.send(content: reply, completion: .contentProcessed { _ in connection.cancel() })
+			}
+		}
+
+		self.listener.start(queue: self.queue)
+
+		guard ready.wait(timeout: .now() + 10) == .success, let port = self.listener.port else {
+			throw CocoaError(.featureUnsupported)
+		}
+
+		return port.rawValue
+	}
+
+	func stop() {
+		self.listener.cancel()
 	}
 }

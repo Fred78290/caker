@@ -15,17 +15,20 @@ public struct ContainerBuildOptions: Sendable {
 	public var kernel: String?
 	public var initrd: String?
 	public var kernelCommandLine: String?
+	/// Whether a virtual machine image (Tart, Caker) is to be refused instead of making a VM of it.
+	public var containerOnly: Bool
 
-	public init(diskSize: UInt64 = ContainerBuildOptions.defaultDiskSize, environment: [String] = [], kernel: String? = nil, initrd: String? = nil, kernelCommandLine: String? = nil) {
+	public init(diskSize: UInt64 = ContainerBuildOptions.defaultDiskSize, environment: [String] = [], kernel: String? = nil, initrd: String? = nil, kernelCommandLine: String? = nil, containerOnly: Bool = false) {
 		self.diskSize = diskSize
 		self.environment = environment
 		self.kernel = kernel
 		self.initrd = initrd
 		self.kernelCommandLine = kernelCommandLine
+		self.containerOnly = containerOnly
 	}
 
 	public init(_ options: BuildOptions) {
-		self.init(diskSize: options.diskSize, environment: options.env, kernel: options.kernel, initrd: options.initrd, kernelCommandLine: options.kernelCommandLine)
+		self.init(diskSize: options.diskSize, environment: options.env, kernel: options.kernel, initrd: options.initrd, kernelCommandLine: options.kernelCommandLine, containerOnly: options.containerOnly)
 	}
 }
 

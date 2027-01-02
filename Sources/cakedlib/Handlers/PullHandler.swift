@@ -54,6 +54,42 @@ public struct PullHandler {
 		}
 	}
 
+	/// What the registry says the image is, read from its manifest so that a refused image isn't downloaded first.
+	/// nil when that can't be told: the check made once the image is pulled then applies.
+	static func remoteImageType(of reference: String, insecure: Bool, auth: Authentication?) async -> Manifest.ImageType? {
+		do {
+			let parsed = try Reference.parse(reference)
+
+			guard let tag = parsed.tag ?? parsed.digest else {
+				return nil
+			}
+
+			let client = try RegistryClient(reference: reference, insecure: insecure, auth: auth)
+			var descriptor = try await client.resolve(name: parsed.path, tag: tag)
+
+			if descriptor.mediaType == ContainerizationOCI.MediaTypes.index || descriptor.mediaType == ContainerizationOCI.MediaTypes.dockerManifestList {
+				let index: ContainerizationOCI.Index = try await client.fetch(name: parsed.path, descriptor: descriptor)
+
+				// A Caker image is listed for its own system, which may not be Linux
+				guard let manifest = index.manifests.first(where: { $0.platform == .current }) ?? index.manifests.first else {
+					return nil
+				}
+
+				descriptor = manifest
+			}
+
+			let manifest: Manifest = try await client.fetch(name: parsed.path, descriptor: descriptor)
+
+			return try await manifest.imageType()
+		} catch {
+			return nil
+		}
+	}
+
+	private static func notAContainerImage(_ reference: String) -> ServiceError {
+		ServiceError(String(format: String(localized: "%@ is a virtual machine image (Tart or Caker), not a container image: create a virtual machine from it instead."), reference))
+	}
+
 	/// `location` receives the VM: a container image (rootfs layers only) gets a kernel and the disk `container` describes.
 	public static func pull(location: VMLocation?, image: String, insecure: Bool, runMode: Utils.RunMode, container: ContainerBuildOptions = ContainerBuildOptions(), progressHandler: @escaping ProgressObserver.BuildProgressHandler) async throws -> PullReply {
 		let home = try Home(runMode: runMode)
@@ -63,6 +99,10 @@ public struct PullHandler {
 
 		let normalizedReference = reference.description
 		let image = try await Self.withAuthentication(ref: normalizedReference) { auth in
+			if location != nil && container.containerOnly, await Self.remoteImageType(of: normalizedReference, insecure: insecure, auth: auth) == .tart {
+				throw Self.notAContainerImage(normalizedReference)
+			}
+
 			let platform = await Self.linuxPlatform(of: normalizedReference, insecure: insecure, auth: auth)
 
 			return try await home.imageStore.pull(reference: normalizedReference, platform: platform, insecure: insecure, auth: auth)
@@ -72,6 +112,10 @@ public struct PullHandler {
 
 		if let location {
 			let manifestType = try await image.manifest(for: .current).imageType()
+
+			if manifestType == .tart && container.containerOnly {
+				throw Self.notAContainerImage(normalizedReference)
+			}
 
 			if manifestType == .docker {
 				try await ContainerVM.create(from: image, platform: .current, reference: normalizedReference, location: location, options: container, runMode: runMode, progressHandler: progressHandler)

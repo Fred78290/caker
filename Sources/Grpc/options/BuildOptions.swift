@@ -205,6 +205,9 @@ public struct BuildOptions: ParsableArguments {
 	@Option(name: [.customLong("env"), .customShort("e")], help: ArgumentHelp(String(localized: "Set an environment variable of a container image (NAME=value), may be repeated"), valueName: "NAME=value"))
 	public var env: [String] = []
 
+	/// Set by a caller that asks for a container: an OCI image holding a virtual machine (Tart, Caker) is refused.
+	public var containerOnly = false
+
 	/// A catalog id (e.g. "macos12", "ubuntu2604" — see `caked aliases`/`cakectl aliases`, or
 	/// `Sources/cakedlib/Resources/VMImages.json` directly) to build from instead of an explicit
 	/// `--image` URL. Just captures the raw id string here — `GRPCLib` can't depend on `CakedLib`
@@ -539,6 +542,7 @@ public struct BuildOptions: ParsableArguments {
 		self.initrd = request.hasInitrd && request.initrd.isEmpty == false ? request.initrd : nil
 		self.kernelCommandLine = request.hasKernelCommandLine && request.kernelCommandLine.isEmpty == false ? request.kernelCommandLine : nil
 		self.env = request.env
+		self.containerOnly = request.containerOnly
 	}
 
 	mutating public func validate(remote: Bool) throws {

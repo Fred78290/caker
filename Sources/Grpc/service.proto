@@ -571,6 +571,8 @@ message Caked {
       optional string                   initrd                = 39;
       optional string                   kernelCommandLine     = 40;
       repeated string                   env                   = 41;
+      // Refuse an OCI image that holds a virtual machine (Tart, Caker): only a container image will do
+      bool                              containerOnly         = 42;
     }
 
     message BuildRequest {

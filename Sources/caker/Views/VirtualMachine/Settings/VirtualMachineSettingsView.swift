@@ -36,7 +36,7 @@ struct VirtualMachineSettingsView: View {
 	@State var document: VirtualMachineDocument
 	@State var config: VirtualMachineConfig
 	@State var configChanged = false
-	@State var selectedTab: SettingsTab = .account
+	@State var selectedTab: SettingsTab
 	@State var showPassword = false
 	@State var userPassword: String
 	@State var noRootDisk: Bool
@@ -54,6 +54,7 @@ struct VirtualMachineSettingsView: View {
 		self.diskSizeInGiB = Int(config.diskSizeInGiB)
 		self.document = document
 		self.config = config
+		self.selectedTab = config.isDirectBoot ? .general : .account
 		self.userPassword = config.configuredPassword ?? String.empty
 		self.noRootDisk = (config.rootDisk ?? "").isEmpty
 		self.mountPoints = config.mounts.map {
@@ -69,6 +70,7 @@ struct VirtualMachineSettingsView: View {
 		self.diskSizeInGiB = Int(config.diskSizeInGiB)
 		self.document = document
 		self.config = config
+		self.selectedTab = config.isDirectBoot ? .general : .account
 		self.userPassword = config.configuredPassword ?? String.empty
 		self.noRootDisk = (config.rootDisk ?? "").isEmpty
 		self.mountPoints = config.mounts.map {
@@ -79,28 +81,7 @@ struct VirtualMachineSettingsView: View {
 
 	var body: some View {
 		VStack {
-			MultiplatformTabBar(selection: $selectedTab, tabPosition: .top, barHorizontalAlignment: .center)
-				.tab(title: "Account", systemName: "person.badge.key", tag: .account) {
-					self.userSettings()
-				}
-				.tab(title: "General", systemName: "cpu", tag: .general) {
-					self.generalSettings()
-				}
-				.tab(title: "Network", systemName: "network", tag: .network) {
-					self.networksView()
-				}
-				.tab(title: "Ports", systemName: "point.bottomleft.forward.to.point.topright.scurvepath", tag: .ports) {
-					self.forwardPortsView()
-				}
-				.tab(title: "Sockets", systemName: "powerplug", tag: .sockets) {
-					self.socketsView()
-				}
-				.tab(title: "Sharing", systemName: "folder.badge.plus", tag: .sharing) {
-					self.mountsView()
-				}
-				.tab(title: "Disk", systemName: "externaldrive.badge.plus", tag: .storage) {
-					self.diskAttachementView()
-				}
+			self.tabBar()
 
 			Divider()
 
@@ -136,6 +117,37 @@ struct VirtualMachineSettingsView: View {
 		.onChange(of: mountPoints) { _, newValue in
 			self.config.mounts = newValue.map { $0.directorySharingAttachment }
 		}
+	}
+
+	private func tabBar() -> some View {
+		let tabBar = MultiplatformTabBar(selection: $selectedTab, tabPosition: .top, barHorizontalAlignment: .center)
+
+		// A container's account is always root: there is nothing to set
+		if config.isDirectBoot == false {
+			tabBar.tab(title: "Account", systemName: "person.badge.key", tag: .account) {
+				self.userSettings()
+			}
+		}
+
+		return tabBar
+			.tab(title: "General", systemName: "cpu", tag: .general) {
+				self.generalSettings()
+			}
+			.tab(title: "Network", systemName: "network", tag: .network) {
+				self.networksView()
+			}
+			.tab(title: "Ports", systemName: "point.bottomleft.forward.to.point.topright.scurvepath", tag: .ports) {
+				self.forwardPortsView()
+			}
+			.tab(title: "Sockets", systemName: "powerplug", tag: .sockets) {
+				self.socketsView()
+			}
+			.tab(title: "Sharing", systemName: "folder.badge.plus", tag: .sharing) {
+				self.mountsView()
+			}
+			.tab(title: "Disk", systemName: "externaldrive.badge.plus", tag: .storage) {
+				self.diskAttachementView()
+			}
 	}
 
 	func userSettings() -> some View {
@@ -182,7 +194,8 @@ struct VirtualMachineSettingsView: View {
 				self.cpuCountAndMemoryView()
 				self.optionsView()
 
-				if config.hasFixedWindowsDisplay == false {
+				// A container has no screen
+				if config.isDirectBoot == false && config.hasFixedWindowsDisplay == false {
 					self.displaySizeView()
 				}
 			}.formStyle(.grouped)
@@ -310,14 +323,16 @@ struct VirtualMachineSettingsView: View {
 			VStack(alignment: .leading) {
 				Toggle("Autostart", isOn: $config.autostart)
 				Toggle("Dynamic forward ports", isOn: $config.dynamicPortForwarding)
-				Toggle("Refit display", isOn: $config.displayRefit)
+				if config.isDirectBoot == false {
+					Toggle("Refit display", isOn: $config.displayRefit)
+				}
 				Toggle("Nested virtualization", isOn: $config.nestedVirtualization)
 
 				if config.os == .darwin {
 					Toggle("Suspendable", isOn: $config.suspendable)
 				}
 
-				if config.os == .linux && config.isWindowsGuest == false {
+				if config.os == .linux && config.isWindowsGuest == false && config.isDirectBoot == false {
 					Toggle("Seamless windows", isOn: $config.seamless)
 					Text("Show the Linux guest's windows on your desktop. Needs a cakeagent with seamless windows support in the guest, applies at the next start.")
 						.font(.caption)

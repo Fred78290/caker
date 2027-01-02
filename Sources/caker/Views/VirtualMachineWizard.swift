@@ -169,8 +169,8 @@ struct ShortImageInfoComparator: SortComparator {
 		return catalog
 	}
 
-	init() {
-		self.currentStep = .name
+	init(currentStep: WizardModel.SelectedItem) {
+		self.currentStep = currentStep
 		self.configValid = false
 		self.password = String.empty
 		self.showPassword = false
@@ -246,7 +246,6 @@ struct VirtualMachineWizard: View {
 	@Environment(\.openWindow) private var openWindow
 
 	@State private var config: VirtualMachineConfig
-	@State private var currentTab: Int = 0
 	@State private var model: VirtualMachineWizardStateObject
 	@State private var diskSizeValueIsInvalid = false
 	@State private var allowsOverrideMinimumResources = false
@@ -269,6 +268,7 @@ struct VirtualMachineWizard: View {
 	private let presetContainer: Bool
 	private let connectionManager: ConnectionManager
 	private let logger = Logger("VirtualMachineWizard")
+	private let currentModel: [WizardModel.ItemView]
 
 	var sheet: Bool = false
 
@@ -312,18 +312,20 @@ struct VirtualMachineWizard: View {
 		self._model = State(initialValue: initial.model)
 		self.fromPreset = initial.presetImage != nil
 		self.presetImage = initial.presetImage ?? ""
+		self.currentModel = WizardModel.currentModel(container: presetContainer)
 	}
 
 	/// The state a new wizard starts with. `presetImage` is nil unless a preset was applied.
 	private static func initialState(
 		presetTemplate: TemplateEntry?, presetRemoteImage: (remote: String, image: ImageInfo)?, presetCachedImage: VirtualMachineInfo?, presetContainer: Bool
 	) -> (config: VirtualMachineConfig, model: VirtualMachineWizardStateObject, presetImage: String?) {
+		let model = VirtualMachineWizardStateObject(currentStep: WizardModel.currentModel(container: presetContainer).first!.id)
+
 		if let presetCachedImage, let imageSource = CachedImageKind(cacheType: presetCachedImage.type).imageSource, let fqn = presetCachedImage.fqn.first {
 			// A cache entry is built through its FQN (the same alias the LXD REST API/WebUI hand to
 			// BuildOptions.image), so the build pipeline resolves it against the cache like any other URL.
 			var config = VirtualMachineConfig()
 			let kind = CachedImageKind(cacheType: presetCachedImage.type)
-			let model = VirtualMachineWizardStateObject()
 
 			config.vmname = Self.generateRandomVMName()
 			config.source = imageSource
@@ -368,7 +370,6 @@ struct VirtualMachineWizard: View {
 		} else if presetContainer {
 			// Opened from the containers: a container is built from an OCI (Docker) image
 			var config = VirtualMachineConfig()
-			let model = VirtualMachineWizardStateObject()
 
 			config.vmname = Self.generateRandomVMName()
 			config.source = .oci
@@ -390,8 +391,6 @@ struct VirtualMachineWizard: View {
 			config.imageName = presetTemplate.fqn
 			config.vmname = presetTemplate.name
 
-			let model = VirtualMachineWizardStateObject()
-
 			model.imageSource = .template
 
 			return (config, model, presetTemplate.name)
@@ -404,7 +403,6 @@ struct VirtualMachineWizard: View {
 			config.os = .linux
 			config.imageName = "\(presetRemoteImage.remote)://\(presetRemoteImage.image.fingerprint)"
 
-			let model = VirtualMachineWizardStateObject()
 			let image = ShortImageInfo(presetRemoteImage.image)
 
 			model.imageSource = .stream
@@ -426,8 +424,6 @@ struct VirtualMachineWizard: View {
 			config.os = .linux
 			defaultCloudImage.applyMinimumResources(to: &config)
 
-			let model = VirtualMachineWizardStateObject()
-
 			model.imageSource = .qcow2
 			model.cloudImageRelease = defaultCloudImage
 			model.supportedPlatform = .ubuntu
@@ -439,6 +435,8 @@ struct VirtualMachineWizard: View {
 	@ViewBuilder
 	func content(_ currentStep: WizardModel.SelectedItem) -> some View {
 		switch currentStep {
+		case .container:
+			chooseContainer()
 		case .name:
 			chooseVMName()
 		case .os:
@@ -487,7 +485,6 @@ struct VirtualMachineWizard: View {
 		self.config = initial.config
 		self.model = initial.model
 		self.wizardID = UUID()
-		self.currentTab = 0
 		self.diskSizeValueIsInvalid = false
 		self.allowsOverrideMinimumResources = false
 		self.wasCancelled = false
@@ -656,7 +653,7 @@ struct VirtualMachineWizard: View {
 	func TabBar() -> some View {
 		let tabBar = MultiplatformTabBar(selection: $model.currentStep, tabPosition: .top, barHorizontalAlignment: .center)
 
-		WizardModel.items.forEach { item in
+		self.currentModel.forEach { item in
 			tabBar.tab(title: item.title, systemName: item.systemImage, tag: item.id) {
 				self.Content(currentStep: item.id)
 			}
@@ -703,7 +700,7 @@ struct VirtualMachineWizard: View {
 			}
 			.toolbar {
 				if self.provisionnedVM == nil {
-					ToolbarSettings($model.currentStep, items: WizardModel.items, placement: .principal)
+					ToolbarSettings($model.currentStep, items: self.currentModel, placement: .principal)
 				}
 			}
 			.toolbarTitleDisplayMode(.inlineLarge)
@@ -787,7 +784,8 @@ struct VirtualMachineWizard: View {
 	}
 
 	func generalSettings() -> some View {
-		var showSizeView: Bool = true
+		// A container has no screen
+		var showSizeView: Bool = self.presetContainer == false
 
 		if self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly {
 			showSizeView = false
@@ -927,7 +925,9 @@ struct VirtualMachineWizard: View {
 			VStack(alignment: .leading) {
 				Toggle("Autostart", isOn: $config.autostart).disabled(self.model.createVM)
 				Toggle("Dynamic forward ports", isOn: $config.dynamicPortForwarding).disabled(self.model.createVM)
-				Toggle("Refit display", isOn: $config.displayRefit).disabled(self.model.createVM || (self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly))
+				if self.presetContainer == false {
+					Toggle("Refit display", isOn: $config.displayRefit).disabled(self.model.createVM || (self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly))
+				}
 				Toggle("Nested virtualization", isOn: $config.nestedVirtualization).disabled(self.model.createVM)
 				Toggle("Use network ifnames", isOn: $config.ifname).disabled(self.model.createVM)
 
@@ -936,7 +936,7 @@ struct VirtualMachineWizard: View {
 				}
 
 				// The cloud-init seed that installs the compositor is made when the VM is built, so this can't be changed later from here.
-				if self.model.imageSource.isMacOS == false && self.model.imageSource != .template && self.model.supportedPlatform != .windows {
+				if self.presetContainer == false && self.model.imageSource.isMacOS == false && self.model.imageSource != .template && self.model.supportedPlatform != .windows {
 					Toggle("Seamless windows", isOn: $config.seamless).disabled(self.model.createVM)
 					Text("Show the Linux guest's windows on your desktop. Needs a cakeagent with seamless windows support in the guest.")
 						.font(.caption)
@@ -970,6 +970,62 @@ struct VirtualMachineWizard: View {
 	}
 
 	@ViewBuilder
+	func chooseContainer() -> some View {
+		let diskRange: ClosedRange<UInt64> = 5...UInt64(UInt16.max)
+
+		Form {
+			Section {
+				TextField("Container name", value: $config.vmname, format: .optional)
+					.rounded(.leading)
+					.disabled(self.model.createVM)
+					.onChange(of: config.vmname) {
+						self.validateConfig(config: self.config)
+					}
+
+			} header: {
+				HStack {
+					Text("Container name")
+					Spacer()
+					Text("\((config.vmname ?? String.empty).count)/\(URL.maxVirtualMachineNameLength)")
+						.font(.caption)
+						.foregroundStyle((config.vmname ?? String.empty).count > URL.maxVirtualMachineNameLength ? .red : .secondary)
+				}
+			}
+
+			Section {
+				TextField("OCI Image", text: $config.imageName)
+					.rounded(.leading)
+					.disabled(self.model.createVM)
+			} header: {
+				Text("OCI Image")
+			}
+
+			Section("Root disk") {
+				HStack {
+					Text("Disk size (GiB)")
+					Spacer()
+					HStack {
+						TextField(String.empty, value: $config.diskSizeInGiB, format: .number)
+							.rounded(.center)
+							.frame(width: 50)
+							.disabled(self.model.createVM)
+							.foregroundStyle(diskSizeValueIsInvalid ? Color.red : Color.primary)
+							.onChange(of: config.diskSizeInGiB) { oldValue, newValue in
+								let clamped = max(newValue, self.config.source.isMacOS ? 40 : 5)
+								self.diskSizeValueIsInvalid = clamped != newValue
+							}
+						Stepper(value: $config.diskSizeInGiB, in: diskRange, step: 1) {
+
+						}
+						.labelsHidden()
+						.disabled(self.model.createVM)
+					}
+				}
+			}
+		}.formStyle(.grouped)
+	}
+
+	@ViewBuilder
 	func chooseVMName() -> some View {
 		Form {
 			Section {
@@ -990,80 +1046,77 @@ struct VirtualMachineWizard: View {
 				}
 			}
 
-			// A container's account is always root: there is nothing to set
-			if self.presetContainer == false {
-				Section("Administrator settings") {
-					LabeledContent("Administator name") {
-						TextField("User name", text: $config.configuredUser)
-							.rounded(.leading)
-							.disabled(self.model.createVM)
-					}
+			Section("Administrator settings") {
+				LabeledContent("Administator name") {
+					TextField("User name", text: $config.configuredUser)
+						.rounded(.leading)
+						.disabled(self.model.createVM)
+				}
 
-					LabeledContent("Administator password") {
-						HStack {
-							if self.model.showPassword {
-								TextField("Password", value: $config.configuredPassword, format: .optional)
-									.rounded(.leading)
-									.disabled(self.model.createVM)
-							} else {
-								SecureField("Password", text: $model.password)
-									.rounded(.leading)
-									.disabled(self.model.createVM)
-									.onChange(of: self.model.password) { _, newValue in
-										if newValue.isEmpty {
-											config.configuredPassword = nil
-										} else {
-											config.configuredPassword = newValue
-										}
-									}
-							}
-						}.overlay(alignment: .trailing) {
-							Image(systemName: self.model.showPassword ? "eye.fill" : "eye.slash.fill")
-								.padding()
-								.onTapGesture {
-									self.model.showPassword.toggle()
-								}
-						}
-					}
-
-					LabeledContent("SSH Public key") {
-						HStack {
-							TextField("SSH Public key", value: $config.sshAuthorizedKey, format: .optional)
+				LabeledContent("Administator password") {
+					HStack {
+						if self.model.showPassword {
+							TextField("Password", value: $config.configuredPassword, format: .optional)
 								.rounded(.leading)
 								.disabled(self.model.createVM)
-							Button(action: {
-								if let sshPublicKey = chooseDocument(String(localized: "Choose a public ssh key"), ofType: UTType.sshPublicKey, showsHiddenFiles: true), let sshPublicKey = try? sshPublicKey.stringContent() {
-									self.config.sshAuthorizedKey = sshPublicKey
+						} else {
+							SecureField("Password", text: $model.password)
+								.rounded(.leading)
+								.disabled(self.model.createVM)
+								.onChange(of: self.model.password) { _, newValue in
+									if newValue.isEmpty {
+										config.configuredPassword = nil
+									} else {
+										config.configuredPassword = newValue
+									}
 								}
-							}) {
-								Image(systemName: "key")
-							}
-							.withButtonStyle(.borderless)
-							.disabled(self.model.createVM)
 						}
-					}
-
-					Toggle("SSH with password", isOn: $config.clearPassword).disabled(self.model.createVM)
-
-					if self.missingMandatoryPassword(config: self.config) {
-						Text("Automatic installation logs in over SSH with this password: set a password and turn on SSH with password.")
-							.font(.callout)
-							.foregroundStyle(Color.red)
-					}
-
-					LabeledContent("Administator group") {
-						HStack {
-							Spacer()
-							Picker("Main group", selection: $config.configuredGroup) {
-								ForEach(groups, id: \.self) { name in
-									Text(name).tag(name)
-								}
+					}.overlay(alignment: .trailing) {
+						Image(systemName: self.model.showPassword ? "eye.fill" : "eye.slash.fill")
+							.padding()
+							.onTapGesture {
+								self.model.showPassword.toggle()
 							}
-							.pickerStyle(.menu)
-							.disabled(self.model.createVM)
-							.labelsHidden()
-						}.frame(width: 100)
 					}
+				}
+
+				LabeledContent("SSH Public key") {
+					HStack {
+						TextField("SSH Public key", value: $config.sshAuthorizedKey, format: .optional)
+							.rounded(.leading)
+							.disabled(self.model.createVM)
+						Button(action: {
+							if let sshPublicKey = chooseDocument(String(localized: "Choose a public ssh key"), ofType: UTType.sshPublicKey, showsHiddenFiles: true), let sshPublicKey = try? sshPublicKey.stringContent() {
+								self.config.sshAuthorizedKey = sshPublicKey
+							}
+						}) {
+							Image(systemName: "key")
+						}
+						.withButtonStyle(.borderless)
+						.disabled(self.model.createVM)
+					}
+				}
+
+				Toggle("SSH with password", isOn: $config.clearPassword).disabled(self.model.createVM)
+
+				if self.missingMandatoryPassword(config: self.config) {
+					Text("Automatic installation logs in over SSH with this password: set a password and turn on SSH with password.")
+						.font(.callout)
+						.foregroundStyle(Color.red)
+				}
+
+				LabeledContent("Administator group") {
+					HStack {
+						Spacer()
+						Picker("Main group", selection: $config.configuredGroup) {
+							ForEach(groups, id: \.self) { name in
+								Text(name).tag(name)
+							}
+						}
+						.pickerStyle(.menu)
+						.disabled(self.model.createVM)
+						.labelsHidden()
+					}.frame(width: 100)
 				}
 			}
 
@@ -1421,103 +1474,101 @@ struct VirtualMachineWizard: View {
 					}
 				} header: {
 					// A container is always built from an OCI image: there is no source to choose
-					if self.presetContainer == false {
-						LabeledContent("Image source") {
-							HStack {
-								Picker("Image source", selection: $model.imageSource) {
-									if model.rootDisk.isEmpty {
-										ForEach(ImageSource.allCases, id: \.self) { source in
+					LabeledContent("Image source") {
+						HStack {
+							Picker("Image source", selection: $model.imageSource) {
+								if model.rootDisk.isEmpty {
+									ForEach(ImageSource.allCases, id: \.self) { source in
+										Text(source.description).tag(source)
+									}
+								} else {
+									#if arch(arm64)
+										ForEach([ImageSource.iso, ImageSource.ipsw], id: \.self) { source in
 											Text(source.description).tag(source)
 										}
-									} else {
-										#if arch(arm64)
-											ForEach([ImageSource.iso, ImageSource.ipsw], id: \.self) { source in
-												Text(source.description).tag(source)
-											}
-										#else
-											ForEach([ImageSource.iso], id: \.self) { source in
-												Text(source.description).tag(source)
-											}
-										#endif
-									}
-								}.onChange(of: self.model.imageSource) { _, newValue in
-									self.config.source = newValue
-									self.config.diskFormat = newValue.supportedDiskFormat(for: self.config.diskFormat)
+									#else
+										ForEach([ImageSource.iso], id: \.self) { source in
+											Text(source.description).tag(source)
+										}
+									#endif
+								}
+							}.onChange(of: self.model.imageSource) { _, newValue in
+								self.config.source = newValue
+								self.config.diskFormat = newValue.supportedDiskFormat(for: self.config.diskFormat)
 
-									switch newValue {
-									case .raw:
-										self.config.imageName = String.empty
-										self.model.supportedPlatform = .unknown
-										self.model.showDiskFormat = false
-										self.config.diskFormat = .raw
-										self.config.os = .linux
-										self.config.autoinstall = false
-										self.model.provisioningTemplate = String.empty
-									case .qcow2:
-										self.config.imageName = model.cloudImageRelease.url
-										self.model.cloudImageRelease.applyMinimumResources(to: &self.config)
-										self.model.showDiskFormat = false
-										self.config.diskFormat = .raw
-										self.config.os = .linux
-										self.config.autoinstall = false
-										self.model.provisioningTemplate = String.empty
-										self.model.supportedPlatform = SupportedPlatform(rawValue: self.config.imageName)
-									case .oci:
-										self.config.imageName = String.empty
-										self.model.supportedPlatform = .unknown
-										self.model.showDiskFormat = false
-										self.config.diskFormat = .raw
-										self.config.os = .linux
-										self.config.autoinstall = false
-										self.model.provisioningTemplate = String.empty
-									case .template:
-										self.config.imageName = String.empty
-										self.model.supportedPlatform = .unknown
-										self.model.showDiskFormat = false
-										self.config.diskFormat = .raw
-										self.config.autoinstall = false
-										self.model.provisioningTemplate = String.empty
-									case .stream:
-										self.config.imageName = String.empty
-										self.model.supportedPlatform = .unknown
-										self.model.showDiskFormat = false
-										self.model.showDiskFormat = false
-										self.config.diskFormat = .raw
-										self.config.os = .linux
-										self.config.autoinstall = false
-										self.model.provisioningTemplate = String.empty
-									case .iso:
-										self.config.autoinstall = false
-										self.config.imageName = self.model.isoImageRelease.url
-										self.model.supportedPlatform = SupportedPlatform(rawValue: self.config.imageName)
-										self.model.isoImageRelease.applyMinimumResources(to: &self.config)
+								switch newValue {
+								case .raw:
+									self.config.imageName = String.empty
+									self.model.supportedPlatform = .unknown
+									self.model.showDiskFormat = false
+									self.config.diskFormat = .raw
+									self.config.os = .linux
+									self.config.autoinstall = false
+									self.model.provisioningTemplate = String.empty
+								case .qcow2:
+									self.config.imageName = model.cloudImageRelease.url
+									self.model.cloudImageRelease.applyMinimumResources(to: &self.config)
+									self.model.showDiskFormat = false
+									self.config.diskFormat = .raw
+									self.config.os = .linux
+									self.config.autoinstall = false
+									self.model.provisioningTemplate = String.empty
+									self.model.supportedPlatform = SupportedPlatform(rawValue: self.config.imageName)
+								case .oci:
+									self.config.imageName = String.empty
+									self.model.supportedPlatform = .unknown
+									self.model.showDiskFormat = false
+									self.config.diskFormat = .raw
+									self.config.os = .linux
+									self.config.autoinstall = false
+									self.model.provisioningTemplate = String.empty
+								case .template:
+									self.config.imageName = String.empty
+									self.model.supportedPlatform = .unknown
+									self.model.showDiskFormat = false
+									self.config.diskFormat = .raw
+									self.config.autoinstall = false
+									self.model.provisioningTemplate = String.empty
+								case .stream:
+									self.config.imageName = String.empty
+									self.model.supportedPlatform = .unknown
+									self.model.showDiskFormat = false
+									self.model.showDiskFormat = false
+									self.config.diskFormat = .raw
+									self.config.os = .linux
+									self.config.autoinstall = false
+									self.model.provisioningTemplate = String.empty
+								case .iso:
+									self.config.autoinstall = false
+									self.config.imageName = self.model.isoImageRelease.url
+									self.model.supportedPlatform = SupportedPlatform(rawValue: self.config.imageName)
+									self.model.isoImageRelease.applyMinimumResources(to: &self.config)
+									self.model.showDiskFormat = true
+									self.config.diskFormat = .defaultSupportedFormat
+									self.config.os = .linux
+									self.model.provisioningTemplate = String.empty
+									self.model.provisionVars = ProvisionVariablesStore.load()
+								#if arch(arm64)
+									case .ipsw:
+										self.config.autoinstall = true
+										self.config.imageName = self.model.ipswRelease.url
+										self.config.cpuCount = max(self.config.cpuCount, self.model.ipswRelease.minCPU)
+										self.config.memorySizeInMoB = max(self.config.memorySizeInMoB, self.model.ipswRelease.minMemoryMiB)
+										self.config.diskSizeInGiB = max(self.config.diskSizeInGiB, 40)
 										self.model.showDiskFormat = true
 										self.config.diskFormat = .defaultSupportedFormat
-										self.config.os = .linux
+										self.config.os = .darwin
+										self.config.autoinstall = false
 										self.model.provisioningTemplate = String.empty
 										self.model.provisionVars = ProvisionVariablesStore.load()
-									#if arch(arm64)
-										case .ipsw:
-											self.config.autoinstall = true
-											self.config.imageName = self.model.ipswRelease.url
-											self.config.cpuCount = max(self.config.cpuCount, self.model.ipswRelease.minCPU)
-											self.config.memorySizeInMoB = max(self.config.memorySizeInMoB, self.model.ipswRelease.minMemoryMiB)
-											self.config.diskSizeInGiB = max(self.config.diskSizeInGiB, 40)
-											self.model.showDiskFormat = true
-											self.config.diskFormat = .defaultSupportedFormat
-											self.config.os = .darwin
-											self.config.autoinstall = false
-											self.model.provisioningTemplate = String.empty
-											self.model.provisionVars = ProvisionVariablesStore.load()
-											self.model.supportedPlatform = .macos
-									#endif
-									}
+										self.model.supportedPlatform = .macos
+								#endif
 								}
-								.pickerStyle(.menu)
-								.disabled(self.model.createVM)
-								.labelsHidden()
-							}.frame(width: 100)
-						}
+							}
+							.pickerStyle(.menu)
+							.disabled(self.model.createVM)
+							.labelsHidden()
+						}.frame(width: 100)
 					}
 				}
 			}
@@ -1598,7 +1649,7 @@ struct VirtualMachineWizard: View {
 			}
 
 			// A container doesn't use cloud-init
-			if model.imageSource.supportCloudInit && self.presetContainer == false {
+			if model.imageSource.supportCloudInit {
 				Section("Cloud init") {
 					LabeledContent("Optional user data") {
 						HStack {
@@ -1950,6 +2001,9 @@ struct VirtualMachineWizard: View {
 			do {
 				var options = self.config.buildOptions(wizardID, imageSource: model.imageSource)
 
+				// Opened from the containers, the wizard must not make a virtual machine of a Tart or Caker image
+				options.containerOnly = self.presetContainer
+
 				// model.provisioningTemplate/provisionVars are wizard-only UI state — buildOptions(_:imageSource:)
 				// has no knowledge of them, so they must be applied here before the build is dispatched, same as
 				// --template/--var on the CLI populate BuildOptions.provisionTemplate/provisionVars.
@@ -2035,30 +2089,35 @@ struct VirtualMachineWizard: View {
 		}.sorted(using: [ShortImageInfoComparator(order: .forward)])
 	}
 
+	/// Position of the current step in the wizard's steps (they differ between a container and a VM).
+	private var currentStepIndex: Int {
+		self.currentModel.firstIndex { $0.id == self.model.currentStep } ?? 0
+	}
+
 	var hasPrevious: Bool {
-		self.model.currentStep != .name
+		self.currentStepIndex > 0
 	}
 
 	var hasNext: Bool {
-		self.model.currentStep != .sockets
+		self.currentStepIndex < self.currentModel.count - 1
 	}
 
 	func previousStep() {
-		guard self.model.currentStep != .name else {
+		guard hasPrevious else {
 			return
 		}
 
 		validateConfig(config: self.config)
-		self.model.currentStep = WizardModel.SelectedItem(rawValue: self.model.currentStep.rawValue - 1)!
+		self.model.currentStep = self.currentModel[self.currentStepIndex - 1].id
 	}
 
 	func nextStep() {
-		guard self.model.currentStep != .sockets else {
+		guard hasNext else {
 			return
 		}
 
 		validateConfig(config: self.config)
-		self.model.currentStep = WizardModel.SelectedItem(rawValue: self.model.currentStep.rawValue + 1)!
+		self.model.currentStep = self.currentModel[self.currentStepIndex + 1].id
 	}
 
 	@MainActor

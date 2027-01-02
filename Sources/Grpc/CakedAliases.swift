@@ -731,6 +731,7 @@ extension Caked_CommonBuildRequest {
 		}
 
 		self.env = buildOptions.env
+		self.containerOnly = buildOptions.containerOnly
 	}
 
 	/// A relative path means relative to where the command is typed, not to where the service runs.
