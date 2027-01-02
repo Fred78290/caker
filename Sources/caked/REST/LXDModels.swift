@@ -327,7 +327,7 @@ extension LXDInstance {
 			stateful: false,
 			status: lxdStatus,
 			statusCode: lxdStatusCode,
-			type: "virtual-machine"
+			type: info.type == VirtualMachineInfo.containerType ? "container" : "virtual-machine"
 		)
 	}
 }
@@ -444,7 +444,7 @@ struct LXDCreateInstanceRequest: Content {
 	/// Optional LXD-style devices map (e.g. {"eth0": {"type": "nic", "network": "br0"}}).
 	var devices: [String: [String: String]]?
 	var description: String?
-	/// Must be "virtual-machine" (the only type Caker supports).
+	/// Ignored: an instance is a "container" or a "virtual-machine" according to its image.
 	var type: String?
 	var profiles: [String]?
 	/// Inline cloud-init user-data content (passed verbatim to cloud-init).

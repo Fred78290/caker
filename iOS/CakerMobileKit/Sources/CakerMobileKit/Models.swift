@@ -73,13 +73,15 @@ public struct VirtualMachineSummary: Identifiable, Hashable, Sendable {
 	public var osName: String?
 	public var osRelease: String?
 	public var isMacOS: Bool
+	/// Built from a container image: it has no screen, so no console, only the shell.
+	public var isContainer: Bool
 	public var created: Date?
 	public var lastUsed: Date?
 
 	public init(
 		name: String, state: VirtualMachineState, source: String = "", ipAddress: String? = nil, diskSize: UInt64 = 0, sizeOnDisk: UInt64 = 0,
 		cpuCount: UInt32? = nil, memorySize: UInt64? = nil, osName: String? = nil, osRelease: String? = nil, isMacOS: Bool = false,
-		created: Date? = nil, lastUsed: Date? = nil
+		isContainer: Bool = false, created: Date? = nil, lastUsed: Date? = nil
 	) {
 		self.name = name
 		self.state = state
@@ -92,6 +94,7 @@ public struct VirtualMachineSummary: Identifiable, Hashable, Sendable {
 		self.osName = osName
 		self.osRelease = osRelease
 		self.isMacOS = isMacOS
+		self.isContainer = isContainer
 		self.created = created
 		self.lastUsed = lastUsed
 	}
@@ -111,6 +114,7 @@ public struct VirtualMachineSummary: Identifiable, Hashable, Sendable {
 			osName: config.flatMap { $0.osName.isEmpty ? nil : $0.osName },
 			osRelease: config.flatMap { $0.osRelease.isEmpty ? nil : $0.osRelease },
 			isMacOS: config?.os == .darwin,
+			isContainer: info.type == "container",
 			created: info.hasCreated ? Date(timeIntervalSince1970: info.created) : nil,
 			lastUsed: info.hasLastUsed ? Date(timeIntervalSince1970: info.lastUsed) : nil
 		)
