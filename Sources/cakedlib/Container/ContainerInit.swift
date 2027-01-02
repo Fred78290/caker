@@ -40,9 +40,15 @@ enum ContainerInit {
 
 		$BB mkdir -p /proc /sys /dev /run /tmp /var/log /etc /root /bin /.caker/bin /.caker/override
 		$BB mount -o remount,rw / 2>/dev/null
+		[ -c /dev/console ] || $BB mount -t devtmpfs dev /dev 2>/dev/null
+
+		# Starts over with the console as controlling terminal, which job control needs (see `set -m` below)
+		if [ -c /dev/hvc0 ] && [ "$1" != --caker-session ]; then
+			exec $BB setsid -c $BB sh /.caker/init --caker-session < /dev/hvc0 > /dev/hvc0 2>&1
+		fi
+
 		$BB mount -t proc proc /proc 2>/dev/null
 		$BB mount -t sysfs sys /sys 2>/dev/null
-		$BB mount -t devtmpfs dev /dev 2>/dev/null
 		$BB mkdir -p /dev/pts /dev/shm
 		$BB mount -t devpts devpts /dev/pts 2>/dev/null
 		$BB mount -t tmpfs shm /dev/shm 2>/dev/null
@@ -50,6 +56,8 @@ enum ContainerInit {
 		$BB mount -t cgroup2 cgroup2 /sys/fs/cgroup 2>/dev/null
 		$BB chmod 1777 /tmp /dev/shm 2>/dev/null
 		[ -e /dev/fd ] || $BB ln -s /proc/self/fd /dev/fd
+		# The agent reads the hardware clock there, to catch up after the host has slept
+		[ -e /dev/rtc0 ] && [ ! -e /dev/rtc ] && $BB ln -s rtc0 /dev/rtc
 
 		# Fallback tools for images that lack them, after the image's own in PATH; `sh` is needed by the agent
 		$BB --install -s /.caker/bin 2>/dev/null
@@ -118,6 +126,10 @@ enum ContainerInit {
 			esac
 		done
 
+		# Without job control `sh` starts a background command with SIGINT and SIGQUIT ignored, for good: the image's
+		# command would not hear `STOPSIGNAL SIGINT`, and Ctrl-C would not work in the agent's shells
+		set -m
+
 		if [ -x /.caker/cakeagent ]; then
 			(
 				[ -r /.caker/environment.sh ] && . /.caker/environment.sh
@@ -138,6 +150,8 @@ enum ContainerInit {
 			/.caker/entrypoint.sh < /dev/null >> /var/log/caker-entrypoint.log 2>&1 &
 			ENTRYPOINT_PID=$!
 		fi
+
+		set +m
 
 		stop_guest() {
 			trap '' TERM INT USR1 USR2

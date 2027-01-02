@@ -145,7 +145,7 @@ final class ContainerImageTests: XCTestCase {
 	func testInitMountsTheSharesAndKeepsTheOtherFlags() throws {
 		let script = ContainerInit.initScript
 		let start = try XCTUnwrap(script.range(of: "# Mounts a shared folder"))
-		let end = try XCTUnwrap(script.range(of: "if [ -x /.caker/cakeagent ]"))
+		let end = try XCTUnwrap(script.range(of: "# Without job control"))
 		let flags = "--mount=data:/mnt/data --mount=docs:/srv/docs,uid=1000,ro --seamless-user=web"
 		let fakes = """
 			param() { printf '%s' \(ContainerInit.quote(Data(flags.utf8).base64EncodedString())); }
