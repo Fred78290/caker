@@ -68,6 +68,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 	case cache
 	case compose
 	case certificates
+	case containers
 
 	var id: Self { self }
 	var iconName: String {
@@ -88,6 +89,8 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 			return "square.stack.3d.up"
 		case .certificates:
 			return "person.badge.key"
+		case .containers:
+			return "shippingbox"
 		}
 	}
 
@@ -109,6 +112,8 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 			return "Compose"
 		case .certificates:
 			return "Certificates"
+		case .containers:
+			return "Containers"
 		}
 	}
 }
@@ -162,7 +167,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 	/// select, then clears it.
 	var pendingComposeProjectName: String? = nil
 
-	static var categories: [Category] = [.virtualMachine, .networks, .templates, .images, .cache, .compose, .certificates, .tasks]
+	static var categories: [Category] = [.virtualMachine, .containers, .networks, .templates, .images, .cache, .compose, .certificates, .tasks]
 
 	init(selectedCategory: Category = .virtualMachine) {
 		self.newSelectedCategory(selectedCategory)
@@ -187,7 +192,7 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 		case .images:
 			self.navigationSplitViewColumn = .sidebar
 			self.navigationSplitViewVisibility = .all
-		case .tasks, .cache, .compose, .certificates:
+		case .tasks, .cache, .compose, .certificates, .containers:
 			self.navigationSplitViewColumn = .sidebar
 			self.navigationSplitViewVisibility = .all
 		}
@@ -203,6 +208,11 @@ enum Category: Int, CaseIterable, Codable, Identifiable {
 		self.selectedCertificate = nil
 	}
 	
+	/// The virtual machines, or the containers, sorted by name: they are listed apart
+	func documents(containers: Bool) -> [VirtualMachineDocumentState] {
+		self.documents.values.filter { $0.isContainer == containers }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+	}
+
 	func sync(with appState: AppState) {
 		self.documents.removeAll()
 		

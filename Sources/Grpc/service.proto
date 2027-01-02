@@ -484,6 +484,8 @@ message Caked {
     optional string imdsMacAddress = 49;
   // Linux guests: show the guest's windows on the host (seamless windows)
     bool seamless = 50;
+  // A VM built from a container image: it boots its own kernel and has no screen
+    bool directBoot = 51;
   }
 
   message ScreenSize {
@@ -564,6 +566,13 @@ message Caked {
       optional string                   macosVersion          = 35;
       optional string                   imageId               = 36;
       optional bool                     seamless              = 37;
+      // Container (Docker) images: the kernel they boot, and `docker run` variables
+      optional string                   kernel                = 38;
+      optional string                   initrd                = 39;
+      optional string                   kernelCommandLine     = 40;
+      repeated string                   env                   = 41;
+      // Refuse an OCI image that holds a virtual machine (Tart, Caker): only a container image will do
+      bool                              containerOnly         = 42;
     }
 
     message BuildRequest {

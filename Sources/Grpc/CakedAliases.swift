@@ -374,6 +374,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 	public var dynamicPortForwarding: Bool
 	public var displayRefit: Bool
 	public var windowsFrameSegmentMiB: Int?
+	public var isDirectBoot: Bool
 	public var instanceID: String
 	public var dhcpClientID: String?
 	public var sshAuthorizedKey: String?
@@ -428,6 +429,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 		self.dynamicPortForwarding = from.dynamicPortForwarding
 		self.displayRefit = from.displayRefit
 		self.windowsFrameSegmentMiB = from.windowsFrameSegmentMiB
+		self.isDirectBoot = from.isDirectBoot
 		self.instanceID = from.instanceID
 		self.dhcpClientID = from.dhcpClientID
 		self.sshAuthorizedKey = from.sshAuthorizedKey
@@ -482,6 +484,7 @@ public struct CakedConfiguration: VirtualMachineConfiguration, Codable, Identifi
 		self.dynamicPortForwarding = from.dynamicPortForwarding
 		self.displayRefit = from.displayRefit
 		self.windowsFrameSegmentMiB = from.hasWindowsFrameSegmentMiB ? Int(from.windowsFrameSegmentMiB) : nil
+		self.isDirectBoot = from.directBoot
 		self.instanceID = from.instanceID
 		self.dhcpClientID = from.dhcpClientID
 		self.sshAuthorizedKey = from.sshAuthorizedKey
@@ -713,6 +716,31 @@ extension Caked_CommonBuildRequest {
 		if let imageId = buildOptions.imageId {
 			self.imageID = imageId
 		}
+
+		// Too large to be sent: they name files of the host running caked (or URLs)
+		if let kernel = buildOptions.kernel {
+			self.kernel = Self.hostPath(kernel)
+		}
+
+		if let initrd = buildOptions.initrd {
+			self.initrd = Self.hostPath(initrd)
+		}
+
+		if let kernelCommandLine = buildOptions.kernelCommandLine {
+			self.kernelCommandLine = kernelCommandLine
+		}
+
+		self.env = buildOptions.env
+		self.containerOnly = buildOptions.containerOnly
+	}
+
+	/// A relative path means relative to where the command is typed, not to where the service runs.
+	static func hostPath(_ path: String) -> String {
+		if path.isEmpty || path.hasPrefix("/") || path.hasPrefix("~") || path.contains("://") {
+			return path
+		}
+
+		return URL(fileURLWithPath: path).path(percentEncoded: false)
 	}
 }
 

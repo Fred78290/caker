@@ -140,7 +140,17 @@ final class ModelTests: XCTestCase {
 		XCTAssertEqual(summary.cpuCount, 4)
 		XCTAssertEqual(summary.memorySize, 4_294_967_296)
 		XCTAssertTrue(summary.isMacOS)
+		XCTAssertFalse(summary.isContainer)
 		XCTAssertNil(summary.created)
+	}
+
+	func testAContainerIsTold() {
+		let info = Caked_Caked.Reply.VirtualMachineReply.VirtualMachineInfoReply.VirtualMachineInfo.with {
+			$0.name = "box"
+			$0.type = "container"
+		}
+
+		XCTAssertTrue(VirtualMachineSummary(info).isContainer)
 	}
 
 	func testUnknownStatesAndActions() {

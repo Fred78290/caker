@@ -34,11 +34,7 @@ struct CertificatesView: View {
 					if let loadError {
 						ContentUnavailableView("Unable to load certificates", systemImage: "exclamationmark.triangle", description: Text(loadError))
 					} else if self.loaded {
-						ContentUnavailableView {
-							Label("No client certificates", systemImage: "person.badge.key")
-						} description: {
-							Text("A client certificate lets an app or a command-line client connect to this service without a password.")
-						} actions: {
+						EmptyListView(description: "A client certificate lets an app or a command-line client connect to this service without a password.") {
 							Button("New Certificate…") {
 								self.creation = .init(renewing: nil)
 							}

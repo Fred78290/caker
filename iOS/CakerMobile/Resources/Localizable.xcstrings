@@ -4079,6 +4079,16 @@
         }
       }
     },
+    "The shell is a terminal through the VM's agent, like `cakectl sh`." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le shell est un terminal passant par l’agent de la VM, comme `cakectl sh`."
+          }
+        }
+      }
+    },
     "The socket on the Mac starts with / or ~, the one in the VM with /" : {
       "extractionState" : "stale",
       "localizations" : {

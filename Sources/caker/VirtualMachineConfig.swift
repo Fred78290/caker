@@ -191,6 +191,9 @@ struct VirtualMachineConfig: VirtualMachineConfiguration, Hashable {
 	/// Read-only here: recorded by the Windows installer (see `CakeConfig.windowsFrameSegmentMiB`), not edited from the GUI
 	var windowsFrameSegmentMiB: Int? = nil
 
+	/// Read-only here: a VM built from a container image, which has no screen
+	var isDirectBoot: Bool = false
+
 	var seamless: Bool = false {
 		didSet {
 			changedFields?.insert(\.seamless)
@@ -609,6 +612,7 @@ struct VirtualMachineConfig: VirtualMachineConfiguration, Hashable {
 		self.displayRefit = config.displayRefit
 		self.seamless = config.seamless
 		self.windowsFrameSegmentMiB = config.windowsFrameSegmentMiB
+		self.isDirectBoot = config.isDirectBoot
 		self.instanceID = config.instanceID
 		self.dhcpClientID = config.dhcpClientID
 		self.sshAuthorizedKey = config.sshAuthorizedKey

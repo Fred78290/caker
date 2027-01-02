@@ -1193,7 +1193,7 @@ extension CakedConnection {
 		}
 
 		return list.infos
-			.filter { $0.type != "vm" && $0.type != "templates" }
+			.filter { $0.type != "vm" && $0.type != "container" && $0.type != "templates" }
 			.map(CachedImage.init)
 			.sorted { ($0.kindLabel, $0.name) < ($1.kindLabel, $1.name) }
 	}

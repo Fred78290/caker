@@ -215,6 +215,22 @@ extension VZVirtualMachine {
 	}
 }
 
+extension VirtualMachineEnvironment {
+	static func linuxBootLoader(location: VMLocation, config: CakeConfig) -> VZLinuxBootLoader {
+		let bootLoader = VZLinuxBootLoader(kernelURL: location.rootURL.appendingPathComponent(config.kernel ?? ContainerVM.kernelFileName))
+
+		// What the init reads from the command line is given anew at each start
+		bootLoader.commandLine = ContainerInit.commandLine(
+			hostName: ContainerInit.hostName(from: location.name), agentFlags: config.agentServiceFlags, time: Date(), extra: config.kernelCommandLine)
+
+		if let initrd = config.initrd, initrd.isEmpty == false {
+			bootLoader.initialRamdiskURL = location.rootURL.appendingPathComponent(initrd)
+		}
+
+		return bootLoader
+	}
+}
+
 class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 	let location: VMLocation
 	let config: CakeConfig
@@ -224,6 +240,8 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 	let sigcaught: [Int32: DispatchSourceSignal]
 	/// The socket devices this environment's virtual machine was configured with (empty unless `mode == .normal`).
 	let socketDevices: [SocketDevice]
+	/// The agent flags the machine was made with: a direct boot kernel gets them on its command line.
+	let agentFlags: String
 	let screenSize: CGSize
 	var semaphore = AsyncSemaphore(value: 0)
 	var vmrunService: VMRunServiceServerProtocol! = nil
@@ -318,7 +336,8 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		soundOutput.sink = VZHostAudioOutputStreamSink()
 		soundDeviceConfiguration.streams = [soundOutput]
 
-		configuration.bootLoader = try plateform.bootLoader()
+		// A container VM has no boot loader on its disk: its kernel is booted directly
+		configuration.bootLoader = config.isDirectBoot ? Self.linuxBootLoader(location: location, config: config) : try plateform.bootLoader()
 		configuration.cpuCount = Int(config.cpuCount)
 		configuration.memorySize = config.memorySize
 		configuration.platform = try plateform.platform()
@@ -331,6 +350,16 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		configuration.directorySharingDevices = directorySharingAttachments
 		configuration.serialPorts = []
 		configuration.memoryBalloonDevices = [memoryBallons]
+
+		if config.isDirectBoot {
+			// `hvc0`: what the kernel and the init print, the only way to see a guest that doesn't come up
+			let serialPort = VZVirtioConsoleDeviceSerialPortConfiguration()
+
+			serialPort.attachment = try VZFileSerialPortAttachment(url: location.consoleLogURL, append: false)
+
+			configuration.serialPorts = [serialPort]
+			configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+		}
 
 		let spiceAgentConsoleDevice = VZVirtioConsoleDeviceConfiguration()
 		let spiceAgentPort = VZVirtioConsolePortConfiguration()
@@ -388,6 +417,7 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		self.networks = networks
 		self.sigcaught = sigcaught
 		self.socketDevices = socketDevices
+		self.agentFlags = config.agentServiceFlags
 		self.screenSize = screenSize
 		self.display = display
 		self.mode = mode
@@ -1018,8 +1048,8 @@ extension VirtualMachine {
 
 		try? self.saveScreenshot()
 
-		if self.env.config.isWindowsGuest && self.virtualMachine.canStop {
-			self.shutdownWindowsGuest(completionHandler: completionHandler)
+		if self.env.config.isWindowsGuest || self.env.config.isDirectBoot, self.virtualMachine.canStop {
+			self.shutdownThroughAgent(completionHandler: completionHandler)
 			self.didChangedState(false)
 		} else if self.env.config.os != .darwin && self.virtualMachine.canRequestStop {
 			self.logger.info("Requesting stop VM \(self.location.name)...")
@@ -1052,18 +1082,19 @@ extension VirtualMachine {
 		}
 	}
 
-	/// Stops a Windows guest the way a Linux one stops on `requestStop()`.
+	/// Stops a guest the way a Linux one with a boot loader stops on `requestStop()`, for those that don't hear it.
 	///
 	/// `requestStop()` only presses the virtual power button, and Windows never sees it: Virtualization.framework gives
-	/// a generic-platform guest no ACPI tables, so there is no power button for Windows to bind. The request is
-	/// accepted and nothing happens, which leaves the VM (and its `vmrun` process) running forever. The guest is shut
-	/// down through the agent instead; without an agent, or if it doesn't power off in time, the VM is stopped.
-	private func shutdownWindowsGuest(timeout: TimeInterval = 60, completionHandler: StopCompletionHandler? = nil) {
+	/// a generic-platform guest no ACPI tables, so there is no power button for Windows to bind. A container VM has no
+	/// one listening either (its kernel has no power button driver, and no `logind` runs). The request is accepted and
+	/// nothing happens, which leaves the VM (and its `vmrun` process) running forever. The guest is shut down through
+	/// the agent instead; without an agent, or if it doesn't power off in time, the VM is stopped.
+	private func shutdownThroughAgent(timeout: TimeInterval = 60, completionHandler: StopCompletionHandler? = nil) {
 		// The agent call and the wait block, and `vmQueue` is the queue `stopVM` needs
 		DispatchQueue.global().async {
 			if self.config.agent, (try? self.location.agentURL.exists()) == true {
 				do {
-					self.logger.info("Shutting down Windows guest \(self.location.name) through its agent...")
+					self.logger.info("Shutting down \(self.location.name) through its agent...")
 
 					let client = try CakeAgentConnection.createCakeAgentConnection(on: Utilities.group.next(), location: self.location, timeout: 5, runMode: self.env.runMode)
 
@@ -1075,10 +1106,10 @@ extension VirtualMachine {
 						Thread.sleep(forTimeInterval: 0.1)
 					}
 				} catch {
-					self.logger.warn("Can't shut down Windows guest \(self.location.name) through its agent: \(error)")
+					self.logger.warn("Can't shut down \(self.location.name) through its agent: \(error)")
 				}
 			} else {
-				self.logger.warn("Windows guest \(self.location.name) has no agent to shut it down, stopping it")
+				self.logger.warn("\(self.location.name) has no agent to shut it down, stopping it")
 			}
 
 			switch self.virtualMachine.state {
@@ -1122,8 +1153,8 @@ extension VirtualMachine {
 // MARK: - Run VM
 extension VirtualMachine {
 	private func shouldRetryAgentInstall(for config: CakeConfig) -> Bool {
-		// A Windows guest gets its agent from the installer's first boot, not over SSH
-		return config.source.supportProvisionning && config.isWindowsGuest == false
+		// A Windows guest gets its agent from the installer's first boot, a container VM from its disk: neither over SSH
+		return config.source.supportProvisionning && config.isWindowsGuest == false && config.isDirectBoot == false
 	}
 
 	private func cancelAgentInstallRetry() {
@@ -1191,7 +1222,7 @@ extension VirtualMachine {
 		let response = try self.location.waitIP(on: on, config: config, wait: 120, runMode: runMode).flatMapWithEventLoop { runningIP, eventLoop in
 			return eventLoop.makeFutureWithTask {
 				// A Windows guest gets its agent from the installer's first boot: the SSH install is for Linux and macOS
-				if let runningIP = runningIP, config.agent == false, config.isWindowsGuest == false {
+				if let runningIP = runningIP, config.agent == false, config.isWindowsGuest == false, config.isDirectBoot == false {
 					if config.installAgent {
 						do {
 							config.agent = try await self.location.installAgent(updateAgent: false, config: config, runningIP: runningIP, runMode: runMode)
@@ -1368,8 +1399,8 @@ extension VirtualMachine {
 								continuation.resume()
 							}
 						}
-					} else if self.config.isWindowsGuest {
-						self.shutdownWindowsGuest { _ in
+					} else if self.config.isWindowsGuest || self.config.isDirectBoot {
+						self.shutdownThroughAgent { _ in
 							continuation.resume()
 						}
 					} else {
@@ -1516,6 +1547,11 @@ extension VirtualMachine {
 	}
 
 	public func startVncServer(_ vzMachineView: VMView.NSViewType, vncPassword: String, port: Int) throws -> [URL] {
+		// A container has no screen to serve
+		guard self.config.isDirectBoot == false else {
+			return []
+		}
+
 		if self.env.vncServer == nil {
 			self.env.vncServer = try VNCServer.createVNCServer(self.virtualMachine, name: self.location.name, view: vzMachineView, password: vncPassword, port: port, allInet: VMRunHandler.launchedFromService, queue: DispatchQueue.global())
 			self.env.vzMachineView = vzMachineView
@@ -1536,11 +1572,11 @@ extension VirtualMachine {
 	}
 
 	public func startVncServer(vncPassword: String, port: Int) throws -> [URL] {
-		if self.env.vncServer == nil {
+		if self.env.vncServer == nil && self.config.isDirectBoot == false {
 			return try self.startVncServer(VMView.createView(vm: self, frame: NSMakeRect(0, 0, self.env.screenSize.width, self.env.screenSize.height)), vncPassword: vncPassword, port: port)
 		}
 
-		return self.env.vncServer.urls
+		return self.env.vncServer?.urls ?? []
 	}
 
 	/// Arms (non-nil) or disarms (nil) a `caked record` recording tap on this VM's VNC server, if
@@ -1754,7 +1790,7 @@ extension VirtualMachine {
 	/// The socket devices (agent, user sockets, seamless windows) are fixed when the `VZVirtualMachine` is created, so
 	/// a restart that follows a configuration change (seamless turned on, a socket added) has to build a new virtual
 	/// machine and its communication devices. When nothing changed the existing ones are reused.
-	private func recreateIfSocketConfigurationChanged() throws {
+	private func recreateIfConfigurationChanged() throws {
 		let env = self.env
 
 		guard env.mode == .normal, self.virtualMachine.state == .stopped else {
@@ -1763,11 +1799,14 @@ extension VirtualMachine {
 
 		let current = try self.config.socketDeviceAttachments(agentURL: self.location.agentURL, seamlessSocketURL: self.location.seamlessSocketURL)
 
-		guard current != env.socketDevices else {
+		// The shared folders a container mounts are on its kernel command line, fixed when the machine is made
+		let flagsChanged = self.config.isDirectBoot && self.config.agentServiceFlags != env.agentFlags
+
+		guard current != env.socketDevices || flagsChanged else {
 			return
 		}
 
-		self.logger.info("VM \(self.location.name) socket configuration changed, recreating the virtual machine")
+		self.logger.info("VM \(self.location.name) configuration changed, recreating the virtual machine")
 
 		let (newEnv, newMachine) = try Self.onMainActor {
 			let newEnv = try VirtualMachineEnvironment(
@@ -1796,7 +1835,7 @@ extension VirtualMachine {
 	public func startFromUI(completionHandler: StartCompletionHandler? = nil) {
 		self.vmQueue.async {
 			do {
-				try self.recreateIfSocketConfigurationChanged()
+				try self.recreateIfConfigurationChanged()
 			} catch {
 				self.logger.error("VM \(self.location.name) failed to apply its configuration: \(error)")
 				completionHandler?(.failure(error))

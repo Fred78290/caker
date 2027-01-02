@@ -147,6 +147,47 @@ public enum ImageSource: Int, Sendable, Codable, CaseIterable, CustomStringConve
 		return true
 	}
 
+	/// The URL of the image of an OCI source: a name given without a scheme, such as `nginx:alpine`, is one `docker pull` takes.
+	public static func ociURL(_ image: String) -> String {
+		let name = image.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		guard let reference = dockerReference(name.contains("://") ? name : "docker://\(name)") else {
+			return name
+		}
+
+		return "ocis://\(reference)"
+	}
+
+	/// `docker://` names an image as `docker pull` does: `docker://ubuntu:24.04` is
+	/// `docker.io/library/ubuntu:24.04`. nil when `image` is not a `docker://` one.
+	public static func dockerReference(_ image: String) -> String? {
+		let scheme = "docker://"
+
+		guard image.lowercased().hasPrefix(scheme), image.count > scheme.count else {
+			return nil
+		}
+
+		let name = String(image.dropFirst(scheme.count))
+		var domain = "docker.io"
+		var path = name
+
+		// As Docker does: the first component is a registry only if it looks like a host name
+		if let slash = name.firstIndex(of: "/") {
+			let first = String(name[..<slash])
+
+			if first.contains(".") || first.contains(":") || first == "localhost" || first != first.lowercased() {
+				domain = first
+				path = String(name[name.index(after: slash)...])
+			}
+		}
+
+		if domain == "docker.io" && path.contains("/") == false {
+			path = "library/\(path)"
+		}
+
+		return "\(domain)/\(path)"
+	}
+
 	public static func resolveHttpSchemeURL(imageURL: URL) -> URL {
 		guard var components = URLComponents(url: imageURL, resolvingAgainstBaseURL: false) else {
 			return imageURL

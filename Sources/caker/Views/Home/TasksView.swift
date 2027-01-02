@@ -32,9 +32,9 @@ struct TasksView: View {
 					if let loadError {
 						ContentUnavailableView("Unable to load tasks", systemImage: "exclamationmark.triangle", description: Text(loadError))
 					} else {
-						ContentUnavailableView("List empty", systemImage: "tray")
+						EmptyListView()
 					}
-				}.frame(width: geom.size.width)
+				}.frame(width: geom.size.width, height: geom.size.height)
 			} else {
 				List(self.tasks, id: \.self, selection: $navigationModel.selectedTask) { task in
 					HStack(spacing: 12) {

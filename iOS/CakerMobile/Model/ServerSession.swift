@@ -504,7 +504,7 @@ final class ServerSession {
 				self?.missingScreenshotsTask = nil
 			}
 
-			let names = self?.virtualMachines.filter { $0.state.isRunning }.map(\.name) ?? []
+			let names = self?.virtualMachines.filter { $0.state.isRunning && $0.isContainer == false }.map(\.name) ?? []
 
 			for name in names where Task.isCancelled == false {
 				guard let self, self.screenshots[name] == nil else {
@@ -517,7 +517,8 @@ final class ServerSession {
 	}
 
 	func refreshScreenshot(of name: String) async {
-		guard connection != nil, capturing.contains(name) == false else {
+		// A container has no VNC server to take a picture from
+		guard connection != nil, capturing.contains(name) == false, virtualMachine(named: name)?.isContainer != true else {
 			return
 		}
 

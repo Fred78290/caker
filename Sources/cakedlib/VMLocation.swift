@@ -201,6 +201,20 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		buildURL("nvram.bin")
 	}
 
+	/// The kernel a container VM boots directly
+	public var kernelURL: URL {
+		buildURL(ContainerVM.kernelFileName)
+	}
+
+	public var initrdURL: URL {
+		buildURL(ContainerVM.initrdFileName)
+	}
+
+	/// The serial console of a directly booted VM, rewritten at each start
+	public var consoleLogURL: URL {
+		buildURL("console.log")
+	}
+
 	public var stateURL: URL {
 		buildURL("state.vzvmsave")
 	}
@@ -542,6 +556,19 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		return true
 	}
 
+	/// The kernel a container VM boots is a file of its folder
+	private func copyContainerFiles(to target: VMLocation) throws {
+		let files = [
+			(self.kernelURL, target.kernelURL),
+			(self.initrdURL, target.initrdURL),
+			(ContainerImageMetadata.url(in: self.rootURL), ContainerImageMetadata.url(in: target.rootURL)),
+		]
+
+		for (source, destination) in files where FileManager.default.fileExists(atPath: source.path(percentEncoded: false)) {
+			try FileManager.default.copyItem(at: source, to: destination)
+		}
+	}
+
 	@discardableResult
 	public func templateTo(_ target: VMLocation) throws -> VMLocation {
 		guard DiskAttachement.isBlockingDevice(diskURL.path(percentEncoded: false)) == false else {
@@ -551,6 +578,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try FileManager.default.copyItem(at: self.nvramURL, to: target.nvramURL)
 		try FileManager.default.copyItem(at: self.configURL, to: target.configURL)
 		try FileManager.default.copyItem(at: self.cakeURL, to: target.cakeURL)
+		try self.copyContainerFiles(to: target)
 
 		let templateConfig = try target.config()
 
@@ -585,6 +613,7 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		if FileManager.default.fileExists(atPath: self.cdromISO.path(percentEncoded: false)) {
 			try FileManager.default.copyItem(at: self.cdromISO, to: target.cdromISO)
 		}
+		try self.copyContainerFiles(to: target)
 
 		let config = try CakeConfig(location: target.rootURL)
 
@@ -1369,6 +1398,12 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 
 		Logger(self).info("Installing agent on \(self.name), version=\(agentVersion)")
 
+		if config.isDirectBoot {
+			try await updateContainerAgent(version: agentVersion, timeout: timeout, runMode: runMode)
+
+			return true
+		}
+
 		// A Windows guest has no shell like the others: PowerShell over its OpenSSH server (installed with the guest)
 		if config.isWindowsGuest {
 			return try await installWindowsAgent(version: agentVersion, config: config, runningIP: runningIP, timeout: timeout, runMode: runMode)
@@ -1574,6 +1609,41 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try Task.checkCancellation()
 
 		return reply
+	}
+
+	/// A container has no service manager and no SSH: its agent updates itself (`cakeagent update`, from the latest release)
+	/// and the init starts it again. Its certificates and password stay as they are.
+	private func updateContainerAgent(version expected: String, timeout: UInt, runMode: Utils.RunMode) async throws {
+		let roots = (try? Data(contentsOf: URL(fileURLWithPath: "/etc/ssl/cert.pem"))) ?? Data()
+		// The download of the executable is the long part
+		let update = try await agentRun(ContainerInit.agentUpdateScript, input: roots, timeout: Int(max(timeout, 300)), runMode: runMode)
+		let output = String(decoding: update.stdout, as: UTF8.self)
+
+		// `update` ends with a service restart that fails, there being no service: only what is on the disk tells
+		guard update.exitCode == 0 || output.contains("Installed cakeagent "),
+			let installed = ContainerInit.agentVersion(reportedBy: output), CakeAgentRelease.isCurrent(installed, expected: expected)
+		else {
+			let reason = output.isEmpty ? String(decoding: update.stderr, as: UTF8.self) : output
+
+			throw ServiceError(String(format: String(localized: "Agent installation failed on %@: %@"), self.name, reason))
+		}
+
+		guard output.contains(ContainerInit.agentRestartMarker) else {
+			return
+		}
+
+		// Down while the init starts it again
+		let deadline = Date().addingTimeInterval(30)
+
+		repeat {
+			try await Task.sleep(for: .seconds(3))
+
+			if let reply = try? await agentRun("true", timeout: 5, runMode: runMode), reply.exitCode == 0 {
+				return
+			}
+		} while Date() < deadline
+
+		throw ServiceError(String(format: String(localized: "Agent installation was not confirmed on %@: the agent did not come back with the new version"), self.name))
 	}
 
 	/// Installs or updates the agent of a running Linux guest by running the install script through the agent itself. The

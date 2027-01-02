@@ -31,6 +31,11 @@ public struct PushHandler {
 				return PushReply(success: false, message: String(localized: "VM is running"))
 			}
 
+			// A pushed image holds the disk alone, and this one can't boot without its kernel
+			if config.isDirectBoot {
+				return PushReply(success: false, message: String(localized: "A VM built from a container image can't be pushed"))
+			}
+
 			let references = try remoteNames.map {
 				let ref = try Reference.parse($0)
 

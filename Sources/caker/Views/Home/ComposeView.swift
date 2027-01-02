@@ -222,15 +222,13 @@ struct ComposeView: View {
 					if let loadError {
 						ContentUnavailableView("Unable to load compose projects", systemImage: "exclamationmark.triangle", description: Text(loadError))
 					} else {
-						ContentUnavailableView {
-							Label("List empty", systemImage: "tray")
-						} actions: {
+						EmptyListView {
 							Button("Browse the template library") {
 								self.libraryPresented = true
 							}
 						}
 					}
-				}.frame(width: geom.size.width)
+				}.frame(width: geom.size.width, height: geom.size.height)
 			} else {
 				List(self.projects, id: \.self, selection: self.$navigationModel.selectedComposeProject) { project in
 					self.row(project)

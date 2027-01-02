@@ -627,6 +627,8 @@ public struct ComposeService: Codable {
 
 		try opts.validateImageSource(remote: false)
 		opts.imageId = imageAlias
+		// What a container image (`docker://`) takes its variables from, as cloud-init doesn't run there
+		opts.env = environment?.lines.filter { $0.contains("=") } ?? []
 
 		var generatedWriteFiles: [WriteFile] = []
 

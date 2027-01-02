@@ -169,8 +169,8 @@ struct ShortImageInfoComparator: SortComparator {
 		return catalog
 	}
 
-	init() {
-		self.currentStep = .name
+	init(currentStep: WizardModel.SelectedItem) {
+		self.currentStep = currentStep
 		self.configValid = false
 		self.password = String.empty
 		self.showPassword = false
@@ -246,7 +246,6 @@ struct VirtualMachineWizard: View {
 	@Environment(\.openWindow) private var openWindow
 
 	@State private var config: VirtualMachineConfig
-	@State private var currentTab: Int = 0
 	@State private var model: VirtualMachineWizardStateObject
 	@State private var diskSizeValueIsInvalid = false
 	@State private var allowsOverrideMinimumResources = false
@@ -266,8 +265,10 @@ struct VirtualMachineWizard: View {
 	private let presetTemplate: TemplateEntry?
 	private let presetRemoteImage: (remote: String, image: ImageInfo)?
 	private let presetCachedImage: VirtualMachineInfo?
+	private let presetContainer: Bool
 	private let connectionManager: ConnectionManager
 	private let logger = Logger("VirtualMachineWizard")
+	private let currentModel: [WizardModel.ItemView]
 
 	var sheet: Bool = false
 
@@ -298,30 +299,33 @@ struct VirtualMachineWizard: View {
 		return "\(first)-\(second)"
 	}
 
-	init(connectionManager: ConnectionManager, sheet: Bool = false, presetTemplate: TemplateEntry? = nil, presetRemoteImage: (remote: String, image: ImageInfo)? = nil, presetCachedImage: VirtualMachineInfo? = nil) {
-		let initial = Self.initialState(presetTemplate: presetTemplate, presetRemoteImage: presetRemoteImage, presetCachedImage: presetCachedImage)
+	init(connectionManager: ConnectionManager, sheet: Bool = false, presetTemplate: TemplateEntry? = nil, presetRemoteImage: (remote: String, image: ImageInfo)? = nil, presetCachedImage: VirtualMachineInfo? = nil, presetContainer: Bool = false) {
+		let initial = Self.initialState(presetTemplate: presetTemplate, presetRemoteImage: presetRemoteImage, presetCachedImage: presetCachedImage, presetContainer: presetContainer)
 
 		self.sheet = sheet
 		self.connectionManager = connectionManager
 		self.presetTemplate = presetTemplate
 		self.presetRemoteImage = presetRemoteImage
 		self.presetCachedImage = presetCachedImage
+		self.presetContainer = presetContainer
 		self._config = State(initialValue: initial.config)
 		self._model = State(initialValue: initial.model)
 		self.fromPreset = initial.presetImage != nil
 		self.presetImage = initial.presetImage ?? ""
+		self.currentModel = WizardModel.currentModel(container: presetContainer)
 	}
 
 	/// The state a new wizard starts with. `presetImage` is nil unless a preset was applied.
 	private static func initialState(
-		presetTemplate: TemplateEntry?, presetRemoteImage: (remote: String, image: ImageInfo)?, presetCachedImage: VirtualMachineInfo?
+		presetTemplate: TemplateEntry?, presetRemoteImage: (remote: String, image: ImageInfo)?, presetCachedImage: VirtualMachineInfo?, presetContainer: Bool
 	) -> (config: VirtualMachineConfig, model: VirtualMachineWizardStateObject, presetImage: String?) {
+		let model = VirtualMachineWizardStateObject(currentStep: WizardModel.currentModel(container: presetContainer).first!.id)
+
 		if let presetCachedImage, let imageSource = CachedImageKind(cacheType: presetCachedImage.type).imageSource, let fqn = presetCachedImage.fqn.first {
 			// A cache entry is built through its FQN (the same alias the LXD REST API/WebUI hand to
 			// BuildOptions.image), so the build pipeline resolves it against the cache like any other URL.
 			var config = VirtualMachineConfig()
 			let kind = CachedImageKind(cacheType: presetCachedImage.type)
-			let model = VirtualMachineWizardStateObject()
 
 			config.vmname = Self.generateRandomVMName()
 			config.source = imageSource
@@ -363,14 +367,29 @@ struct VirtualMachineWizard: View {
 			model.imageSource = imageSource
 
 			return (config, model, presetCachedImage.name)
+		} else if presetContainer {
+			// Opened from the containers: a container is built from an OCI (Docker) image
+			var config = VirtualMachineConfig()
+
+			config.vmname = Self.generateRandomVMName()
+			config.source = .oci
+			config.imageName = String.empty
+			config.os = .linux
+			config.autoinstall = false
+			// No password is asked for a container, and Create would wait for one with this on
+			config.clearPassword = false
+			config.diskFormat = .raw
+			model.imageSource = .oci
+			model.supportedPlatform = .unknown
+			model.showDiskFormat = false
+
+			return (config, model, nil)
 		} else if let presetTemplate {
 			var config = VirtualMachineConfig()
 
 			config.source = .template
 			config.imageName = presetTemplate.fqn
 			config.vmname = presetTemplate.name
-
-			let model = VirtualMachineWizardStateObject()
 
 			model.imageSource = .template
 
@@ -384,7 +403,6 @@ struct VirtualMachineWizard: View {
 			config.os = .linux
 			config.imageName = "\(presetRemoteImage.remote)://\(presetRemoteImage.image.fingerprint)"
 
-			let model = VirtualMachineWizardStateObject()
 			let image = ShortImageInfo(presetRemoteImage.image)
 
 			model.imageSource = .stream
@@ -406,8 +424,6 @@ struct VirtualMachineWizard: View {
 			config.os = .linux
 			defaultCloudImage.applyMinimumResources(to: &config)
 
-			let model = VirtualMachineWizardStateObject()
-
 			model.imageSource = .qcow2
 			model.cloudImageRelease = defaultCloudImage
 			model.supportedPlatform = .ubuntu
@@ -419,6 +435,8 @@ struct VirtualMachineWizard: View {
 	@ViewBuilder
 	func content(_ currentStep: WizardModel.SelectedItem) -> some View {
 		switch currentStep {
+		case .container:
+			chooseContainer()
 		case .name:
 			chooseVMName()
 		case .os:
@@ -461,13 +479,12 @@ struct VirtualMachineWizard: View {
 
 	/// Puts the wizard back in the state `init` builds, with a new `wizardID` for the next build.
 	private func resetToInitialState() {
-		let initial = Self.initialState(presetTemplate: self.presetTemplate, presetRemoteImage: self.presetRemoteImage, presetCachedImage: self.presetCachedImage)
+		let initial = Self.initialState(presetTemplate: self.presetTemplate, presetRemoteImage: self.presetRemoteImage, presetCachedImage: self.presetCachedImage, presetContainer: self.presetContainer)
 
 		self.cleanup()
 		self.config = initial.config
 		self.model = initial.model
 		self.wizardID = UUID()
-		self.currentTab = 0
 		self.diskSizeValueIsInvalid = false
 		self.allowsOverrideMinimumResources = false
 		self.wasCancelled = false
@@ -636,7 +653,7 @@ struct VirtualMachineWizard: View {
 	func TabBar() -> some View {
 		let tabBar = MultiplatformTabBar(selection: $model.currentStep, tabPosition: .top, barHorizontalAlignment: .center)
 
-		WizardModel.items.forEach { item in
+		self.currentModel.forEach { item in
 			tabBar.tab(title: item.title, systemName: item.systemImage, tag: item.id) {
 				self.Content(currentStep: item.id)
 			}
@@ -683,7 +700,7 @@ struct VirtualMachineWizard: View {
 			}
 			.toolbar {
 				if self.provisionnedVM == nil {
-					ToolbarSettings($model.currentStep, items: WizardModel.items, placement: .principal)
+					ToolbarSettings($model.currentStep, items: self.currentModel, placement: .principal)
 				}
 			}
 			.toolbarTitleDisplayMode(.inlineLarge)
@@ -767,7 +784,8 @@ struct VirtualMachineWizard: View {
 	}
 
 	func generalSettings() -> some View {
-		var showSizeView: Bool = true
+		// A container has no screen
+		var showSizeView: Bool = self.presetContainer == false
 
 		if self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly {
 			showSizeView = false
@@ -907,7 +925,9 @@ struct VirtualMachineWizard: View {
 			VStack(alignment: .leading) {
 				Toggle("Autostart", isOn: $config.autostart).disabled(self.model.createVM)
 				Toggle("Dynamic forward ports", isOn: $config.dynamicPortForwarding).disabled(self.model.createVM)
-				Toggle("Refit display", isOn: $config.displayRefit).disabled(self.model.createVM || (self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly))
+				if self.presetContainer == false {
+					Toggle("Refit display", isOn: $config.displayRefit).disabled(self.model.createVM || (self.model.supportedPlatform == .windows && self.model.windowsWhqlOnly))
+				}
 				Toggle("Nested virtualization", isOn: $config.nestedVirtualization).disabled(self.model.createVM)
 				Toggle("Use network ifnames", isOn: $config.ifname).disabled(self.model.createVM)
 
@@ -916,7 +936,7 @@ struct VirtualMachineWizard: View {
 				}
 
 				// The cloud-init seed that installs the compositor is made when the VM is built, so this can't be changed later from here.
-				if self.model.imageSource.isMacOS == false && self.model.imageSource != .template && self.model.supportedPlatform != .windows {
+				if self.presetContainer == false && self.model.imageSource.isMacOS == false && self.model.imageSource != .template && self.model.supportedPlatform != .windows {
 					Toggle("Seamless windows", isOn: $config.seamless).disabled(self.model.createVM)
 					Text("Show the Linux guest's windows on your desktop. Needs a cakeagent with seamless windows support in the guest.")
 						.font(.caption)
@@ -947,6 +967,62 @@ struct VirtualMachineWizard: View {
 				}
 			}
 		}
+	}
+
+	@ViewBuilder
+	func chooseContainer() -> some View {
+		let diskRange: ClosedRange<UInt64> = 5...UInt64(UInt16.max)
+
+		Form {
+			Section {
+				TextField("Container name", value: $config.vmname, format: .optional)
+					.rounded(.leading)
+					.disabled(self.model.createVM)
+					.onChange(of: config.vmname) {
+						self.validateConfig(config: self.config)
+					}
+
+			} header: {
+				HStack {
+					Text("Container name")
+					Spacer()
+					Text("\((config.vmname ?? String.empty).count)/\(URL.maxVirtualMachineNameLength)")
+						.font(.caption)
+						.foregroundStyle((config.vmname ?? String.empty).count > URL.maxVirtualMachineNameLength ? .red : .secondary)
+				}
+			}
+
+			Section {
+				TextField("OCI Image", text: $config.imageName)
+					.rounded(.leading)
+					.disabled(self.model.createVM)
+			} header: {
+				Text("OCI Image")
+			}
+
+			Section("Root disk") {
+				HStack {
+					Text("Disk size (GiB)")
+					Spacer()
+					HStack {
+						TextField(String.empty, value: $config.diskSizeInGiB, format: .number)
+							.rounded(.center)
+							.frame(width: 50)
+							.disabled(self.model.createVM)
+							.foregroundStyle(diskSizeValueIsInvalid ? Color.red : Color.primary)
+							.onChange(of: config.diskSizeInGiB) { oldValue, newValue in
+								let clamped = max(newValue, self.config.source.isMacOS ? 40 : 5)
+								self.diskSizeValueIsInvalid = clamped != newValue
+							}
+						Stepper(value: $config.diskSizeInGiB, in: diskRange, step: 1) {
+
+						}
+						.labelsHidden()
+						.disabled(self.model.createVM)
+					}
+				}
+			}
+		}.formStyle(.grouped)
 	}
 
 	@ViewBuilder
@@ -1397,6 +1473,7 @@ struct VirtualMachineWizard: View {
 						}
 					}
 				} header: {
+					// A container is always built from an OCI image: there is no source to choose
 					LabeledContent("Image source") {
 						HStack {
 							Picker("Image source", selection: $model.imageSource) {
@@ -1571,6 +1648,7 @@ struct VirtualMachineWizard: View {
 				}
 			}
 
+			// A container doesn't use cloud-init
 			if model.imageSource.supportCloudInit {
 				Section("Cloud init") {
 					LabeledContent("Optional user data") {
@@ -1923,6 +2001,9 @@ struct VirtualMachineWizard: View {
 			do {
 				var options = self.config.buildOptions(wizardID, imageSource: model.imageSource)
 
+				// Opened from the containers, the wizard must not make a virtual machine of a Tart or Caker image
+				options.containerOnly = self.presetContainer
+
 				// model.provisioningTemplate/provisionVars are wizard-only UI state — buildOptions(_:imageSource:)
 				// has no knowledge of them, so they must be applied here before the build is dispatched, same as
 				// --template/--var on the CLI populate BuildOptions.provisionTemplate/provisionVars.
@@ -2008,30 +2089,35 @@ struct VirtualMachineWizard: View {
 		}.sorted(using: [ShortImageInfoComparator(order: .forward)])
 	}
 
+	/// Position of the current step in the wizard's steps (they differ between a container and a VM).
+	private var currentStepIndex: Int {
+		self.currentModel.firstIndex { $0.id == self.model.currentStep } ?? 0
+	}
+
 	var hasPrevious: Bool {
-		self.model.currentStep != .name
+		self.currentStepIndex > 0
 	}
 
 	var hasNext: Bool {
-		self.model.currentStep != .sockets
+		self.currentStepIndex < self.currentModel.count - 1
 	}
 
 	func previousStep() {
-		guard self.model.currentStep != .name else {
+		guard hasPrevious else {
 			return
 		}
 
 		validateConfig(config: self.config)
-		self.model.currentStep = WizardModel.SelectedItem(rawValue: self.model.currentStep.rawValue - 1)!
+		self.model.currentStep = self.currentModel[self.currentStepIndex - 1].id
 	}
 
 	func nextStep() {
-		guard self.model.currentStep != .sockets else {
+		guard hasNext else {
 			return
 		}
 
 		validateConfig(config: self.config)
-		self.model.currentStep = WizardModel.SelectedItem(rawValue: self.model.currentStep.rawValue + 1)!
+		self.model.currentStep = self.currentModel[self.currentStepIndex + 1].id
 	}
 
 	@MainActor

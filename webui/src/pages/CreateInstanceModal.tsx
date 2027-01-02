@@ -675,7 +675,8 @@ export function CreateInstanceModal({ onCreated, initialAlias, onClose }: Props)
       : null
   const guestProblem = (() => {
     // Same rule as caked's build options: Debian 12+ images refuse the default 'admin' account.
-    if (!isIpswImage(alias) && /debian/i.test(alias) && (user.trim() || 'admin') === 'admin') {
+    // Not for a container or another OCI image: no installer creates the user there.
+    if (!isIpswImage(alias) && !/^(docker|ocis?):\/\//i.test(alias) && /debian/i.test(alias) && (user.trim() || 'admin') === 'admin') {
       return "Debian images no longer allow the user 'admin': choose another user name in the Access tab."
     }
     if (!capabilities) return null

@@ -29,30 +29,33 @@ struct VirtualMachineDetailView: View {
 	private func content(_ vm: VirtualMachineSummary) -> some View {
 		List {
 			Section {
-				ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isDetail: true, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
-					.aspectRatio(16 / 10, contentMode: .fit)
-					#if os(tvOS)
-					// The full width of a TV would push every action below the screen.
-					.frame(maxHeight: 420)
-					#endif
-					.frame(maxWidth: .infinity)
-					// Only a tap opens the console from the picture: Apple TV uses the button below.
-					#if !os(tvOS)
-					.overlay(alignment: .bottomTrailing) {
-						if vm.state.isRunning {
-							Label("Console", systemImage: "play.display")
-								.font(.caption.weight(.semibold))
-								.padding(.horizontal, 8)
-								.padding(.vertical, 4)
-								.background(.ultraThinMaterial, in: Capsule())
-								.padding(8)
+				// A container has no screen: nothing to picture, and no console
+				if vm.isContainer == false {
+					ScreenshotThumbnail(image: session.screenshots[vm.name], osIcon: OSIcon.name(for: vm), isDetail: true, isRunning: vm.state.isRunning, isLoading: session.capturing.contains(vm.name))
+						.aspectRatio(16 / 10, contentMode: .fit)
+						#if os(tvOS)
+						// The full width of a TV would push every action below the screen.
+						.frame(maxHeight: 420)
+						#endif
+						.frame(maxWidth: .infinity)
+						// Only a tap opens the console from the picture: Apple TV uses the button below.
+						#if !os(tvOS)
+						.overlay(alignment: .bottomTrailing) {
+							if vm.state.isRunning {
+								Label("Console", systemImage: "play.display")
+									.font(.caption.weight(.semibold))
+									.padding(.horizontal, 8)
+									.padding(.vertical, 4)
+									.background(.ultraThinMaterial, in: Capsule())
+									.padding(8)
+							}
 						}
-					}
-					#endif
-					.onTapGesture {
-						showConsole = vm.state.isRunning
-					}
-					.listRowInsets(EdgeInsets())
+						#endif
+						.onTapGesture {
+							showConsole = vm.state.isRunning
+						}
+						.listRowInsets(EdgeInsets())
+				}
 
 				HStack {
 					OSIconView(name: OSIcon.name(for: vm))
@@ -68,7 +71,7 @@ struct VirtualMachineDetailView: View {
 					Spacer()
 
 					#if !os(tvOS)
-					if vm.state.isRunning {
+					if vm.state.isRunning && vm.isContainer == false {
 						Text("Tap the screen for the live console")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
@@ -89,12 +92,14 @@ struct VirtualMachineDetailView: View {
 				actionButtons(vm)
 			}
 
-			if vm.state.isRunning {
+			if vm.state.isRunning && (vm.isContainer == false || vm.state == .running) {
 				Section {
-					Button {
-						showConsole = true
-					} label: {
-						Label("Open Console", systemImage: "play.display")
+					if vm.isContainer == false {
+						Button {
+							showConsole = true
+						} label: {
+							Label("Open Console", systemImage: "play.display")
+						}
 					}
 
 					if vm.state == .running {
@@ -107,7 +112,11 @@ struct VirtualMachineDetailView: View {
 						updateAgentButton(vm)
 					}
 				} footer: {
-					Text("The console shows the VM's screen live over VNC. The shell is a terminal through the VM's agent, like `cakectl sh`.")
+					if vm.isContainer {
+						Text("The shell is a terminal through the VM's agent, like `cakectl sh`.")
+					} else {
+						Text("The console shows the VM's screen live over VNC. The shell is a terminal through the VM's agent, like `cakectl sh`.")
+					}
 				}
 			}
 

@@ -183,7 +183,7 @@ struct VirtualMachineView: View {
 			vm.renameVirtualMachine()
 		}.disabled(vm.status.isStopped == false)
 
-		Button("Delete VM") {
+		Button(vm.isContainer ? LocalizedStringKey("Delete container") : LocalizedStringKey("Delete VM")) {
 			vm.deleteVirtualMachine()
 		}.disabled(vm.status.isRunning)
 	}

@@ -16,6 +16,7 @@ struct WizardModel {
 			self.rawValue
 		}
 
+		case container
 		case name
 		case os
 		case cpuAndRam
@@ -46,7 +47,25 @@ struct WizardModel {
         }
 	}
 
-	static let items: [ItemView] = [
+	static func currentModel(container: Bool) -> [ItemView] {
+		if container {
+			return self.containerModel
+		}
+		
+		return virtualMachineModel
+	}
+
+	static private let containerModel: [ItemView] = [
+		ItemView(.container, title: "Container", systemImage: "shippingbox"),
+		ItemView(.cpuAndRam, title: "CPU & Ram", systemImage: "cpu"),
+		ItemView(.sharing, title: "Sharing", systemImage: "folder.badge.plus"),
+		ItemView(.disk, title: "Disk", systemImage: "externaldrive.badge.plus"),
+		ItemView(.network, title: "Network", systemImage: "network"),
+		ItemView(.ports, title: "Ports", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath"),
+		ItemView(.sockets, title: "Sockets", systemImage: "powerplug"),
+	]
+
+	static private let virtualMachineModel: [ItemView] = [
 		ItemView(.name, title: "Name", systemImage: "character.cursor.ibeam"),
 		ItemView(.os, title: "Choose OS", systemImage: "cloud"),
 		ItemView(.cpuAndRam, title: "CPU & Ram", systemImage: "cpu"),

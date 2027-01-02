@@ -898,6 +898,16 @@ public struct VirtualMachineInfo: Codable, Identifiable, Hashable {
 		self.instanceID ?? self.name
 	}
 
+	/// The `type` of a VM in a listing, as opposed to an entry of a cache, whose type names the cache
+	public static let virtualMachineType = "vm"
+	/// The `type` of a VM built from a container image: it has no screen
+	public static let containerType = "container"
+
+	/// A VM, whether it is a virtual machine in the usual sense or a container
+	public var isVirtualMachine: Bool {
+		self.type == Self.virtualMachineType || self.type == Self.containerType
+	}
+
 	public init(_ from: Caked_VirtualMachineInfo) {
 		self.type = from.type
 		self.source = from.source

@@ -645,6 +645,17 @@
         }
       }
     },
+    "%@ is a virtual machine image (Tart or Caker), not a container image: create a virtual machine from it instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est une image de machine virtuelle (Tart ou Caker), pas une image de conteneur : créez plutôt une machine virtuelle à partir de celle-ci."
+          }
+        }
+      }
+    },
     "%@ is a Windows %@ installation ISO, but this Mac can only run Windows %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -674,6 +685,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ n'est pas un fichier de certificat client : %@"
+          }
+        }
+      }
+    },
+    "%@ is not a Linux kernel that can be booted on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is not a Linux kernel that can be booted on %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n'est pas un noyau Linux démarrable sur %2$@"
           }
         }
       }
@@ -806,6 +834,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ machine(s) virtuelle(s) en cours d'exécution"
+          }
+        }
+      }
+    },
+    "%@ was not found in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ was not found in %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est introuvable dans %2$@"
           }
         }
       }
@@ -1205,6 +1250,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de créer une machine virtuelle à partir de ce type d'image en cache"
+          }
+        }
+      }
+    },
+    "A VM built from a container image can't be pushed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une VM construite à partir d'une image de conteneur ne peut pas être publiée"
           }
         }
       }
@@ -4257,13 +4313,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nThe image could be one of local raw image, qcow2 cloud image, lxc simplestreams image, oci image, ipsw or iso\nImage format is determined by url scheme or extension\nThe url image form are:\n  - local images (raw format): /Users/myhome/disk.img or file:///Users/myhome/disk.img\n  - local qcow2 images: /Users/myhome/disk.qcow2 or qcow2:///Users/myhome/disk.img\n  - unsecure remote cloud images (qcow2 format): http://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - secure remote cloud images (qcow2 format): https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - lxc images: images:ubuntu/noble/cloud, see remote command for detail\n  - secure oci images (tart format): ocis://ghcr.io/cirruslabs/ubuntu:latest (https)\n  - unsecure oci images (tart format): oci://unsecure.com/ubuntu:latest (http)\n  - local macos restore: /Users/myhome/restore.ipsw or ipsw:///Users/myhome/restore\n  - remote macos restore: ipsw://ipsw.me/install/Mac17,4/25D2128\n  - local iso: /Users/myhome/disk.iso or iso:///Users/myhome/disk\n  - unsecure remote iso: http://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso or iso://cdimage.nowhere.com/releases/latest\n  - secure remote iso: https://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso or isos://cdimage.nowhere.com/releases/latest\n"
+            "value" : "\nThe image could be one of local raw image, qcow2 cloud image, lxc simplestreams image, oci image, ipsw or iso\nImage format is determined by url scheme or extension\nThe url image form are:\n  - local images (raw format): /Users/myhome/disk.img or file:///Users/myhome/disk.img\n  - local qcow2 images: /Users/myhome/disk.qcow2 or qcow2:///Users/myhome/disk.img\n  - unsecure remote cloud images (qcow2 format): http://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - secure remote cloud images (qcow2 format): https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - lxc images: images:ubuntu/noble/cloud, see remote command for detail\n  - secure oci images (tart format): ocis://ghcr.io/cirruslabs/ubuntu:latest (https)\n  - unsecure oci images (tart format): oci://unsecure.com/ubuntu:latest (http)\n  - docker images: docker://nginx:alpine or docker://quay.io/prometheus/prometheus:latest\n  - local macos restore: /Users/myhome/restore.ipsw or ipsw:///Users/myhome/restore\n  - remote macos restore: ipsw://ipsw.me/install/Mac17,4/25D2128\n  - local iso: /Users/myhome/disk.iso or iso:///Users/myhome/disk\n  - unsecure remote iso: http://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso or iso://cdimage.nowhere.com/releases/latest\n  - secure remote iso: https://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso or isos://cdimage.nowhere.com/releases/latest\n"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\nL'image peut être au format RAW locale, une image cloud au format qcow2, une image LXC/incus SimpleStreams, une image OCI, un fichier IPSW ou ISO.\nLe format de l'image est déterminé par le schéma d'URL ou son extension.\nVoici les formats d'URL des images :\n  - Images locales (format brut) : /Users/myhome/disk.img ou file:///Users/myhome/disk.img\n  - Images qcow2 locales : /Users/myhome/disk.qcow2 ou qcow2:///Users/myhome/disk.img\n  - Images cloud distantes non sécurisées (format qcow2) : http://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - Images cloud distantes sécurisées (format qcow2) : https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - Images LXC/incus : images:ubuntu/noble/cloud, voir la commande à distance pour plus de détails\n  - Images OCI sécurisées (format tarte) : ocis://ghcr.io/cirruslabs/ubuntu:latest (https)\n  - Images OCI non sécurisées (format tarte) : oci://unsecure.com/ubuntu:latest (http)\n  - Restauration macOS locale : /Users/myhome/restore.ipsw ou ipsw:///Users/myhome/restore\n  - Restauration macOS à distance : ipsw://ipsw.me/install/Mac17,4/25D2128\n  - ISO locale : /Users/myhome/disk.iso ou iso:///Users/myhome/disk\n  - ISO distante non sécurisée : http://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso ou iso://cdimage.nowhere.com/releases/latest\n  - ISO distante sécurisée : https://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso ou isos://cdimage.nowhere.com/releases/latest\n"
+            "value" : "\nL'image peut être au format RAW locale, une image cloud au format qcow2, une image LXC/incus SimpleStreams, une image OCI, un fichier IPSW ou ISO.\nLe format de l'image est déterminé par le schéma d'URL ou son extension.\nVoici les formats d'URL des images :\n  - Images locales (format brut) : /Users/myhome/disk.img ou file:///Users/myhome/disk.img\n  - Images qcow2 locales : /Users/myhome/disk.qcow2 ou qcow2:///Users/myhome/disk.img\n  - Images cloud distantes non sécurisées (format qcow2) : http://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - Images cloud distantes sécurisées (format qcow2) : https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img\n  - Images LXC/incus : images:ubuntu/noble/cloud, voir la commande à distance pour plus de détails\n  - Images OCI sécurisées (format tart) : ocis://ghcr.io/cirruslabs/ubuntu:latest (https)\n  - Images OCI non sécurisées (format tart) : oci://unsecure.com/ubuntu:latest (http)\n  - Images docker: docker://nginx:alpine ou docker://quay.io/prometheus/prometheus:latest\n  - Restauration macOS locale : /Users/myhome/restore.ipsw ou ipsw:///Users/myhome/restore\n  - Restauration macOS à distance : ipsw://ipsw.me/install/Mac17,4/25D2128\n  - ISO locale : /Users/myhome/disk.iso ou iso:///Users/myhome/disk\n  - ISO distante non sécurisée : http://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso ou iso://cdimage.nowhere.com/releases/latest\n  - ISO distante sécurisée : https://cdimage.ubuntu.com/releases/26.04/snapshot-4/ubuntu-26.04-snapshot4-desktop-arm64.iso ou isos://cdimage.nowhere.com/releases/latest\n"
           }
         }
       }
@@ -4843,6 +4899,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "  \n  - --console=unix : utilise un socket Unix pour la console série situé dans ~/.caked/vms/<nom-de-la-machine-machine>/console.sock\n  - --console=unix:/tmp/serial.sock : utilise un socket Unix pour la console série situé au chemin spécifié\n  - --console=file : utilise un fichier simple pour la console série situé dans ~/.caked/vms/<nom-de-la-machine-machine>/console.log\n  - --console=fd://0,1 : utilise des descripteurs de fichiers pour la console série. Le premier descripteur est destiné à la lecture, le second à l'écriture.\n    ** INFO : La console n'est pas compatible avec macOS Sonoma et les versions antérieures. **\n"
+          }
+        }
+      }
+    },
+    "Container" : {
+      "comment" : "Name of the container wizard item.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteneur"
+          }
+        }
+      }
+    },
+    "Container name" : {
+      "comment" : "A label for the container name.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du conteneur"
+          }
+        }
+      }
+    },
+    "Containers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteneurs"
           }
         }
       }
@@ -5521,6 +5611,17 @@
       },
       "shouldTranslate" : false
     },
+    "Creating the root disk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Création du disque racine"
+          }
+        }
+      }
+    },
     "Creation date not available for: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5870,6 +5971,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le projet compose"
+          }
+        }
+      }
+    },
+    "Delete container" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le conteneur"
           }
         }
       }
@@ -6829,6 +6940,17 @@
         }
       }
     },
+    "Downloading %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de %@"
+          }
+        }
+      }
+    },
     "Downloading from iCloud…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7213,6 +7335,16 @@
       },
       "shouldTranslate" : false
     },
+    "Empty list" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste vide"
+          }
+        }
+      }
+    },
     "Emulate sandbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7455,6 +7587,17 @@
         }
       }
     },
+    "Environment variables are given as NAME=value: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les variables d'environnement s'écrivent NOM=valeur : %@"
+          }
+        }
+      }
+    },
     "error" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7621,6 +7764,17 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "Extracting the Linux kernel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction du noyau Linux"
+          }
+        }
+      }
     },
     "Failed" : {
       "extractionState" : "manual",
@@ -8375,6 +8529,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fichier non trouvé"
+          }
+        }
+      }
+    },
+    "File not found: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier introuvable : %@"
           }
         }
       }
@@ -9730,6 +9895,17 @@
         }
       }
     },
+    "Initial ramdisk for the kernel of a container image (file or URL)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disque mémoire initial (initrd) du noyau d'une image de conteneur (fichier ou URL)"
+          }
+        }
+      }
+    },
     "Inspect and cancel long-running tasks registered on caked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10887,6 +11063,23 @@
         }
       }
     },
+    "kernel_help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\nThe kernel runs on the host of the caked service, so a path is read there. Without this option the Kata Containers\nkernel is downloaded once and kept in <CAKE_HOME>/kernels. A file named <CAKE_HOME>/kernels/vmlinux-<arch>\n(arm64 or amd64) replaces it. A gzip compressed kernel is accepted.\nOnly used with a container image (docker://, or an oci image that holds no virtual machine).\n"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\nLe noyau s'exécute sur l'hôte du service caked : un chemin y est donc lu. Sans cette option, le noyau de Kata\nContainers est téléchargé une fois et conservé dans <CAKE_HOME>/kernels. Un fichier nommé\n<CAKE_HOME>/kernels/vmlinux-<arch> (arm64 ou amd64) le remplace. Un noyau compressé en gzip est accepté.\nUtilisé uniquement avec une image de conteneur (docker://, ou une image oci qui ne contient pas de machine virtuelle).\n"
+          }
+        }
+      }
+    },
     "kext failure" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11196,6 +11389,17 @@
         }
       }
     },
+    "Linux kernel to boot a container image with (file or URL)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noyau Linux avec lequel démarrer une image de conteneur (fichier ou URL)"
+          }
+        }
+      }
+    },
     "List" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11315,16 +11519,6 @@
         }
       }
     },
-    "List empty" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste vide"
-          }
-        }
-      }
-    },
     "List images" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11343,6 +11537,7 @@
       }
     },
     "List projects, or the services of one" : {
+      "extractionState" : "stale",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -13802,6 +13997,17 @@
         }
       }
     },
+    "No busybox is available for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun busybox disponible pour %@"
+          }
+        }
+      }
+    },
     "no CAKEAGENT_VMNAME header" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13870,17 +14076,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun certificat client nommé '%@'"
-          }
-        }
-      }
-    },
-    "No client certificates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun certificat client"
           }
         }
       }
@@ -14068,6 +14263,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune instance trouvée : %@"
+          }
+        }
+      }
+    },
+    "No Linux kernel is available for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun noyau Linux disponible pour %@"
           }
         }
       }
@@ -15221,6 +15427,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code d'appairage : %@"
+          }
+        }
+      }
+    },
+    "Parameters added to the kernel command line of a container image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paramètres ajoutés à la ligne de commande du noyau d'une image de conteneur"
           }
         }
       }
@@ -19277,6 +19494,17 @@
         }
       }
     },
+    "Set an environment variable of a container image (NAME=value), may be repeated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définit une variable d'environnement d'une image de conteneur (NOM=valeur), option répétable"
+          }
+        }
+      }
+    },
     "Set DHCP lease duration." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22007,6 +22235,17 @@
         }
       }
     },
+    "The checksum of %@ doesn't match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La somme de contrôle de %@ ne correspond pas"
+          }
+        }
+      }
+    },
     "The client certificate can't be read" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24372,6 +24611,17 @@
         }
       }
     },
+    "Unable to read %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire %@"
+          }
+        }
+      }
+    },
     "Unable to read property list %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24504,6 +24754,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d'écrire le script d'installation de l'agent"
+          }
+        }
+      }
+    },
+    "Unable to write the container image description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'écrire la description de l'image de conteneur"
           }
         }
       }
@@ -25075,6 +25336,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "url de l'image non prise en charge : %@"
+          }
+        }
+      }
+    },
+    "Unsupported layer format: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format de couche non pris en charge : %@"
           }
         }
       }

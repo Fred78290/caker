@@ -471,6 +471,8 @@ export function InstanceDetailPage() {
   }, [name])
 
   const isRunning = instance?.status === 'Running'
+  // A container boots without a display: there is no VGA console to offer
+  const hasScreen = instance?.type !== 'container'
 
   // Rafraîchit l'état si eventBus signale un changement (hors action utilisateur)
   useEffect(() => {
@@ -1010,16 +1012,18 @@ export function InstanceDetailPage() {
               Terminal
             </button>
           </li>
-          <li className="nav-item">
-            <button
-              className={tabClass('vga')}
-              onClick={() => setActiveTab('vga')}
-              title={!isRunning ? 'Instance must be running' : undefined}
-            >
-              <i className="bi bi-display me-1" />
-              VGA Console
-            </button>
-          </li>
+          {hasScreen && (
+            <li className="nav-item">
+              <button
+                className={tabClass('vga')}
+                onClick={() => setActiveTab('vga')}
+                title={!isRunning ? 'Instance must be running' : undefined}
+              >
+                <i className="bi bi-display me-1" />
+                VGA Console
+              </button>
+            </li>
+          )}
           <li className="nav-item">
             <button className={tabClass('logs')} onClick={() => setActiveTab('logs')}>
               <i className="bi bi-file-text me-1" />

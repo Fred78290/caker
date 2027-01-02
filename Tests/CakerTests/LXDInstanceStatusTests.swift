@@ -42,4 +42,14 @@ final class LXDInstanceStatusTests: XCTestCase {
 		XCTAssertEqual(instance.status, "Stopped")
 		XCTAssertEqual(instance.statusCode, 102)
 	}
+
+	func testContainerIsReportedAsSuch() {
+		var info = Caked_VirtualMachineInfo()
+		info.name = "box"
+		info.state = "running"
+		info.type = VirtualMachineInfo.containerType
+
+		XCTAssertEqual(LXDInstance.from(VirtualMachineInfo(info)).type, "container")
+		XCTAssertEqual(LXDInstance.from(makeInfo(state: "running")).type, "virtual-machine")
+	}
 }
