@@ -410,17 +410,6 @@
         }
       }
     },
-    "The agent of a VM built from a container image can't be installed or updated: build the VM again" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'agent d'une VM construite à partir d'une image de conteneur ne peut être ni installé ni mis à jour : reconstruisez la VM"
-          }
-        }
-      }
-    },
     "The checksum of %@ doesn't match" : {
       "extractionState" : "manual",
       "localizations" : {

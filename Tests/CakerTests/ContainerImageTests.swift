@@ -128,7 +128,7 @@ final class ContainerImageTests: XCTestCase {
 
 	func testScriptsHaveValidShellSyntax() throws {
 		let metadata = ContainerImageMetadata(reference: "image", user: "web", entrypoint: ["/entry"], command: ["a b", "it's"], environment: ["A=$(id)"])
-		let scripts = [ContainerInit.initScript, ContainerInit.udhcpcScript, ContainerInit.environmentScript(metadata: metadata), try XCTUnwrap(ContainerInit.entrypointScript(metadata: metadata))]
+		let scripts = [ContainerInit.initScript, ContainerInit.udhcpcScript, ContainerInit.environmentScript(metadata: metadata), try XCTUnwrap(ContainerInit.entrypointScript(metadata: metadata)), ContainerInit.agentUpdateScript]
 
 		for (index, script) in scripts.enumerated() {
 			let url = self.folder.appendingPathComponent("script-\(index).sh")
@@ -191,6 +191,80 @@ final class ContainerImageTests: XCTestCase {
 
 		XCTAssertEqual(result.status, 0, result.output)
 		XCTAssertEqual(result.output, "[last \"one\" ; $HOME][$(echo no) `no`][it's]/usr\n")
+	}
+
+	/// Run by the Mac's `sh`, with fakes for busybox and the agent.
+	private func updateAgent(running: String, certificates: Bool) throws -> (status: Int32, output: String) {
+		let guest = self.folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+		// `setsid` is only noted: nothing is killed
+		try write(
+			"""
+			#!/bin/sh
+			command=$1
+			shift
+			case $command in
+			readlink) echo '\(guest.path)\(running)' ;;
+			setsid) : ;;
+			*) exec $command "$@" ;;
+			esac
+
+			""", "busybox", in: guest)
+		// As in a container: the file is replaced, then the service restart fails
+		try write(
+			"""
+			#!/bin/sh
+			if [ "$1" = update ]; then
+				echo "roots=${SSL_CERT_FILE:-own}"
+				echo "Installed cakeagent v1.0.400 in $0"
+				exit 1
+			fi
+			echo "The current version is: v1.0.400, build at: now"
+
+			""", "cakeagent", in: guest)
+
+		if certificates {
+			try write("roots", "etc/ssl/certs/ca-certificates.crt", in: guest)
+		}
+
+		for file in ["busybox", "cakeagent"] {
+			try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: guest.appendingPathComponent(file).path)
+		}
+
+		let script = ContainerInit.agentUpdateScript
+			.replacingOccurrences(of: "/.caker/", with: "\(guest.path)/")
+			.replacingOccurrences(of: "/etc/", with: "\(guest.path)/etc/")
+			.replacingOccurrences(of: "/run/", with: "\(guest.path)/")
+		try write(script, "update.sh", in: guest)
+
+		return try run("/bin/sh", [guest.appendingPathComponent("update.sh").path])
+	}
+
+	func testAgentUpdateRestartsAReplacedAgent() throws {
+		for running in ["/cakeagent.old-12", "/cakeagent (deleted)"] {
+			let result = try updateAgent(running: running, certificates: true)
+
+			XCTAssertEqual(result.status, 1, result.output)
+			XCTAssertTrue(result.output.contains("roots=own\n"), result.output)
+			XCTAssertTrue(result.output.contains(ContainerInit.agentRestartMarker), result.output)
+			XCTAssertEqual(ContainerInit.agentVersion(reportedBy: result.output), "v1.0.400")
+		}
+	}
+
+	func testAgentUpdateLeavesTheRunningFileAlone() throws {
+		// The agent already runs the file on disk, and something else is never stopped
+		for running in ["/cakeagent", "/busybox"] {
+			let result = try updateAgent(running: running, certificates: true)
+
+			XCTAssertFalse(result.output.contains(ContainerInit.agentRestartMarker), "\(running): \(result.output)")
+		}
+	}
+
+	func testAgentUpdateBringsRootCertificatesToImagesWithout() throws {
+		let result = try updateAgent(running: "/cakeagent", certificates: false)
+
+		XCTAssertTrue(result.output.contains("/caker-roots.pem\n"), result.output)
+		XCTAssertFalse(result.output.contains("roots=own"), result.output)
 	}
 
 	func testEntrypointRunsAsTheImageUser() throws {

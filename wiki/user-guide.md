@@ -236,7 +236,8 @@ cakectl launch db docker://postgres:17 -e POSTGRES_PASSWORD=secret --disk-size 2
 - **Démarrage** : l'`ENTRYPOINT`/`CMD` de l'image est lancé avec ses variables, son utilisateur et son répertoire de travail ; `--env`/`-e` en ajoute (dans `compose.yml`, `environment`). La VM reste allumée quand la commande se termine.
 - **Accès** : `cakectl sh web` et `cakectl exec`, en `root`. La sortie de la commande de l'image est dans `/var/log/caker-entrypoint.log`, les messages de démarrage dans `console.log` du dossier de la VM.
 - **Pas d'écran** : aucun serveur VNC n'est lancé. `cakectl list` donne `container` comme type, et Caker range les conteneurs à part, sous **Conteneurs**, toujours en liste ; leur fenêtre affiche le shell de l'agent. L'interface web et l'application iPhone/iPad/Apple TV ne proposent pas de console pour eux, et l'API REST les donne comme `container`.
-- **Limites** : pas de cloud-init (`--cloud-init`, `--user` et `--password` sont ignorés) ; la taille du disque se choisit à la construction (`--disk-size`, 10 Gio par défaut) ; les couches compressées en zstd ne sont pas prises en charge ; l'agent ne se met pas à jour (reconstruire la VM) ; une telle VM ne se publie pas avec `push`.
+- **Limites** : pas de cloud-init (`--cloud-init`, `--user` et `--password` sont ignorés) ; la taille du disque se choisit à la construction (`--disk-size`, 10 Gio par défaut) ; les couches compressées en zstd ne sont pas prises en charge ; une telle VM ne se publie pas avec `push`.
+- **Agent** : il se met à jour comme celui des autres VMs (`cakectl agent update web`, ou le bouton de Caker), avec sa commande `cakeagent update` : la VM doit pouvoir joindre GitHub.
 
 **Un fichier présent sur ce Mac** : `cakectl` le refuse (« URL locale non supportée »), utilisez `caked` :
 
@@ -744,7 +745,8 @@ cakectl launch db docker://postgres:17 -e POSTGRES_PASSWORD=secret --disk-size 2
 - **Start**: the image's `ENTRYPOINT`/`CMD` runs with its variables, user and working directory; `--env`/`-e` adds variables (`environment` in `compose.yml`). The VM stays up when the command ends.
 - **Access**: `cakectl sh web` and `cakectl exec`, as `root`. The output of the image's command is in `/var/log/caker-entrypoint.log`, the boot messages in `console.log` in the VM's folder.
 - **No screen**: no VNC server is started. `cakectl list` reports `container` as the type, and Caker lists containers apart, under **Containers**, always as a list; their window shows the agent's shell. The web UI and the iPhone/iPad/Apple TV app offer no console for them, and the REST API reports them as `container`.
-- **Limits**: no cloud-init (`--cloud-init`, `--user` and `--password` are ignored); the disk size is chosen at build time (`--disk-size`, 10 GiB by default); zstd compressed layers are not supported; the agent can't be updated (build the VM again); such a VM can't be pushed.
+- **Limits**: no cloud-init (`--cloud-init`, `--user` and `--password` are ignored); the disk size is chosen at build time (`--disk-size`, 10 GiB by default); zstd compressed layers are not supported; such a VM can't be pushed.
+- **Agent**: updated like that of any VM (`cakectl agent update web`, or Caker's button), with its `cakeagent update` command: the VM must be able to reach GitHub.
 
 **A file on this Mac**: `cakectl` refuses it ("local URL is not supported"), use `caked`:
 

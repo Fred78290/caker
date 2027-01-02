@@ -217,6 +217,50 @@ enum ContainerInit {
 
 		"""#
 
+	/// Said by `agentUpdateScript` when it stops the agent for the init to start the new one.
+	static let agentRestartMarker = "caker: restarting the agent"
+
+	/// Updates the agent through itself, run as one of its commands: the agent is then the script's parent. There is no
+	/// service manager to restart it, so the script stops it and the loop of `initScript` starts the new file.
+	/// The root certificates of the Mac come on stdin, for the images that have none.
+	static let agentUpdateScript = #"""
+		BB=/.caker/busybox
+		AGENT=/.caker/cakeagent
+		ROOTS=/run/caker-roots.pem
+		$BB cat > $ROOTS
+		# Debian and Ubuntu images, among others, ship no root certificates: the download would be refused
+		found=
+		for file in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/pki/tls/cacert.pem /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/ssl/cert.pem; do
+			[ -s "$file" ] && found=$file
+		done
+		[ -n "$found" ] || export SSL_CERT_FILE=$ROOTS
+		$AGENT update 2>&1
+		status=$?
+		$BB rm -f $ROOTS $AGENT.old-*
+		$AGENT version
+		# A replaced file: this command's agent is still the old one. It is stopped once the command has answered
+		case "$($BB readlink /proc/$PPID/exe)" in
+		$AGENT) ;;
+		$AGENT*)
+			echo "caker: restarting the agent"
+			$BB setsid $BB sh -c "$BB sleep 1; $BB kill $PPID" < /dev/null > /dev/null 2>&1 &
+			;;
+		esac
+		exit $status
+
+		"""#
+
+	/// The release `cakeagent version` reports ("The current version is: v1.0.365, build at: …").
+	static func agentVersion(reportedBy output: String) -> String? {
+		guard let start = output.range(of: "version is: ") else {
+			return nil
+		}
+
+		let version = output[start.upperBound...].prefix { $0 != "," && $0.isWhitespace == false }
+
+		return version.isEmpty ? nil : String(version)
+	}
+
 	/// The image's variables, each name once (the last value wins, as with `docker run -e`), with Docker's `PATH`
 	/// when the image sets none.
 	static func environment(of metadata: ContainerImageMetadata) -> [(name: String, value: String)] {

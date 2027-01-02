@@ -254,10 +254,7 @@ struct HostVirtualMachineView: View {
 							}
 						}
 
-						// A container's agent comes with its disk: it can't be installed or updated from here
-						if document.virtualMachineConfig.isDirectBoot == false {
-							agentButton
-						}
+						agentButton
 
 						if canLaunchApplications {
 							applicationsButton

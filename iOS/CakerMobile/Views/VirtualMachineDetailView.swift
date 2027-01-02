@@ -109,10 +109,7 @@ struct VirtualMachineDetailView: View {
 							Label("Open Shell", systemImage: "terminal")
 						}
 
-						// A container's agent can't be updated
-						if vm.isContainer == false {
-							updateAgentButton(vm)
-						}
+						updateAgentButton(vm)
 					}
 				} footer: {
 					if vm.isContainer {

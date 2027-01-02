@@ -1393,15 +1393,16 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 	}
 
 	public func installAgent(updateAgent: Bool, config: CakeConfig, runningIP: String, timeout: UInt = 120, runMode: Utils.RunMode) async throws -> Bool {
-		// The agent is a file written on the disk at build time, and nothing in the guest installs services
-		if config.isDirectBoot {
-			throw ServiceError(String(localized: "The agent of a VM built from a container image can't be installed or updated: build the VM again"))
-		}
-
 		// Read once: the script, the executable and the check that follows the install must all be the same release
 		let agentVersion = CakeAgentRelease.latestVersion(runMode: runMode)
 
 		Logger(self).info("Installing agent on \(self.name), version=\(agentVersion)")
+
+		if config.isDirectBoot {
+			try await updateContainerAgent(version: agentVersion, timeout: timeout, runMode: runMode)
+
+			return true
+		}
 
 		// A Windows guest has no shell like the others: PowerShell over its OpenSSH server (installed with the guest)
 		if config.isWindowsGuest {
@@ -1608,6 +1609,41 @@ public final class VMLocation: @unchecked Sendable, Hashable, Equatable, Purgeab
 		try Task.checkCancellation()
 
 		return reply
+	}
+
+	/// A container has no service manager and no SSH: its agent updates itself (`cakeagent update`, from the latest release)
+	/// and the init starts it again. Its certificates and password stay as they are.
+	private func updateContainerAgent(version expected: String, timeout: UInt, runMode: Utils.RunMode) async throws {
+		let roots = (try? Data(contentsOf: URL(fileURLWithPath: "/etc/ssl/cert.pem"))) ?? Data()
+		// The download of the executable is the long part
+		let update = try await agentRun(ContainerInit.agentUpdateScript, input: roots, timeout: Int(max(timeout, 300)), runMode: runMode)
+		let output = String(decoding: update.stdout, as: UTF8.self)
+
+		// `update` ends with a service restart that fails, there being no service: only what is on the disk tells
+		guard update.exitCode == 0 || output.contains("Installed cakeagent "),
+			let installed = ContainerInit.agentVersion(reportedBy: output), CakeAgentRelease.isCurrent(installed, expected: expected)
+		else {
+			let reason = output.isEmpty ? String(decoding: update.stderr, as: UTF8.self) : output
+
+			throw ServiceError(String(format: String(localized: "Agent installation failed on %@: %@"), self.name, reason))
+		}
+
+		guard output.contains(ContainerInit.agentRestartMarker) else {
+			return
+		}
+
+		// Down while the init starts it again
+		let deadline = Date().addingTimeInterval(30)
+
+		repeat {
+			try await Task.sleep(for: .seconds(3))
+
+			if let reply = try? await agentRun("true", timeout: 5, runMode: runMode), reply.exitCode == 0 {
+				return
+			}
+		} while Date() < deadline
+
+		throw ServiceError(String(format: String(localized: "Agent installation was not confirmed on %@: the agent did not come back with the new version"), self.name))
 	}
 
 	/// Installs or updates the agent of a running Linux guest by running the install script through the agent itself. The
