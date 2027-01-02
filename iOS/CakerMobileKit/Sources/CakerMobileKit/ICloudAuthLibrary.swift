@@ -134,11 +134,17 @@ public final class ICloudAuthLibrary {
 	private let defaults: UserDefaults
 	private let keyValueStorage: ClientAuthKeyValueStorage?
 	private let hasICloudDrive: Bool
+	/// Listed instead of iCloud when set.
+	private let overrideDirectory: URL?
 
-	public init(defaults: UserDefaults = .standard, keyValueStorage: ClientAuthKeyValueStorage? = ICloudAuthLibrary.deviceKeyValueStorage, hasICloudDrive: Bool = ICloudAuthLibrary.thisDeviceHasICloudDrive) {
+	public init(
+		defaults: UserDefaults = .standard, keyValueStorage: ClientAuthKeyValueStorage? = ICloudAuthLibrary.deviceKeyValueStorage, hasICloudDrive: Bool = ICloudAuthLibrary.thisDeviceHasICloudDrive,
+		overrideDirectory: URL? = ICloudAuthLibrary.environmentOverrideDirectory()
+	) {
 		self.defaults = defaults
 		self.keyValueStorage = keyValueStorage
 		self.hasICloudDrive = hasICloudDrive
+		self.overrideDirectory = overrideDirectory
 		self.folderName = Self.bookmarkedFolder(defaults)?.lastPathComponent
 	}
 
@@ -158,6 +164,17 @@ public final class ICloudAuthLibrary {
 		#else
 			true
 		#endif
+	}
+
+	/// The directory `CAKER_ICLOUD_AUTH_DIR` names, in debug builds only.
+	public nonisolated static func environmentOverrideDirectory(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
+		#if DEBUG
+			if let path = environment[overrideVariable], path.isEmpty == false {
+				return URL(fileURLWithPath: path, isDirectory: true)
+			}
+		#endif
+
+		return nil
 	}
 
 	// MARK: Folder chosen by the user (the fallback when the app has no iCloud container)
@@ -204,9 +221,10 @@ public final class ICloudAuthLibrary {
 		keyValueStorage?.synchronize()
 
 		let defaults = self.defaults
+		let overrideDirectory = self.overrideDirectory
 		// Without iCloud Drive the storage is the place to look in, and there is no folder to ask for.
 		let listsKeyValue = keyValueStorage != nil && hasICloudDrive == false
-		let result = await Task.detached(priority: .userInitiated) { Self.gather(defaults: defaults, listsKeyValue: listsKeyValue) }.value
+		let result = await Task.detached(priority: .userInitiated) { Self.gather(defaults: defaults, listsKeyValue: listsKeyValue, overrideDirectory: overrideDirectory) }.value
 		let files = await removingImported(result.entries)
 
 		shareWithAppleTV(files)
@@ -295,23 +313,21 @@ public final class ICloudAuthLibrary {
 		var needsFolder = false
 	}
 
-	/// Everything `refresh` does, off the main thread: the container (which may need to be created or waited for), the chosen
-	/// folder, and the override directory of debug builds.
-	nonisolated static func gather(defaults: UserDefaults, listsKeyValue: Bool = false) -> Gathered {
+	/// Everything `refresh` does, off the main thread: the container (which may need to be created or waited for) and the chosen
+	/// folder, or the override directory alone.
+	nonisolated static func gather(defaults: UserDefaults, listsKeyValue: Bool = false, overrideDirectory: URL? = nil) -> Gathered {
 		var found: [AuthBundleEntry] = []
 		// The key-value storage is a place to look in: with it there is no folder to ask for.
 		var sawLocation = listsKeyValue
 		var result = Gathered()
 
-		#if DEBUG
-			if let override = ProcessInfo.processInfo.environment[overrideVariable], override.isEmpty == false {
-				found += scan(directory: URL(fileURLWithPath: override, isDirectory: true), source: .override, download: true)
-				result.entries = sorted(found)
-				result.notice = result.entries.isEmpty ? emptyNotice : nil
+		if let overrideDirectory {
+			found += scan(directory: overrideDirectory, source: .override, download: true)
+			result.entries = sorted(found)
+			result.notice = result.entries.isEmpty ? emptyNotice : nil
 
-				return result
-			}
-		#endif
+			return result
+		}
 
 		if let container = FileManager.default.url(forUbiquityContainerIdentifier: containerIdentifier) {
 			let directory = container.appending(path: "Documents/Auth", directoryHint: .isDirectory)
