@@ -164,7 +164,7 @@ public enum ImageSource: Int, Sendable, Codable, CaseIterable, CustomStringConve
 		if let slash = name.firstIndex(of: "/") {
 			let first = String(name[..<slash])
 
-			if first.contains(".") || first.contains(":") || first == "localhost" {
+			if first.contains(".") || first.contains(":") || first == "localhost" || first != first.lowercased() {
 				domain = first
 				path = String(name[name.index(after: slash)...])
 			}

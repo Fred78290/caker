@@ -240,6 +240,8 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 	let sigcaught: [Int32: DispatchSourceSignal]
 	/// The socket devices this environment's virtual machine was configured with (empty unless `mode == .normal`).
 	let socketDevices: [SocketDevice]
+	/// The agent flags the machine was made with: a direct boot kernel gets them on its command line.
+	let agentFlags: String
 	let screenSize: CGSize
 	var semaphore = AsyncSemaphore(value: 0)
 	var vmrunService: VMRunServiceServerProtocol! = nil
@@ -415,6 +417,7 @@ class VirtualMachineEnvironment: VirtioSocketDeviceDelegate {
 		self.networks = networks
 		self.sigcaught = sigcaught
 		self.socketDevices = socketDevices
+		self.agentFlags = config.agentServiceFlags
 		self.screenSize = screenSize
 		self.display = display
 		self.mode = mode
@@ -1787,7 +1790,7 @@ extension VirtualMachine {
 	/// The socket devices (agent, user sockets, seamless windows) are fixed when the `VZVirtualMachine` is created, so
 	/// a restart that follows a configuration change (seamless turned on, a socket added) has to build a new virtual
 	/// machine and its communication devices. When nothing changed the existing ones are reused.
-	private func recreateIfSocketConfigurationChanged() throws {
+	private func recreateIfConfigurationChanged() throws {
 		let env = self.env
 
 		guard env.mode == .normal, self.virtualMachine.state == .stopped else {
@@ -1796,11 +1799,14 @@ extension VirtualMachine {
 
 		let current = try self.config.socketDeviceAttachments(agentURL: self.location.agentURL, seamlessSocketURL: self.location.seamlessSocketURL)
 
-		guard current != env.socketDevices else {
+		// The shared folders a container mounts are on its kernel command line, fixed when the machine is made
+		let flagsChanged = self.config.isDirectBoot && self.config.agentServiceFlags != env.agentFlags
+
+		guard current != env.socketDevices || flagsChanged else {
 			return
 		}
 
-		self.logger.info("VM \(self.location.name) socket configuration changed, recreating the virtual machine")
+		self.logger.info("VM \(self.location.name) configuration changed, recreating the virtual machine")
 
 		let (newEnv, newMachine) = try Self.onMainActor {
 			let newEnv = try VirtualMachineEnvironment(
@@ -1829,7 +1835,7 @@ extension VirtualMachine {
 	public func startFromUI(completionHandler: StartCompletionHandler? = nil) {
 		self.vmQueue.async {
 			do {
-				try self.recreateIfSocketConfigurationChanged()
+				try self.recreateIfConfigurationChanged()
 			} catch {
 				self.logger.error("VM \(self.location.name) failed to apply its configuration: \(error)")
 				completionHandler?(.failure(error))

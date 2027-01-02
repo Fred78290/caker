@@ -44,6 +44,8 @@ final class ContainerImageTests: XCTestCase {
 		process.environment = ["PATH": "/usr/bin:/bin", "COPYFILE_DISABLE": "1"].merging(environment) { _, new in new }
 		process.standardOutput = pipe
 		process.standardError = pipe
+		// A script that reads its input must not wait for the terminal running the tests
+		process.standardInput = FileHandle.nullDevice
 
 		try process.run()
 
@@ -93,8 +95,20 @@ final class ContainerImageTests: XCTestCase {
 		XCTAssertEqual(ImageSource.dockerReference("docker://docker.io/nginx"), "docker.io/library/nginx")
 		XCTAssertEqual(ImageSource.dockerReference("docker://ghcr.io/owner/image:v1"), "ghcr.io/owner/image:v1")
 		XCTAssertEqual(ImageSource.dockerReference("docker://localhost:5000/image"), "localhost:5000/image")
+		XCTAssertEqual(ImageSource.dockerReference("docker://REGISTRY/image"), "REGISTRY/image")
 		XCTAssertNil(ImageSource.dockerReference("docker://"))
 		XCTAssertNil(ImageSource.dockerReference("ocis://ghcr.io/owner/image"))
+	}
+
+	func testADebianContainerIsNotHeldToTheInstallerRule() throws {
+		for image in ["docker://debian:bookworm", "ocis://ghcr.io/owner/debian:latest"] {
+			for remote in [false, true] {
+				var options = try BuildOptions.parse(["vm", image])
+
+				XCTAssertEqual(options.user, "admin")
+				XCTAssertNoThrow(try options.validateImageSource(remote: remote), "\(image), remote: \(remote)")
+			}
+		}
 	}
 
 	func testDockerImagesBuildAsOCIOnes() throws {
@@ -180,12 +194,7 @@ final class ContainerImageTests: XCTestCase {
 		setenv("CAKE_HOME", self.folder.appendingPathComponent("home").path(percentEncoded: false), 1)
 		Utils.resetHomeCache()
 
-		let registry = try registry()
-		let port = try registry.start()
-
 		defer {
-			registry.stop()
-
 			if let previousHome {
 				setenv("CAKE_HOME", previousHome, 1)
 			} else {
@@ -193,6 +202,13 @@ final class ContainerImageTests: XCTestCase {
 			}
 
 			Utils.resetHomeCache()
+		}
+
+		let registry = try registry()
+		let port = try registry.start()
+
+		defer {
+			registry.stop()
 		}
 
 		let location = VMLocation(rootURL: self.folder.appendingPathComponent("vm.cakedvm", isDirectory: true))
@@ -371,6 +387,7 @@ final class ContainerImageTests: XCTestCase {
 		let script = try XCTUnwrap(ContainerInit.entrypointScript(metadata: ContainerImageMetadata(reference: "image", user: "101:101", command: ["nginx"])))
 
 		XCTAssertTrue(script.contains("chpst -u '101:101' 'nginx'"), script)
+		XCTAssertTrue(script.contains("chown '101:101' /var/log/caker-entrypoint.log"), script)
 		XCTAssertNil(ContainerInit.entrypointScript(metadata: ContainerImageMetadata(reference: "scratch")))
 	}
 
@@ -378,6 +395,60 @@ final class ContainerImageTests: XCTestCase {
 		let metadata = ContainerImageMetadata(reference: "image", environment: ["PATH=/opt/bin", "dotted.name=1", "B=it's"])
 
 		XCTAssertEqual(ContainerInit.environmentScript(metadata: metadata), "export PATH='/opt/bin'\nexport B='it'\\''s'\n")
+	}
+
+	/// The image's variables are given to the agent, but can't replace what starts it.
+	func testImageVariablesDontChangeHowTheAgentStarts() throws {
+		let script = ContainerInit.initScript
+		let start = try XCTUnwrap(script.range(of: "if [ -x /.caker/cakeagent ]; then"))
+		let end = try XCTUnwrap(script.range(of: "ENTRYPOINT_PID="))
+		let guest = self.folder.appendingPathComponent("guest", isDirectory: true)
+
+		// The pause after the agent ends the loop; the agent ends it too, should the pause not be reached
+		try write("#!/bin/sh\nkill $PPID\n", "busybox", in: guest)
+		try write(
+			"""
+			#!/bin/sh
+			printf '%s\\n' "$@" "image: $FLAGS $BB"
+			echo run >> '\(guest.path)/runs'
+			[ $(wc -l < '\(guest.path)/runs') -lt 3 ] || kill $PPID
+
+			""", "cakeagent", in: guest)
+		try write("export FLAGS='--from-image'\nexport BB='/nowhere'\n", "environment.sh", in: guest)
+
+		for file in ["busybox", "cakeagent"] {
+			try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: guest.appendingPathComponent(file).path)
+		}
+
+		let block = script[start.lowerBound..<end.lowerBound]
+			.replacingOccurrences(of: "/.caker/", with: "\(guest.path)/")
+			.replacingOccurrences(of: "/var/log/", with: "\(guest.path)/")
+
+		try write("FLAGS=' --seamless-user=web'\nBB='\(guest.path)/busybox'\n\(block)wait\n", "agent.sh", in: guest)
+
+		let result = try run("/bin/sh", [guest.appendingPathComponent("agent.sh").path])
+
+		XCTAssertEqual(result.status, 0, result.output)
+
+		let log = try String(contentsOf: guest.appendingPathComponent("cakeagent.log"), encoding: .utf8)
+
+		XCTAssertTrue(log.contains("--seamless-user=web\nimage: --from-image /nowhere\n"), log)
+		XCTAssertEqual(try String(contentsOf: guest.appendingPathComponent("runs"), encoding: .utf8), "run\n")
+	}
+
+	func testTheDescriptionIsReplacedAndStaysPrivate() throws {
+		let directory = self.folder.appendingPathComponent("description", isDirectory: true)
+
+		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+		try ContainerImageMetadata(reference: "first").save(to: directory)
+		try ContainerImageMetadata(reference: "second").save(to: directory)
+
+		XCTAssertEqual(try ContainerImageMetadata.load(from: directory)?.reference, "second")
+
+		let path = ContainerImageMetadata.url(in: directory).path(percentEncoded: false)
+
+		XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int, 0o600)
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)), ["container.json"])
 	}
 
 	func testStopSignalAndHostName() {

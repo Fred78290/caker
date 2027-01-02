@@ -62,12 +62,16 @@ struct ContainerImageMetadata: Codable, Equatable {
 		let encoder = JSONEncoder()
 
 		encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-		// The environment may hold passwords (`--env POSTGRES_PASSWORD=...`)
 		let url = Self.url(in: directory)
+		let temporary = directory.appendingPathComponent(".container.\(UUID().uuidString).json")
 
-		try? FileManager.default.removeItem(at: url)
+		// Written aside then renamed, so that a failure leaves the previous file. The environment may hold
+		// passwords (`--env POSTGRES_PASSWORD=...`): only its owner reads it
+		guard FileManager.default.createFile(atPath: temporary.path(percentEncoded: false), contents: try encoder.encode(self), attributes: [.posixPermissions: 0o600]),
+			rename(temporary.path(percentEncoded: false), url.path(percentEncoded: false)) == 0
+		else {
+			try? FileManager.default.removeItem(at: temporary)
 
-		guard FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: try encoder.encode(self), attributes: [.posixPermissions: 0o600]) else {
 			throw ServiceError(String(localized: "Unable to write the container image description"))
 		}
 	}

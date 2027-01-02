@@ -56,6 +56,9 @@ enum ContainerInit {
 		$BB mount -t cgroup2 cgroup2 /sys/fs/cgroup 2>/dev/null
 		$BB chmod 1777 /tmp /dev/shm 2>/dev/null
 		[ -e /dev/fd ] || $BB ln -s /proc/self/fd /dev/fd
+		[ -e /dev/stdin ] || $BB ln -s /proc/self/fd/0 /dev/stdin
+		[ -e /dev/stdout ] || $BB ln -s /proc/self/fd/1 /dev/stdout
+		[ -e /dev/stderr ] || $BB ln -s /proc/self/fd/2 /dev/stderr
 		# The agent reads the hardware clock there, to catch up after the host has slept
 		[ -e /dev/rtc0 ] && [ ! -e /dev/rtc ] && $BB ln -s rtc0 /dev/rtc
 
@@ -132,6 +135,8 @@ enum ContainerInit {
 
 		if [ -x /.caker/cakeagent ]; then
 			(
+				# Kept apart from the image's variables, which may have the same names
+				set -- $FLAGS
 				[ -r /.caker/environment.sh ] && . /.caker/environment.sh
 				while :; do
 					PATH="/.caker/override:$PATH:/.caker/bin" HOME=/root /.caker/cakeagent serve \
@@ -139,8 +144,8 @@ enum ContainerInit {
 						--ca-cert=/etc/cakeagent/ssl/ca.pem \
 						--tls-cert=/etc/cakeagent/ssl/server.pem \
 						--tls-key=/etc/cakeagent/ssl/server.key \
-						$FLAGS >> /var/log/cakeagent.log 2>&1
-					$BB sleep 2
+						"$@" >> /var/log/cakeagent.log 2>&1
+					/.caker/busybox sleep 2
 				done
 			) &
 		fi
@@ -310,6 +315,11 @@ enum ContainerInit {
 		lines.append("HOME=$(\(busyboxPath) awk -F: -v u=\(quote(String(user.prefix { $0 != ":" }))) '$1 == u || $3 == u { print $6; exit }' /etc/passwd 2>/dev/null)")
 		lines.append("export HOME=\"${HOME:-/}\"")
 		lines.append("cd \(quote(metadata.workingDirectory.isEmpty ? "/" : metadata.workingDirectory)) || cd /")
+
+		if user != "root" && user != "0" {
+			// The log its output goes to is root's: the user must be able to open it again, as `/dev/stdout`
+			lines.append("\(busyboxPath) chown \(quote(user)) \(entrypointLogPath) 2>/dev/null")
+		}
 
 		var command = ["exec", busyboxPath, "env"] + environment(of: metadata).map { quote("\($0.name)=\($0.value)") }
 

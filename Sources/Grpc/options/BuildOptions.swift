@@ -709,7 +709,8 @@ public struct BuildOptions: ParsableArguments {
 
 			if imageSource.isMacOS {
 				self.diskSize = max(self.diskSize, 40)
-			} else if (imageURL.absoluteString.contains("debian") || (self.imageId?.contains("debian") ?? false)) && self.user == "admin" {
+			} else if imageSource != .oci && (imageURL.absoluteString.contains("debian") || (self.imageId?.contains("debian") ?? false)) && self.user == "admin" {
+				// Not for an OCI image: it is a container or a ready-made disk, no installer creates the user
 				throw ValidationError(String(localized: "Debian 12+ ISO images no longer allow the default user 'admin'. Please use '--user <username>' to specify a different username."))
 			}
 		}
