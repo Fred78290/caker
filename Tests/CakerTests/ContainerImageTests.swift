@@ -9,6 +9,7 @@
 import CakeAgentLib
 import ContainerizationArchive
 import ContainerizationEXT4
+import ContainerizationError
 import ContainerizationOCI
 import CryptoKit
 import Foundation
@@ -98,6 +99,21 @@ final class ContainerImageTests: XCTestCase {
 		XCTAssertEqual(ImageSource.dockerReference("docker://REGISTRY/image"), "REGISTRY/image")
 		XCTAssertNil(ImageSource.dockerReference("docker://"))
 		XCTAssertNil(ImageSource.dockerReference("ocis://ghcr.io/owner/image"))
+	}
+
+	/// The wizard gives the name of an image alone, the source being chosen apart.
+	func testAnOCIImageNameNeedsNoScheme() {
+		XCTAssertEqual(ImageSource.ociURL("nginx:alpine"), "ocis://docker.io/library/nginx:alpine")
+		XCTAssertEqual(ImageSource.ociURL(" quay.io/owner/image:v1 "), "ocis://quay.io/owner/image:v1")
+		XCTAssertEqual(ImageSource.ociURL("docker://nginx"), "ocis://docker.io/library/nginx")
+		XCTAssertEqual(ImageSource.ociURL("oci://registry.local/image:v1"), "oci://registry.local/image:v1")
+		XCTAssertEqual(ImageSource.ociURL("ocis://ghcr.io/owner/image"), "ocis://ghcr.io/owner/image")
+	}
+
+	func testARegistryErrorSaysWhatWentWrong() {
+		let error: any Error = ContainerizationError(.invalidArgument, message: "No host specified in image reference")
+
+		XCTAssertEqual(error.localizedDescription, "No host specified in image reference")
 	}
 
 	func testADebianContainerIsNotHeldToTheInstallerRule() throws {

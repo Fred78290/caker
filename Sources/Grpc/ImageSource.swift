@@ -147,6 +147,17 @@ public enum ImageSource: Int, Sendable, Codable, CaseIterable, CustomStringConve
 		return true
 	}
 
+	/// The URL of the image of an OCI source: a name given without a scheme, such as `nginx:alpine`, is one `docker pull` takes.
+	public static func ociURL(_ image: String) -> String {
+		let name = image.trimmingCharacters(in: .whitespacesAndNewlines)
+
+		guard let reference = dockerReference(name.contains("://") ? name : "docker://\(name)") else {
+			return name
+		}
+
+		return "ocis://\(reference)"
+	}
+
 	/// `docker://` names an image as `docker pull` does: `docker://ubuntu:24.04` is
 	/// `docker.io/library/ubuntu:24.04`. nil when `image` is not a `docker://` one.
 	public static func dockerReference(_ image: String) -> String? {

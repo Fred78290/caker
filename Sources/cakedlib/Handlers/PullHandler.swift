@@ -14,6 +14,17 @@ import GRPCLib
 import Virtualization
 import CakeAgentLib
 
+/// Without this `localizedDescription`, which alerts show, only says "ContainerizationError error 1".
+extension ContainerizationError: @retroactive LocalizedError {
+	public var errorDescription: String? {
+		guard let cause else {
+			return self.message
+		}
+
+		return "\(self.message) (\(cause.localizedDescription))"
+	}
+}
+
 public struct PullHandler {
 	static func withAuthentication<T>(ref: String, _ body: @Sendable @escaping (_ auth: Authentication?) async throws -> T) async throws -> T {
 		let ref = try Reference.parse(ref)

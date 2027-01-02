@@ -355,7 +355,10 @@ public struct VMBuilder {
 			}
 		}
 
-		if let reference = ImageSource.dockerReference(options.image) {
+		// The wizard says the image is an OCI one apart from its name, which then needs no scheme
+		if options.imageSource == .oci {
+			options.image = ImageSource.ociURL(options.image)
+		} else if let reference = ImageSource.dockerReference(options.image) {
 			options.image = "ocis://\(reference)"
 		}
 
